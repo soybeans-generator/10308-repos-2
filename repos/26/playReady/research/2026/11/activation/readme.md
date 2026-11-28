@@ -11,7 +11,7 @@ validate HWID authenticity.
 `wbcall.py` and `tool.py` in one directory:
 
 ```powershell
-python tool.py --hwid "MY.ID.TEXT"
+python tool.py --hwid "MY.ID.TEXT42"
 python tool.py --decrypt
 ```
 

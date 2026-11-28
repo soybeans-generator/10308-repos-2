@@ -1,11 +1,11 @@
-# wbcall.py - Warbird call layer, and the child process tool.py spawns.
+# wbcall.py - Warbird call layer, and the child tool.py spawns.
 # Modes emit one JSON object per line on stdout:
 #
 #   census                        descriptor census, cached by DLL sha256
-#   build RVA JSON                op=3, 2.py block
-#   sweepbuild IDENT IDXCSV       op=3, 2.py block, over an index list
-#   dec RVA RESP SEED VAR         op=3, 3.py block
-#   sweepdec RESP SEED VAR IDXCSV op=3, 3.py block, over an index list
+#   build RVA JSON                op=3 with 2.py's block
+#   sweepbuild IDENT IDXCSV       the same over an index list
+#   dec RVA RESP SEED VAR         op=3 with 3.py's block
+#   sweepdec RESP SEED VAR IDXCSV the same over an index list
 #
 # VAR: 0 resp/len/len-8, 1 resp/len-8/len-8, 2 resp[8:]/len-8/len-8, 3 resp/len/len
 #
@@ -42,17 +42,14 @@ def u32(b, o):
     return int.from_bytes(b[o:o + 4], "little")
 
 
-def u16(b, o):
-    return int.from_bytes(b[o:o + 2], "little")
-
-
 def pe_sections(fb):
     if len(fb) < 0x40:
         return []
     lf = u32(fb, 0x3C)
     if lf + 84 > len(fb):
         return []
-    n, opt = u16(fb, lf + 6), u16(fb, lf + 20)
+    n = int.from_bytes(fb[lf + 6:lf + 8], "little")
+    opt = int.from_bytes(fb[lf + 20:lf + 22], "little")
     p = lf + 24 + opt
     if n <= 0 or p + 40 * n > len(fb):
         return []
@@ -80,33 +77,27 @@ def census(fb, maxsize=0x200000):
                                   u32(b, off + 0x38) & 0x0FFFFFFF])
             else:
                 segs.append([va + off, u32(b, off + 0x2C), u32(b, off + 0x30)])
-
-    def dedup(v):
-        seen, out = set(), []
-        for d in v:
-            if d[0] not in seen:
-                seen.add(d[0])
-                out.append(d)
-        return sorted(out)
-
-    return dedup(heaps), dedup(segs)
+    return sorted({d[0]: d for d in heaps}.values()), \
+        sorted({d[0]: d for d in segs}.values())
 
 
 def census_cached(dll):
     with open(dll, "rb") as f:
         fb = f.read()
     sha = hashlib.sha256(fb).hexdigest()
-    st = {}
-    if os.path.exists(STATE):
-        try:
-            with open(STATE) as f:
-                st = json.load(f)
-        except Exception:
-            st = {}
-    c = st.get("census:" + sha)
+    try:
+        with open(STATE) as f:
+            c = json.load(f).get("census:" + sha)
+    except Exception:
+        c = None
     if c:
         return sha, c["heaps"], c["segs"]
     heaps, segs = census(fb)
+    try:
+        with open(STATE) as f:
+            st = json.load(f)
+    except Exception:
+        st = {}
     st["census:" + sha] = {"heaps": heaps, "segs": segs}
     try:
         os.makedirs(OUT, exist_ok=True)
@@ -149,19 +140,15 @@ def load(dll):
     return base, ntq
 
 
-def op1(base, ntq, addr, rel, num):
-    a = bytearray(0x30)
-    for off, val in ((0x00, 1), (0x08, addr), (0x10, base), (0x18, base),
-                     (0x20, base + rel), (0x28, num)):
-        struct.pack_into("<Q", a, off, val & 0xFFFFFFFFFFFFFFFF)
-    return ntq(WB, ctypes.byref(ctypes.create_string_buffer(bytes(a), 0x30)),
-               0x30, None) & 0xFFFFFFFF
-
-
 def prepare(base, ntq, segs):
     ok, first = 0, None
     for va, rel, num in segs:
-        st = op1(base, ntq, base + va, rel, num)
+        a = bytearray(0x30)
+        for off, val in ((0, 1), (8, base + va), (16, base), (24, base),
+                         (32, base + rel), (40, num)):
+            struct.pack_into("<Q", a, off, val & 0xFFFFFFFFFFFFFFFF)
+        st = ntq(WB, ctypes.byref(ctypes.create_string_buffer(bytes(a), 0x30)),
+                 0x30, None) & 0xFFFFFFFF
         if st == 0:
             ok += 1
         elif first is None:
@@ -194,7 +181,7 @@ def payload(base, ntq, rva, ident):
     body = bytes(work)[:m]
     if not any(body):
         body = bytes(out)[:m]
-    return {"st": int(st.value) & 0xFFFFFFFF, "nt": nt, "n": got, "payload": body}
+    return {"st": int(st.value) & 0xFFFFFFFF, "nt": nt, "n": got, "out": body}
 
 
 def decrypt(base, ntq, rva, resp, seed, var=0):
@@ -226,6 +213,13 @@ def decrypt(base, ntq, rva, resp, seed, var=0):
     m = got if 0 < got <= cap else want
     return {"st": int(st.value) & 0xFFFFFFFF, "nt": nt, "n": got,
             "out": bytes(out)[:m]}
+
+
+def guarded(f, *a):
+    try:
+        return f(*a), None
+    except OSError as e:
+        return None, str(e)
 
 
 def emit(o):
@@ -264,51 +258,48 @@ def main(argv):
 
     if a.mode == "build":
         for tag, hx in json.loads(a.b).items():
-            ident = bytes.fromhex(hx)
-            try:
-                p = payload(base, ntq, int(a.a, 16), ident)
-                emit({"tag": tag, "st": p["st"], "nt": p["nt"], "n": p["n"],
-                      "payload": p["payload"].hex()})
-            except OSError as e:
+            p, err = guarded(payload, base, ntq, int(a.a, 16), bytes.fromhex(hx))
+            if p is None:
                 emit({"tag": tag, "st": FAULT, "nt": 0, "n": 0,
-                      "payload": "", "err": str(e)})
+                      "payload": "", "err": err})
+            else:
+                emit({"tag": tag, "st": p["st"], "nt": p["nt"], "n": p["n"],
+                      "payload": p["out"].hex()})
         return 0
 
     if a.mode == "sweepbuild":
         ident = bytes.fromhex(a.a)
         for i in idxs(a.b, len(heaps)):
-            rva = heaps[i][0]
-            try:
-                p = payload(base, ntq, rva, ident)
-                emit({"i": i, "d": rva, "st": p["st"], "nt": p["nt"],
-                      "n": p["n"], "head": p["payload"][:20].hex()})
-            except OSError:
-                emit({"i": i, "d": rva, "st": FAULT, "nt": 0, "n": 0,
-                      "head": ""})
+            p, _ = guarded(payload, base, ntq, heaps[i][0], ident)
+            emit({"i": i, "d": heaps[i][0],
+                  "st": FAULT if p is None else p["st"],
+                  "nt": 0 if p is None else p["nt"],
+                  "n": 0 if p is None else p["n"],
+                  "head": "" if p is None else p["out"][:20].hex()})
         return 0
 
     if a.mode == "dec":
-        try:
-            r = decrypt(base, ntq, int(a.a, 16), bytes.fromhex(a.b),
-                        bytes.fromhex(a.c), int(a.d) if a.d else 0)
+        r, err = guarded(decrypt, base, ntq, int(a.a, 16), bytes.fromhex(a.b),
+                         bytes.fromhex(a.c), int(a.d) if a.d else 0)
+        if r is None:
+            emit({"st": FAULT, "nt": 0, "n": 0, "out": "", "err": err})
+        else:
             emit({"st": r["st"], "nt": r["nt"], "n": r["n"],
                   "out": r["out"].hex()})
-        except OSError as e:
-            emit({"st": FAULT, "nt": 0, "n": 0, "out": "", "err": str(e)})
         return 0
 
     resp, seed, var = bytes.fromhex(a.a), bytes.fromhex(a.b), int(a.c)
     for i in idxs(a.d, len(heaps)):
-        rva = heaps[i][0]
-        try:
-            r = decrypt(base, ntq, rva, resp, seed, var)
-            o = r["out"]
-            emit({"i": i, "v": var, "d": rva, "st": r["st"], "nt": r["nt"],
-                  "n": r["n"], "len": len(o), "prkf": o.find(b"PRKF"),
-                  "chai": o.find(b"CHAI"), "head": o[:8].hex()})
-        except OSError:
-            emit({"i": i, "v": var, "d": rva, "st": FAULT, "nt": 0, "n": 0,
+        r, _ = guarded(decrypt, base, ntq, heaps[i][0], resp, seed, var)
+        if r is None:
+            emit({"i": i, "v": var, "d": heaps[i][0], "st": FAULT, "nt": 0,
                   "len": 0, "prkf": -1, "chai": -1, "head": ""})
+        else:
+            o = r["out"]
+            emit({"i": i, "v": var, "d": heaps[i][0], "st": r["st"],
+                  "nt": r["nt"], "n": r["n"], "len": len(o),
+                  "prkf": o.find(b"PRKF"), "chai": o.find(b"CHAI"),
+                  "head": o[:8].hex()})
     return 0
 
 
