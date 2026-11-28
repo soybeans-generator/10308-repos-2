@@ -1,5 +1,3 @@
-// provision-remote.cpp
-
 #include <windows.h>
 #include <mfmediaengine.h>
 #include <mfcontentdecryptionmodule.h>
@@ -12,6 +10,9 @@ using namespace Microsoft::WRL;
 #define CK(e) do { HRESULT _h = (e); if (FAILED(_h)) { \
     std::printf("[x] %s -> 0x%08X\n", #e, (unsigned)_h); return 1; } } while (0)
 
+// com.microsoft.playready.recommendation
+static constexpr PCWSTR KEY_SYSTEM = L"com.microsoft.playready";
+
 int main()
 {
     CreateDirectoryW(L"testdata", nullptr);
@@ -23,7 +24,7 @@ int main()
                         CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&cf)));
 
     ComPtr<IMFContentDecryptionModuleFactory> fac;
-    CK(cf->CreateContentDecryptionModuleFactory(L"com.microsoft.playready",
+    CK(cf->CreateContentDecryptionModuleFactory(KEY_SYSTEM,
                                                 IID_PPV_ARGS(&fac)));
 
     ComPtr<IPropertyStore> st;
@@ -34,7 +35,7 @@ int main()
     IPropertyStore* cfgs[1] = { st.Get() };
 
     ComPtr<IMFContentDecryptionModuleAccess> access;
-    CK(fac->CreateContentDecryptionModuleAccess(L"com.microsoft.playready",
+    CK(fac->CreateContentDecryptionModuleAccess(KEY_SYSTEM,
                                                 cfgs, 1, &access));
 
     ComPtr<IMFContentDecryptionModule> cdm;
