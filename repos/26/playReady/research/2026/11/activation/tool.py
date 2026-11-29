@@ -1,14 +1,16 @@
 # tool.py
 #
-#   python tool.py --hwid "MY.ID.TEXT"   request
-#   python tool.py --decrypt             decrypt to testdata/msprcore.bla
+#   python tool.py --hwid "MY.ID.TEXT42"   request, exactly 12 ASCII bytes
+#   python tool.py --decrypt               decrypt to testdata/msprcore.bla
+#
+# The HWID tail is exactly 12 bytes and the service accepts any value there, so
+# it is not padded for you: a wrong length or a non-ASCII character is refused.
 #
 # Writes only testdata/: payload.bin, response.bin, msprcore.bla,
 # tool-state.json. The DLL path lives in wbcall.py and every call inherits it.
 #
 # A fault is free: wbcall.py catches it per descriptor. A death costs one index,
 # which is retired and cached; a hang is caught by IDLE and treated the same.
-# That cache is why a second run against the same DLL is instant.
 #
 # The builder is chosen by the service, not by a heuristic: candidates that
 # answer with 01000000 and size output to input are POSTed until one is
@@ -62,8 +64,7 @@ def batch_run(argv, idle=IDLE, hard=HARD):
     exe = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wbcall.py")
     try:
         p = subprocess.Popen([sys.executable, exe] + argv,
-                             stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              creationflags=NO_WINDOW)
     except Exception as e:
         return [], "%s: %s" % (type(e).__name__, e)
@@ -109,8 +110,8 @@ def batch_run(argv, idle=IDLE, hard=HARD):
     return rows, (tail[-1] if tail and not rows else None)
 
 
-def wbcall(*args, timeout=120):
-    return batch_run(list(args), idle=timeout, hard=timeout * 4)
+def wbcall(*args):
+    return batch_run(list(args), idle=120, hard=480)
 
 
 def state():
@@ -130,7 +131,7 @@ def save(d):
         pass
 
 
-def cached(sha, key):
+def rva_of(sha, key):
     return state().get("rva:" + sha, {}).get(key)
 
 
@@ -140,29 +141,26 @@ def remember(sha, **kv):
     save(d)
 
 
-def get_list(key):
-    return list(state().get(key, []))
-
-
-def add_list(key, vals):
-    if vals:
-        d = state()
-        d[key] = sorted(set(d.get(key, [])) | set(vals))
+def tags(key, add=()):
+    """Cached list of ints under key; adds and persists when add is given."""
+    d = state()
+    cur = set(d.get(key, []))
+    if add:
+        d[key] = sorted(cur | set(add))
         save(d)
+    return cur
 
 
 def dead(sha, kind):
-    return set(state().get("dead:%s:%s" % (kind, sha), []))
-
+    return tags("dead:%s:%s" % (kind, sha))
 
 def census_info():
     rows, err = wbcall("census")
     if not rows:
         raise RuntimeError(err or "no census row")
     sha = rows[0]["sha"]
-    st = state().get("census:" + sha, {})
-    return sha, rows[0]["census"][0], [h[0] for h in st.get("heaps") or []]
-
+    heaps = state().get("census:" + sha, {}).get("heaps") or []
+    return sha, rows[0]["census"][0], [h[0] for h in heaps]
 
 def sweep(ids, fn, hit, label, sha, kind, maxhits=1):
     """A missing row means the child died there: retire that index, resume after
@@ -209,9 +207,6 @@ def sweep(ids, fn, hit, label, sha, kind, maxhits=1):
                 return
             with lock:
                 box["retired"].append(missing)
-                nr = len(box["retired"])
-            if nr % 25 == 0:
-                print("    %d retired" % nr, flush=True)
             pending = pending[pending.index(missing) + 1:]
 
     def lane():
@@ -230,7 +225,7 @@ def sweep(ids, fn, hit, label, sha, kind, maxhits=1):
         t.start()
     for t in ts:
         t.join()
-    add_list("dead:%s:%s" % (kind, sha), box["retired"])
+    tags("dead:%s:%s" % (kind, sha), box["retired"])
     print("[%s] %d answered, %d fault, %d retired in %.0fs"
           % (label, box["ok"], box["fault"], len(box["retired"]),
              time.monotonic() - t0))
@@ -258,7 +253,7 @@ def build(rva, ident):
 
 
 def find_builds(sha, count, vas):
-    cand = get_list("bcand:" + sha)
+    cand = sorted(tags("bcand:" + sha))
     if cand:
         print("[i] builders %d candidate(s)  (cached)" % len(cand))
         return cand
@@ -299,7 +294,7 @@ def find_builds(sha, count, vas):
         if ok:
             good.append(r["d"])
     if good:
-        add_list("bcand:" + sha, good)
+        tags("bcand:" + sha, good)
         print("[i] builders %d candidate(s)" % len(good))
     else:
         print("[-] none of them sized output to input")
@@ -307,21 +302,17 @@ def find_builds(sha, count, vas):
 
 
 def find_dec(sha, count, vas, resp, seed, build_rva):
-    rva = cached(sha, "dec")
+    rva = rva_of(sha, "dec")
     if rva is not None:
-        var = cached(sha, "decvar") or 0
+        var = rva_of(sha, "decvar") or 0
         print("[i] decrypt  %#x variant %d  (cached)" % (rva, var))
         return rva, var
 
     order = near_first(count, vas, build_rva)
-    info = {}
     for var in range(NVAR):
         def fn(batch, v=var):
             rows, err = batch_run(["sweepdec", resp.hex(), seed.hex(), str(v),
                                    ",".join(map(str, batch))])
-            for r in rows:
-                if "prep" in r and "prep" not in info:
-                    info["prep"] = r["prep"]
             return ({r["i"]: r for r in rows
                      if "i" in r and r.get("v") == v}, err)
 
@@ -341,8 +332,7 @@ def find_dec(sha, count, vas, resp, seed, build_rva):
 
 def make_nonce(label):
     ft = int((datetime.now(timezone.utc).timestamp() + 11_644_473_600) * 10_000_000)
-    return (b"\x01" + struct.pack("<Q", ft) + b"\x28" + CONST27
-            + (label + b"\x00" * TAIL)[:TAIL])
+    return b"\x01" + struct.pack("<Q", ft) + b"\x28" + CONST27 + label
 
 
 def envelope(p):
@@ -374,11 +364,11 @@ def post(p):
                                  % secrets.token_hex(16)),
             "X-XblCorrelationId": str(secrets.randbits(63))})
     except Exception as e:
-        return "err", str(e), {}
+        return str(e), {}, None
     try:
         root = ET.fromstring(r.content)
     except ET.ParseError:
-        return str(r.status_code), "not XML", {}
+        return "not XML", {}, r.status_code
     info = {"fault": None, "status": None, "payload": None, "keyfile": None}
     for el in root.iter():
         tag = el.tag.rsplit("}", 1)[-1].lower()
@@ -391,20 +381,27 @@ def post(p):
             info["payload"] = "".join(txt.split())
         elif tag == "keyfile" and not info["keyfile"]:
             info["keyfile"] = "".join(txt.split())
-    if info["fault"]:
-        return str(r.status_code), info["fault"], info
-    if info["status"] is not None:
-        return str(r.status_code), "statusCode " + info["status"], info
-    if info["payload"] or info["keyfile"]:
-        return str(r.status_code), "ACCEPTED", info
-    return str(r.status_code), "unexpected", info
+    verdict = ("ACCEPTED" if info["payload"] or info["keyfile"]
+               else info["fault"] or ("statusCode " + info["status"]
+                                      if info["status"] else "unexpected"))
+    return verdict, info, r.status_code
 
 
-def cmd_request(hwid):
+def cmd_request(a):
+    if len(a.hwid) != TAIL:
+        print("[x] the HWID tail is exactly %d bytes; --hwid gave %d: %r"
+              % (TAIL, len(a.hwid), a.hwid))
+        print('    e.g.  --hwid "MY.ID.TEXT42"')
+        return 2
+    if any(ord(c) < 0x20 or ord(c) > 0x7e for c in a.hwid):
+        print("[x] --hwid must be printable ASCII: %r" % a.hwid)
+        return 2
+    label = a.hwid.encode("ascii")
+
     sha, count, vas = census_info()
     print("[i] sha256   %s\n[i] census   %d heap-exec" % (sha, count))
 
-    known = cached(sha, "build")
+    known = rva_of(sha, "build")
     if known is not None:
         print("[i] builder  %#x  (cached)" % known)
         cands = [known]
@@ -413,45 +410,30 @@ def cmd_request(hwid):
     if not cands:
         return 1
 
-    bad = set(get_list("bbad:" + sha))
-    nonce, label = make_nonce(hwid.encode()), hwid.encode()[:TAIL]
-    head = 49 - TAIL
-    print("\n[i] nonce    %s\n[i] hwid     %r" % (nonce.hex(), hwid))
-    tail = lambda fill: (label + fill * TAIL)[:TAIL]
-    todo = [("zero", nonce[:head] + tail(b"\x00")),
-            ("dot", nonce[:head] + tail(b"."))]
+    bad = tags("bbad:" + sha)
+    nonce = make_nonce(label)
+    print("\n[i] nonce    %s\n[i] hwid     %r" % (nonce.hex(), a.hwid))
 
     for rva in cands:
         if rva in bad:
             continue
-        print("\n[post] %d variant(s) via %#x" % (len(todo), rva))
-        win = None
-        for tag, n in todo:
-            try:
-                p = build(rva, n)
-            except RuntimeError as e:
-                print("    %-6s build failed: %s" % (tag, e))
-                continue
-            http, verdict, info = post(p)
-            t = n[head:]
-            print("    %-6s %4d B  %-4s %s  tail %s %r"
-                  % (tag, len(p), http, verdict, t.hex(),
-                     "".join(chr(c) if 32 <= c < 127 else "." for c in t)))
-            if verdict == "ACCEPTED" and win is None:
-                win = (tag, p, info)
-            time.sleep(0.3)
-
-        if win is None:
-            print("    %#x rejected" % rva)
-            add_list("bbad:" + sha, [rva])
+        print("\n[post] via %#x" % rva)
+        try:
+            p = build(rva, nonce)
+        except RuntimeError as e:
+            print("    failed: %s" % e)
+            tags("bbad:" + sha, [rva])
+            continue
+        verdict, info, http = post(p)
+        print("    %4d B  %-4s %s" % (len(p), http, verdict))
+        if verdict != "ACCEPTED":
+            tags("bbad:" + sha, [rva])
             continue
 
-        tag, p, info = win
         remember(sha, build=rva)
         with open(PAYLOAD, "wb") as f:
             f.write(p)
-        print("\n[+] ACCEPTED as '%s' via %#x   saved %s (%d B)"
-              % (tag, rva, PAYLOAD, len(p)))
+        print("\n[+] ACCEPTED via %#x   saved %s (%d B)" % (rva, PAYLOAD, len(p)))
         if info.get("payload"):
             dec = base64.b64decode(info["payload"])
             with open(RESPONSE, "wb") as f:
@@ -472,9 +454,7 @@ def read_response(path):
     if raw[:1] != b"<":
         return raw
     m = re.search(rb"<primaryPayload>([A-Za-z0-9+/=\s]+)</primaryPayload>", raw)
-    if m:
-        return base64.b64decode(re.sub(rb"\s", b"", m.group(1)))
-    return None
+    return base64.b64decode(re.sub(rb"\s", b"", m.group(1))) if m else None
 
 
 def cmd_decrypt():
@@ -494,7 +474,7 @@ def cmd_decrypt():
     print("[i] seed     %s\n[i] response %s  %d B\n[i] expect   %d B of PRKF"
           % (seed.hex(), RESPONSE, len(resp), max(len(resp) - 8, 0)))
 
-    rva, var = find_dec(sha, count, vas, resp, seed, cached(sha, "build"))
+    rva, var = find_dec(sha, count, vas, resp, seed, rva_of(sha, "build"))
     if rva is None:
         return 1
 
@@ -520,16 +500,17 @@ def cmd_decrypt():
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
-        epilog='  python tool.py --hwid "MY.ID"   request\n'
-               "  python tool.py --decrypt         decrypt")
+        epilog='  python tool.py --hwid "MY.ID.TEXT42"   request, 12 ASCII\n'
+               "  python tool.py --decrypt               decrypt")
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--hwid", metavar="TEXT",
-                      help="request mode; text written into the 12-byte tail")
+                      help="request mode; exactly 12 printable ASCII bytes, "
+                           "e.g. MY.ID.TEXT42")
     mode.add_argument("--decrypt", action="store_true", help="decrypt mode")
     a = ap.parse_args(argv)
     os.makedirs(OUT, exist_ok=True)
     try:
-        return cmd_request(a.hwid) if a.hwid is not None else cmd_decrypt()
+        return cmd_decrypt() if a.decrypt else cmd_request(a)
     except KeyboardInterrupt:
         print("\n[!] interrupted - rerun to resume")
         os._exit(130)
