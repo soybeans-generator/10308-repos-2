@@ -5,9 +5,30 @@
 >
 > [Logic (2017)](https://youtube.com/watch?v=wH4kzAb4l0E)
 
-## textverified.com
+## Account Sources
 
-https://app.textverified.com
+Make sure to get **4K UHD**
+
+### G2G
+
+https://g2g.com/categories/amazon-accounts
+
+### Z2U
+
+- https://z2u.com/amazon-prime-video/accounts-5-11070
+- https://z2u.com/amazon-prime-video/subscriptions-12-11070
+
+**DO NOT BUY FROM:**
+- HMG premium
+- UZINOX
+
+### ShareSub
+
+DO NOT BUY FROM
+peteconstantinides
+
+- https://sharesub.com/brand/amazon?template=amazon-prime-video
+- https://sharesub.com/brand/amazon?template=prime-video-sans-pub
 
 ## SSL Pinning Bypass - Technical Analysis
 
