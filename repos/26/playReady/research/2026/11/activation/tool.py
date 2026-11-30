@@ -3,6 +3,9 @@
 #   python tool.py --hwid "MY.ID.TEXT42"   request, exactly 12 ASCII bytes
 #   python tool.py --decrypt               decrypt to testdata/msprcore.bla
 #
+# Stdlib only: HTTP is urllib.request, so there is no pip install step and no
+# requests dependency. Everything runs on a stock 64-bit Windows Python.
+#
 # The HWID tail is exactly 12 bytes and the service accepts any value there, so
 # it is not padded for you: a wrong length or a non-ASCII character is refused.
 #
@@ -13,8 +16,9 @@
 # which is retired and cached; a hang is caught by IDLE and treated the same.
 #
 # The builder is chosen by the service, not by a heuristic: candidates that
-# answer with 01000000 and size output to input are POSTed until one is
-# accepted. Rejected ones are remembered.
+# answer with 01000000 and size output to input are tried until one is
+# accepted. A candidate whose call crashes is recorded as unusable and never
+# tried again, so exactly one POST happens per run that succeeds.
 #
 # The 49-byte nonce is built locally: 01 | FILETIME | 28 | 27 constants | HWID.
 
@@ -22,13 +26,14 @@ import argparse
 import base64
 import json
 import os
-import re
 import secrets
 import struct
 import subprocess
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from xml.etree import ElementTree as ET
 
@@ -142,7 +147,7 @@ def remember(sha, **kv):
 
 
 def tags(key, add=()):
-    """Cached list of ints under key; adds and persists when add is given."""
+    """Cached set of ints under key; adds and persists when add is given."""
     d = state()
     cur = set(d.get(key, []))
     if add:
@@ -150,9 +155,6 @@ def tags(key, add=()):
         save(d)
     return cur
 
-
-def dead(sha, kind):
-    return tags("dead:%s:%s" % (kind, sha))
 
 def census_info():
     rows, err = wbcall("census")
@@ -162,10 +164,11 @@ def census_info():
     heaps = state().get("census:" + sha, {}).get("heaps") or []
     return sha, rows[0]["census"][0], [h[0] for h in heaps]
 
+
 def sweep(ids, fn, hit, label, sha, kind, maxhits=1):
     """A missing row means the child died there: retire that index, resume after
     it. Each iteration therefore either answers descriptors or eliminates one."""
-    known = dead(sha, kind)
+    known = tags("dead:%s:%s" % (kind, sha))
     ids = [i for i in ids if i not in known]
     lock = threading.Lock()
     stop = threading.Event()
@@ -179,7 +182,7 @@ def sweep(ids, fn, hit, label, sha, kind, maxhits=1):
         pending = list(batch)
         while pending and not stop.is_set():
             rows, err = fn(pending)
-            if err and err not in errs and len(errs) < 6:
+            if err and err != "stall" and err not in errs and len(errs) < 6:
                 errs.append(err)
             missing = None
             for i in pending:
@@ -252,7 +255,7 @@ def build(rva, ident):
     return bytes.fromhex(row["payload"])
 
 
-def find_builds(sha, count, vas):
+def find_builds(sha, count):
     cand = sorted(tags("bcand:" + sha))
     if cand:
         print("[i] builders %d candidate(s)  (cached)" % len(cand))
@@ -272,7 +275,7 @@ def find_builds(sha, count, vas):
         return r["st"] == 0 and r["nt"] == 0 and r["head"].startswith(HEAD4)
 
     print("\n[find] builder: %d descriptors, header %s" % (count, HEAD4))
-    hits = sweep(near_first(count, vas, None), fn, hit, "builder", sha, "b",
+    hits = sweep(list(range(count)), fn, hit, "builder", sha, "b",
                  maxhits=CAND)
     if "prep" in info:
         p = info["prep"]
@@ -351,24 +354,37 @@ def envelope(p):
 
 
 def post(p):
-    import requests
+    req = urllib.request.Request(URL, data=envelope(p), method="POST", headers={
+        "Accept": "*/*",
+        "Content-Type": "text/xml; charset=utf-8",
+        "SOAPAction": '"%s/Activate"' % NS,
+        "User-Agent": "Microsoft-PlayReady-DRM/1.0",
+        "x-playready-info": ("OSVersion=10.0; ClientDllVersion=Windows.Media."
+                             "Protection.PlayReady.dll/10.0.19041.4780 "
+                             "(WinBuild.160101.0800); Session=%s;"
+                             % secrets.token_hex(16)),
+        "X-XblCorrelationId": str(secrets.randbits(63))})
     try:
-        r = requests.post(URL, data=envelope(p), timeout=TIMEOUT, headers={
-            "Accept": "*/*",
-            "Content-Type": "text/xml; charset=utf-8",
-            "SOAPAction": '"%s/Activate"' % NS,
-            "User-Agent": "Microsoft-PlayReady-DRM/1.0",
-            "x-playready-info": ("OSVersion=10.0; ClientDllVersion=Windows.Media."
-                                 "Protection.PlayReady.dll/10.0.19041.4780 "
-                                 "(WinBuild.160101.0800); Session=%s;"
-                                 % secrets.token_hex(16)),
-            "X-XblCorrelationId": str(secrets.randbits(63))})
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            raw, code = r.read(), r.getcode()
+    except urllib.error.HTTPError as e:
+        # A rejection is a SOAP <Fault> on a 4xx/5xx status; urlopen raises
+        # there instead of handing back the body, so read it or the faultstring
+        # is lost and the rejection looks like a transport failure.
+        code = e.code
+        try:
+            raw = e.read()
+        except Exception:
+            raw = b""
+        e.close()
     except Exception as e:
         return str(e), {}, None
+    if not raw:
+        return "empty reply", {}, code
     try:
-        root = ET.fromstring(r.content)
+        root = ET.fromstring(raw)
     except ET.ParseError:
-        return "not XML", {}, r.status_code
+        return "not XML", {}, code
     info = {"fault": None, "status": None, "payload": None, "keyfile": None}
     for el in root.iter():
         tag = el.tag.rsplit("}", 1)[-1].lower()
@@ -384,7 +400,7 @@ def post(p):
     verdict = ("ACCEPTED" if info["payload"] or info["keyfile"]
                else info["fault"] or ("statusCode " + info["status"]
                                       if info["status"] else "unexpected"))
-    return verdict, info, r.status_code
+    return verdict, info, code
 
 
 def cmd_request(a):
@@ -398,7 +414,7 @@ def cmd_request(a):
         return 2
     label = a.hwid.encode("ascii")
 
-    sha, count, vas = census_info()
+    sha, count, _ = census_info()
     print("[i] sha256   %s\n[i] census   %d heap-exec" % (sha, count))
 
     known = rva_of(sha, "build")
@@ -406,7 +422,7 @@ def cmd_request(a):
         print("[i] builder  %#x  (cached)" % known)
         cands = [known]
     else:
-        cands = find_builds(sha, count, vas)
+        cands = find_builds(sha, count)
     if not cands:
         return 1
 
@@ -417,13 +433,14 @@ def cmd_request(a):
     for rva in cands:
         if rva in bad:
             continue
-        print("\n[post] via %#x" % rva)
         try:
             p = build(rva, nonce)
         except RuntimeError as e:
-            print("    failed: %s" % e)
+            print("    %#x unusable: %s" % (rva, e))
             tags("bbad:" + sha, [rva])
             continue
+
+        print("\n[post] via %#x" % rva)
         verdict, info, http = post(p)
         print("    %4d B  %-4s %s" % (len(p), http, verdict))
         if verdict != "ACCEPTED":
@@ -448,24 +465,17 @@ def cmd_request(a):
     return 1
 
 
-def read_response(path):
-    with open(path, "rb") as f:
-        raw = f.read()
-    if raw[:1] != b"<":
-        return raw
-    m = re.search(rb"<primaryPayload>([A-Za-z0-9+/=\s]+)</primaryPayload>", raw)
-    return base64.b64decode(re.sub(rb"\s", b"", m.group(1))) if m else None
-
-
 def cmd_decrypt():
     if not os.path.exists(RESPONSE) or not os.path.exists(PAYLOAD):
         print("[x] need %s and %s - run a request first" % (RESPONSE, PAYLOAD))
         return 2
-    resp = read_response(RESPONSE)
-    if not resp:
-        print("[x] %s: no primaryPayload" % RESPONSE)
+    with open(RESPONSE, "rb") as f:
+        resp = f.read()
+    if not resp or resp[:1] == b"<":
+        print("[x] %s is not a decoded primaryPayload" % RESPONSE)
         return 2
-    seed = open(PAYLOAD, "rb").read()[-16:]
+    with open(PAYLOAD, "rb") as f:
+        seed = f.read()[-16:]
     if len(seed) != 16:
         print("[x] seed is %d B, expected 16" % len(seed))
         return 2

@@ -85,20 +85,17 @@ def census_cached(dll):
     with open(dll, "rb") as f:
         fb = f.read()
     sha = hashlib.sha256(fb).hexdigest()
-    try:
-        with open(STATE) as f:
-            c = json.load(f).get("census:" + sha)
-    except Exception:
-        c = None
-    if c:
-        return sha, c["heaps"], c["segs"]
-    heaps, segs = census(fb)
+    key = "census:" + sha
     try:
         with open(STATE) as f:
             st = json.load(f)
+        c = st.get(key)
     except Exception:
-        st = {}
-    st["census:" + sha] = {"heaps": heaps, "segs": segs}
+        st, c = {}, None
+    if c:
+        return sha, c["heaps"], c["segs"]
+    heaps, segs = census(fb)
+    st[key] = {"heaps": heaps, "segs": segs}
     try:
         os.makedirs(OUT, exist_ok=True)
         with open(STATE, "w") as f:
@@ -143,12 +140,8 @@ def load(dll):
 def prepare(base, ntq, segs):
     ok, first = 0, None
     for va, rel, num in segs:
-        a = bytearray(0x30)
-        for off, val in ((0, 1), (8, base + va), (16, base), (24, base),
-                         (32, base + rel), (40, num)):
-            struct.pack_into("<Q", a, off, val & 0xFFFFFFFFFFFFFFFF)
-        st = ntq(WB, ctypes.byref(ctypes.create_string_buffer(bytes(a), 0x30)),
-                 0x30, None) & 0xFFFFFFFF
+        a = (ctypes.c_uint64 * 6)(1, base + va, base, base, base + rel, num)
+        st = ntq(WB, ctypes.byref(a), 0x30, None) & 0xFFFFFFFF
         if st == 0:
             ok += 1
         elif first is None:
@@ -158,9 +151,8 @@ def prepare(base, ntq, segs):
 
 def payload(base, ntq, rva, ident):
     span = len(ident) + EXTRA
-    seeded = ident + b"\x00" * (span - len(ident))
-    src = (ctypes.c_ubyte * max(len(ident), 1)).from_buffer_copy(ident or b"\x00")
-    work = (ctypes.c_ubyte * span).from_buffer_copy(seeded)
+    src = (ctypes.c_ubyte * len(ident)).from_buffer_copy(ident)
+    work = (ctypes.c_ubyte * span).from_buffer_copy(ident.ljust(span, b"\x00"))
     out = (ctypes.c_ubyte * span)()
     n = ctypes.c_uint32(span)
     st = ctypes.c_uint32(0)
@@ -257,8 +249,9 @@ def main(argv):
     emit({"prep": list(prepare(base, ntq, segs))})
 
     if a.mode == "build":
+        rva = int(a.a, 16)
         for tag, hx in json.loads(a.b).items():
-            p, err = guarded(payload, base, ntq, int(a.a, 16), bytes.fromhex(hx))
+            p, err = guarded(payload, base, ntq, rva, bytes.fromhex(hx))
             if p is None:
                 emit({"tag": tag, "st": FAULT, "nt": 0, "n": 0,
                       "payload": "", "err": err})
@@ -271,11 +264,9 @@ def main(argv):
         ident = bytes.fromhex(a.a)
         for i in idxs(a.b, len(heaps)):
             p, _ = guarded(payload, base, ntq, heaps[i][0], ident)
-            emit({"i": i, "d": heaps[i][0],
-                  "st": FAULT if p is None else p["st"],
-                  "nt": 0 if p is None else p["nt"],
-                  "n": 0 if p is None else p["n"],
-                  "head": "" if p is None else p["out"][:20].hex()})
+            p = p or {"st": FAULT, "nt": 0, "n": 0, "out": b""}
+            emit({"i": i, "d": heaps[i][0], "st": p["st"], "nt": p["nt"],
+                  "n": p["n"], "head": p["out"][:20].hex()})
         return 0
 
     if a.mode == "dec":
@@ -291,15 +282,11 @@ def main(argv):
     resp, seed, var = bytes.fromhex(a.a), bytes.fromhex(a.b), int(a.c)
     for i in idxs(a.d, len(heaps)):
         r, _ = guarded(decrypt, base, ntq, heaps[i][0], resp, seed, var)
-        if r is None:
-            emit({"i": i, "v": var, "d": heaps[i][0], "st": FAULT, "nt": 0,
-                  "len": 0, "prkf": -1, "chai": -1, "head": ""})
-        else:
-            o = r["out"]
-            emit({"i": i, "v": var, "d": heaps[i][0], "st": r["st"],
-                  "nt": r["nt"], "n": r["n"], "len": len(o),
-                  "prkf": o.find(b"PRKF"), "chai": o.find(b"CHAI"),
-                  "head": o[:8].hex()})
+        r = r or {"st": FAULT, "nt": 0, "n": 0, "out": b""}
+        o = r["out"]
+        emit({"i": i, "v": var, "d": heaps[i][0], "st": r["st"], "nt": r["nt"],
+              "n": r["n"], "len": len(o), "prkf": o.find(b"PRKF"),
+              "chai": o.find(b"CHAI"), "head": o[:8].hex()})
     return 0
 
 
