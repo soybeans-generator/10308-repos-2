@@ -11,29 +11,29 @@ streaming API authentication, metadata, and DRM playback
 
 | Titles | Country | Provider |
 |---|---|---|
-| 7629 | US | [Tubi TV] |
-| 5413 | US | [Plex] |
+| 7636 | US | [Tubi TV] |
+| 5417 | US | [Plex] |
 | 5349 | UK | [Rakuten TV] |
-| 5010 | US | [Amazon Prime Video] |
-| 3687 | US | [The Roku Channel] |
-| 2177 | CA | [Crave] |
-| 1845 | US | [Pluto TV] |
+| 5011 | US | [Amazon Prime Video] |
+| 3693 | US | [The Roku Channel] |
+| 2111 | CA | [Crave] |
+| 1767 | US | [Pluto TV] |
 | 1349 | US | [HBO Max] |
-| 1272 | FR | [Molotov TV] |
+| 1286 | FR | [Molotov TV] |
 | 1131 | US | [Criterion Channel] |
-| 1118 | AU | [Stan] |
-| 941 | US | [Hulu] |
+| 1119 | AU | [Stan] |
+| 940 | US | [Hulu] |
 | 876 | SE | [Draken Film] |
-| 852 | US | [AMC+] |
+| 850 | US | [AMC+] |
 | 818 | NL | [CineMember] |
 | 678 | US | [Paramount Plus Premium] |
-| 599 | US | [Disney Plus] |
-| 504 | US | [Peacock Premium] |
+| 598 | US | [Disney Plus] |
+| 515 | US | [Peacock Premium] |
 | 392 | BR | [Oldflix] |
-| 390 | UK | [ITVX] |
 | 389 | CZ | [Canal+] |
+| 380 | UK | [ITVX] |
 | 312 | US | [MUBI] |
-| 307 | BE | [RTBF Auvio] |
+| 306 | BE | [RTBF Auvio] |
 | 10 | US | [NBC] |
 
 [Draken Film]:https://justwatch.com/se/leverantör/draken-film?tomatoMeter=50

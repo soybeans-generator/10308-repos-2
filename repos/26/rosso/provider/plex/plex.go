@@ -12,7 +12,6 @@ import (
 )
 
 func AcquireWidevineLicense(mediaData *Media, userData *User, body []byte) ([]byte, error) {
-   log.Print("AcquireWidevineLicense")
    if len(mediaData.Part) == 0 {
       return nil, errors.New("no media parts found")
    }
