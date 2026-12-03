@@ -1,6 +1,4 @@
-// master_playlist.go KEEP THIS LINE
-
-package hls
+package hls // master_playlist.go
 
 import (
    "errors"
@@ -219,5 +217,3 @@ func (s *StreamInf) applyAttributes(attrs map[string]string, primary bool) error
    }
    return nil
 }
-
-// master_playlist.go KEEP THIS LINE

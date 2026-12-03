@@ -1,6 +1,4 @@
-// period.go KEEP THIS LINE
-
-package dash
+package dash // period.go
 
 import (
    "errors"
@@ -88,5 +86,3 @@ func (p *Period) resolveBaseUrl() (*url.URL, error) {
 type Role struct {
    Value string `xml:"value,attr"`
 }
-
-// period.go KEEP THIS LINE
