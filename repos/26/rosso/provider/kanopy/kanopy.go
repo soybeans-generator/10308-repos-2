@@ -92,7 +92,7 @@ func LoginUser(email string, password string) (*Login, error) {
 }
 
 func (*Login) CachePath() string {
-   return "rosso/kanopy/Login"
+   return "rosso/provider/kanopy/Login"
 }
 
 type Manifest struct {
@@ -102,10 +102,6 @@ type Manifest struct {
    StorageService string `json:"storageService"`
    Cdn            string `json:"cdn"`
    DrmLicenseId   string `json:"drmLicenseID"`
-}
-
-func (*Manifest) CachePath() string {
-   return "rosso/kanopy/Manifest"
 }
 
 type Membership struct {
@@ -150,6 +146,10 @@ func GetMemberships(loginData *Login) ([]Membership, error) {
       return nil, err
    }
    return result.List, nil
+}
+
+func (*Membership) CachePath() string {
+   return "rosso/provider/kanopy/Membership"
 }
 
 type PlayRequest struct {
@@ -289,4 +289,6 @@ func ParseVideo(rawUrl string) (*Video, error) {
    return video, nil
 }
 
-// kanopy.go
+func (v *Video) CachePath() string {
+   return "rosso/provider/kanopy/Video"
+}

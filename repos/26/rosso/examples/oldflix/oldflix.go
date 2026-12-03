@@ -81,7 +81,7 @@ func (c *client) do_hls_id() error {
    if err != nil {
       return err
    }
-   return maya.HlsDownload(int(c.hls_id), &manifest, nil)
+   return manifest.HlsDownload(int(c.hls_id), nil)
 }
 
 func (c *client) do_username_password() error {

@@ -96,7 +96,7 @@ func (c *client) do_dash_id() error {
    license := func(body []byte) ([]byte, error) {
       return plex.AcquireWidevineLicense(&media, &user, body)
    }
-   return maya.DashDownload(string(c.dash_id), &manifest, &maya.Options{
+   return manifest.DashDownload(string(c.dash_id), &maya.Options{
       Device:  string(c.Widevine),
       Drm:     maya.DrmWidevine,
       License: license,

@@ -81,7 +81,7 @@ func (c *client) do_dash_id() error {
    if err != nil {
       return err
    }
-   return maya.DashDownload(string(c.dash_id), &maya_manifest, nil)
+   return maya_manifest.DashDownload(string(c.dash_id), nil)
 }
 
 func (c *client) do_email_password() error {

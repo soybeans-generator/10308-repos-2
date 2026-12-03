@@ -3,8 +3,8 @@ package main
 import (
    "41.neocities.org/maya"
    "41.neocities.org/rosso/provider/kanopy"
-   "fmt"
    "log"
+   "net/http"
    "os"
 )
 
@@ -83,43 +83,48 @@ func (c *client) do_address() error {
    if err != nil {
       return err
    }
-   play, err := kanopy.CreatePlay(login, &memberships[0], video)
+   membership := &memberships[0]
+   play, err := kanopy.CreatePlay(login, membership, video) // PLAY IS POISONED
    if err != nil {
       return err
    }
-   for _, caption := range play.Captions {
-      for _, file := range caption.Files {
-         fmt.Println(file.Url)
-      }
-   }
-   manifest, err := play.GetDash()
+   manifest, err := play.GetDash() // MANIFEST IS POISONED
    if err != nil {
       return err
    }
-   maya_manifest, err := maya.DashList(manifest.Url)
-   if err != nil {
+   if _, err := maya.DashList(manifest.Url); err != nil {
       return err
    }
-   return c.cache.Encode(manifest, maya_manifest)
+   return c.cache.Encode(membership, video)
 }
 
 func (c *client) do_dash_id() error {
-   var (
-      login         kanopy.Login
-      manifest      kanopy.Manifest
-      maya_manifest maya.Manifest
-   )
-   err := c.cache.Decode(&login, &manifest, &maya_manifest)
+   login := &kanopy.Login{}
+   membership := &kanopy.Membership{}
+   video := &kanopy.Video{}
+   err := c.cache.Decode(login, membership, video)
    if err != nil {
       return err
    }
-   license := func(body []byte) ([]byte, error) {
-      return kanopy.CreateLicense(&login, &manifest, body)
+   play, err := kanopy.CreatePlay(login, membership, video) // PLAY IS POISONED
+   if err != nil {
+      return err
    }
-   return maya.DashDownload(string(c.dash_id), &maya_manifest, &maya.Options{
-      Device:  string(c.Widevine),
-      Drm:     maya.DrmWidevine,
-      License: license,
+   manifest, err := play.GetDash() // MANIFEST IS POISONED
+   if err != nil {
+      return err
+   }
+   maya_manifest, err := maya.FetchManifest(manifest.Url)
+   if err != nil {
+      return err
+   }
+   http.DefaultTransport = &kanopy.Transport{Base: http.DefaultTransport}
+   return maya_manifest.DashDownload(string(c.dash_id), &maya.Options{
+      Device: string(c.Widevine),
+      Drm:    maya.DrmWidevine,
+      License: func(body []byte) ([]byte, error) {
+         return kanopy.CreateLicense(login, manifest, body)
+      },
    })
 }
 
