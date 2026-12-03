@@ -1,5 +1,4 @@
-// hls.go KEEP THIS LINE
-package maya
+package maya // hls.go
 
 import (
    "cmp"
@@ -23,13 +22,12 @@ func downloadHls(playlist *hls.MasterPlaylist, streamId int, fetchKey keyFetcher
    if err != nil {
       return err
    }
-   media, err := hls.DecodeMedia(string(data))
+   // Decode against the URL that actually served the playlist: after a
+   // redirect, its relative segment URIs point elsewhere.
+   media, err := hls.DecodeMedia(string(data), effective)
    if err != nil {
       return err
    }
-   // Resolve against the URL that actually served the playlist: after a
-   // redirect, its relative segment URIs point elsewhere.
-   media.ResolveUris(effective)
 
    info, err := detectHlsType(media)
    if err != nil {
@@ -108,5 +106,3 @@ func detectHlsType(media *hls.MediaPlaylist) (*typeInfo, error) {
    isFmp4 := media.Map != nil || extension == ".mp4" || extension == ".m4s" || extension == ".m4a"
    return &typeInfo{Extension: extension, IsFmp4: isFmp4}, nil
 }
-
-// hls.go KEEP THIS LINE

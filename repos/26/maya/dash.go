@@ -1,5 +1,4 @@
-// dash.go KEEP THIS LINE
-package maya
+package maya // dash.go
 
 import (
    "cmp"
@@ -192,5 +191,3 @@ func getDashMediaRequests(group []*dash.Representation) ([]segment, error) {
    }
    return requests, nil
 }
-
-// dash.go KEEP THIS LINE
