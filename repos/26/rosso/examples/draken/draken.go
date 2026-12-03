@@ -103,7 +103,7 @@ func (c *client) do_dash_id() error {
    license := func(data []byte) ([]byte, error) {
       return playback.FetchWidevine(login.Token, data)
    }
-   return maya.DashDownload(string(c.dash_id), &manifest, &maya.Options{
+   return manifest.DashDownload(string(c.dash_id), &maya.Options{
       Device:  string(c.Widevine),
       Drm:     maya.DrmWidevine,
       License: license,

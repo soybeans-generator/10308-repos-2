@@ -114,7 +114,7 @@ func (c *client) do_dash_id() error {
    license := func(body []byte) ([]byte, error) {
       return crave.AcquireLicense(body, &profile_token, &playback)
    }
-   return maya.DashDownload(string(c.dash_id), &manifest, &maya.Options{
+   return manifest.DashDownload(string(c.dash_id), &maya.Options{
       Device:  string(c.PlayReady),
       Drm:     maya.DrmPlayReady,
       License: license,

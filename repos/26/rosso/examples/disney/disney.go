@@ -125,7 +125,7 @@ func (c *client) do_hls_id() error {
    if err != nil {
       return err
    }
-   return maya.HlsDownload(int(c.hls_id), &manifest, &maya.Options{
+   return manifest.HlsDownload(int(c.hls_id), &maya.Options{
       Device:  string(c.PlayReady),
       Drm:     maya.DrmPlayReady,
       License: token.FetchPlayReady,

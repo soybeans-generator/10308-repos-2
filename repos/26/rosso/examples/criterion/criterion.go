@@ -75,7 +75,7 @@ func (c *client) do_dash_id() error {
    if err != nil {
       return err
    }
-   return maya.DashDownload(string(c.dash_id), &manifest, &maya.Options{
+   return manifest.DashDownload(string(c.dash_id), &maya.Options{
       Device:  string(c.Widevine),
       Drm:     maya.DrmWidevine,
       License: source.FetchWidevine,
