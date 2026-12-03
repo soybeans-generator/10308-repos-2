@@ -1,5 +1,4 @@
-// orchestrator.go KEEP THIS LINE
-package maya
+package maya // orchestrator.go
 
 import (
    "encoding/binary"
@@ -157,8 +156,7 @@ func orchestrateDownload(job *downloadJob) error {
       log.Println("stop: resume state saved; run again to resume")
       return nil
    }
-   log.Printf("error: %v; resume state saved, run again to resume", runErr)
-   return runErr
+   return fmt.Errorf("%w; resume state saved, run again to resume", runErr)
 }
 
 // readStoppedMoov reads the moov that a stop appended after the media data
@@ -318,5 +316,3 @@ type typeInfo struct {
    Extension string
    IsFmp4    bool
 }
-
-// orchestrator.go KEEP THIS LINE

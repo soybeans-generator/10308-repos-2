@@ -1,5 +1,4 @@
-// drm.go KEEP THIS LINE
-package maya
+package maya // drm.go
 
 import (
    "bytes"
@@ -236,5 +235,3 @@ func (options *Options) keyFetcher() (keyFetcher, error) {
       return nil, fmt.Errorf("unsupported DRM system: %v", options.Drm)
    }
 }
-
-// drm.go KEEP THIS LINE

@@ -1,5 +1,4 @@
-// flag.go KEEP THIS LINE
-package maya
+package maya // flag.go
 
 import (
    "errors"
@@ -222,5 +221,3 @@ type FlagValue interface {
    Default() string
    Example() string
 }
-
-// flag.go KEEP THIS LINE

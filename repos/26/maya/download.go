@@ -1,5 +1,4 @@
-// download.go KEEP THIS LINE
-package maya
+package maya // download.go
 
 import (
    "crypto/aes"
@@ -218,5 +217,3 @@ func (t *tracker) update() {
       t.done, left, elapsed.Truncate(time.Second), timeLeft.Truncate(time.Second))
    t.lastLog = now
 }
-
-// download.go KEEP THIS LINE

@@ -1,5 +1,4 @@
-// state.go KEEP THIS LINE
-package maya
+package maya // state.go
 
 import (
    "encoding/json"
@@ -120,5 +119,3 @@ func readResume(name string) (*resumeState, error) {
    }
    return &state, nil
 }
-
-// state.go KEEP THIS LINE
