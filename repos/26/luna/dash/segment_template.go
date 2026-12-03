@@ -1,6 +1,4 @@
-// segment_template.go KEEP THIS LINE
-
-package dash
+package dash // segment_template.go
 
 import (
    "errors"
@@ -229,5 +227,3 @@ func (st *SegmentTemplate) timeline() (numbers, times []uint) {
 type SegmentTimeline struct {
    S []*S `xml:"S"`
 }
-
-// segment_template.go KEEP THIS LINE

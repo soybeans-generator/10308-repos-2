@@ -1,6 +1,4 @@
-// segment_list.go KEEP THIS LINE
-
-package dash
+package dash // segment_list.go
 
 import (
    "errors"
@@ -83,5 +81,3 @@ func (su *SegmentUrl) ResolveMedia() (*url.URL, error) {
    }
    return resolveRef(base, su.Media)
 }
-
-// segment_list.go KEEP THIS LINE

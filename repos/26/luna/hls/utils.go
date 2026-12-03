@@ -1,6 +1,4 @@
-// utils.go KEEP THIS LINE
-
-package hls
+package hls // utils.go
 
 import (
    "errors"
@@ -122,5 +120,3 @@ func parseKey(line string) (*key, error) {
    }
    return k, nil
 }
-
-// utils.go KEEP THIS LINE

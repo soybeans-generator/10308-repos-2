@@ -1,6 +1,4 @@
-// representation.go KEEP THIS LINE
-
-package dash
+package dash // representation.go
 
 import (
    "encoding/base64"
@@ -181,5 +179,3 @@ func (r *Representation) requiresOriginalId() bool {
    }
    return strings.Contains(tmpl.Media, "$RepresentationID$")
 }
-
-// representation.go KEEP THIS LINE

@@ -1,6 +1,4 @@
-// media_playlist.go KEEP THIS LINE
-
-package hls
+package hls // media_playlist.go
 
 import (
    "errors"
@@ -38,13 +36,19 @@ type MediaPlaylist struct {
    endList        bool
 }
 
-// DecodeMedia parses a media playlist. Use ResolveUris to make its URIs absolute.
-func DecodeMedia(content string) (*MediaPlaylist, error) {
+// DecodeMedia parses a media playlist. base is the location it was loaded from
+// and may be nil; every relative URI is resolved against it.
+func DecodeMedia(content string, base *url.URL) (*MediaPlaylist, error) {
    lines := splitLines(content)
    if err := checkHeader(lines); err != nil {
       return nil, err
    }
-   return parseMedia(lines)
+   playlist, err := parseMedia(lines)
+   if err != nil {
+      return nil, err
+   }
+   playlist.resolveUris(base)
+   return playlist, nil
 }
 
 func parseMedia(lines []string) (*MediaPlaylist, error) {
@@ -106,8 +110,8 @@ func parseMedia(lines []string) (*MediaPlaylist, error) {
    return playlist, nil
 }
 
-// ResolveUris makes every URI absolute. A nil base leaves URIs as written.
-func (mp *MediaPlaylist) ResolveUris(base *url.URL) {
+// resolveUris makes every URI absolute. A nil base leaves URIs as written.
+func (mp *MediaPlaylist) resolveUris(base *url.URL) {
    for _, k := range mp.keys {
       k.uri = resolveReference(base, k.uri)
    }
@@ -145,5 +149,3 @@ func parseSegment(lines []string, i int) (*Segment, int, error) {
    segment := &Segment{Uri: parsed, Duration: duration, title: strings.TrimSpace(title)}
    return segment, uriLine, nil
 }
-
-// media_playlist.go KEEP THIS LINE

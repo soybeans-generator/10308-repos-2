@@ -1,6 +1,4 @@
-// mpd.go KEEP THIS LINE
-
-package dash
+package dash // mpd.go
 
 import (
    "encoding/xml"
@@ -109,5 +107,3 @@ func (m *Mpd) normalizeIds() {
 func (m *Mpd) resolveBaseUrl() (*url.URL, error) {
    return resolveRef(m.mpdUrl, m.BaseUrl)
 }
-
-// mpd.go KEEP THIS LINE
