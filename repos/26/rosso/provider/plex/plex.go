@@ -129,7 +129,6 @@ func (*Media) CachePath() string {
 }
 
 func (m *Media) GetManifest(userData *User) string {
-   log.Print("GetManifest")
    endpoint := &url.URL{
       Scheme: "https",
       Host:   "vod.provider.plex.tv",
@@ -189,7 +188,6 @@ type VodMetadata struct {
 }
 
 func GetVodMetadata(match *MatchItem, userData *User) (*VodMetadata, error) {
-   log.Print("GetVodMetadata")
    endpoint := &url.URL{
       Scheme: "https",
       Host:   "vod.provider.plex.tv",
