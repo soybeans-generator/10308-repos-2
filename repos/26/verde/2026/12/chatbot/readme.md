@@ -2,6 +2,27 @@
 
 https://wikipedia.org/wiki/Chatbot
 
+## kimi k3.1 pro
+
+In / out price
+$0.2403 / $8.152per 1M
+
+151 tok/s
+
+Kimi Dec 5
+
+Requests 104
+Token volume 5.87M
+Cache hit rate 79.0%
+Blended $/1M $0.44
+
+DeepSeek Nov 27
+
+Requests 515
+Token volume 90.9M
+Cache hit rate 97.4%
+Blended $/1M $0.03
+
 ## ERGO 1.0
 
 In / out price
@@ -35,10 +56,3 @@ In / out price
 $0.417 / $1.251per 1M
 
 54 tok/s
-
-## kimi k3.1 pro
-
-In / out price
-$0.2403 / $8.152per 1M
-
-151 tok/s
