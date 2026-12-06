@@ -17,7 +17,7 @@
 
 1. amcplus.com/create
 2. email
-   - mail.tm
+   - 2timemail.com
 3. password
 4. create account
 5. monthly premium
