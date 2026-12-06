@@ -91,9 +91,13 @@ type RemuxSample struct {
 }
 
 type Remuxer struct {
-   Writer   io.WriteSeeker
-   Moov     *MoovBox
-   OnSample func(data []byte, sample *SencSample)
+   Writer io.WriteSeeker
+   Moov   *MoovBox
+   // OnSample is called once per sample with the sample's bytes, which it
+   // may modify in place, before they are written. Returning an error aborts
+   // the fragment: a sample that fails to decrypt must not end up in the
+   // output file as ciphertext.
+   OnSample func(data []byte, sample *SencSample) error
    // OnMoov, when set, is called by Process when it consumes a moov from
    // the stream, before any segment is processed. Returning an error
    // aborts Process. This is where a caller fetches its DRM key: the KID
@@ -116,6 +120,13 @@ type Remuxer struct {
    // first byte this session's Process call read, just past the last
    // complete segment.
    resumeOffset int64
+
+   // enc is the first track's decryption configuration, captured when the
+   // moov is installed. The fragment decoders need it before they see a
+   // single byte of 'senc': a cbcs track keeps its IVs in 'tenc' and stores
+   // none in the fragments, so a wrong IV width here makes every fragment
+   // fail to parse.
+   enc *TrackEncryption
 }
 
 // AddSegment processes one complete, standalone segment: every
@@ -126,7 +137,7 @@ func (r *Remuxer) AddSegment(segmentData []byte) error {
       return errors.New("must call Initialize")
    }
    r.segmentCount++
-   boxes, err := DecodeBoxes(segmentData)
+   boxes, err := DecodeBoxes(segmentData, r.enc)
    if err != nil {
       return fmt.Errorf("parsing segment %d: %w", r.segmentCount, err)
    }
@@ -323,7 +334,7 @@ func (r *Remuxer) Process(reader io.Reader) error {
             err = bufErr
             break
          }
-         pendingMoof, err = DecodeMoofBox(data)
+         pendingMoof, err = DecodeMoofBox(data, r.enc)
       case "mdat":
          if pendingMoof == nil {
             err = skipBox(br, size, hdr)
@@ -384,6 +395,7 @@ func (r *Remuxer) beginMoovFrom(moov *MoovBox) error {
       return errors.New("no trak found")
    }
    r.Moov = moov
+   r.enc, _ = moov.TrackEncryption()
    var err error
    r.mdatStartOffset, err = r.Writer.Seek(0, io.SeekCurrent)
    if err != nil {
@@ -400,7 +412,7 @@ func (r *Remuxer) initMoov(initSegment []byte) error {
    if r.Writer == nil {
       return errors.New("writer is nil")
    }
-   boxes, err := DecodeBoxes(initSegment)
+   boxes, err := DecodeBoxes(initSegment, nil)
    if err != nil {
       return fmt.Errorf("parsing init segment: %w", err)
    }
@@ -412,6 +424,7 @@ func (r *Remuxer) initMoov(initSegment []byte) error {
       return errors.New("no trak found")
    }
    r.Moov = moovPtr
+   r.enc, _ = moovPtr.TrackEncryption()
    return nil
 }
 
