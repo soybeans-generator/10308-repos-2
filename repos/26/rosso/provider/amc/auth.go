@@ -6,6 +6,7 @@ import (
    "encoding/json"
    "fmt"
    "io"
+   "log"
    "net/http"
    "strings"
    "time"
@@ -22,7 +23,7 @@ const (
 
 // License posts a DRM challenge to streams[].drm.url. The header is
 // "Bearer " + drm.jwtToken; the body is raw CDM bytes and the captured request
-// carries no content-type.
+// carries no content-type or realm.
 func License(licenseURL, authz string, challenge []byte) ([]byte, error) {
    resp, err := request("POST", licenseURL, map[string]string{
       "accept":        "*/*",
@@ -40,6 +41,8 @@ func License(licenseURL, authz string, challenge []byte) ([]byte, error) {
    return io.ReadAll(resp.Body)
 }
 
+// Every web.api.onvesper.com call needs exactly one realm header, including
+// login - omitting it returns 401 "Must have exactly one 'Realm' header".
 func headers() map[string]string {
    return map[string]string{
       "accept":       "application/json, text/plain, */*",
@@ -47,11 +50,13 @@ func headers() map[string]string {
       "x-api-key":    apiKey,
       "app":          "dice",
       "x-app-var":    appVar,
+      "realm":        "dce.amcplus",
       "origin":       origin,
       "referer":      origin + "/",
    }
 }
 
+// request is the only place a call goes out, so it is the only place that logs.
 func request(method, rawUrl string, h map[string]string, body []byte) (*http.Response, error) {
    req, err := http.NewRequest(method, rawUrl, bytes.NewReader(body))
    if err != nil {
@@ -60,6 +65,7 @@ func request(method, rawUrl string, h map[string]string, body []byte) (*http.Res
    for key, val := range h {
       req.Header.Set(key, val)
    }
+   log.Println(req.Method, req.URL)
    return http.DefaultClient.Do(req)
 }
 
@@ -81,7 +87,14 @@ func Login(email, password string) (*AuthData, error) {
    }
    defer resp.Body.Close()
    if resp.StatusCode != http.StatusCreated {
-      return nil, fmt.Errorf("login failed with status: %d", resp.StatusCode)
+      // {"status":401,"code":"UNAUTHORIZED","messages":[...],"requestId":...}
+      var e struct {
+         Code     string   `json:"code"`
+         Messages []string `json:"messages"`
+      }
+      json.NewDecoder(resp.Body).Decode(&e)
+      return nil, fmt.Errorf("login failed with status: %d %s %s",
+         resp.StatusCode, e.Code, strings.Join(e.Messages, "; "))
    }
    var data AuthData
    if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
@@ -109,14 +122,13 @@ func (a *AuthData) Expired() bool {
    if json.Unmarshal(payload, &claims) != nil || claims.Exp == 0 {
       return true
    }
-   return time.Now().After(time.Unix(claims.Exp, 0).Add(-30 * time.Second))
+   return time.Now().Unix() >= claims.Exp
 }
 
 // authed adds the session headers. The server binds the token to the device id
 // issued by Login, so both travel together.
 func (a *AuthData) authed() map[string]string {
    h := headers()
-   h["realm"] = "dce.amcplus"
    if a == nil {
       return h
    }

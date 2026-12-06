@@ -59,10 +59,9 @@ func (c *client) do() error {
 func (c *client) do_dash_id() error {
    var (
       manifest maya.Manifest
-      playback amc.Playback
       stream   amc.Stream
    )
-   if err := c.cache.Decode(&manifest, &playback, &stream); err != nil {
+   if err := c.cache.Decode(&manifest, &stream); err != nil {
       return err
    }
    if stream.DRM == nil {
@@ -93,11 +92,11 @@ func (c *client) do_movie() error {
    if auth_data.Expired() {
       return errors.New("session expired, run again with --email and --password")
    }
-   playback, err := amc.GetPlayback(&auth_data, int(c.movie))
+   vod, err := amc.GetVod(&auth_data, int(c.movie))
    if err != nil {
       return err
    }
-   stream, err := playback.GetDash()
+   stream, err := amc.GetStream(&auth_data, vod.PlayerURLCallback)
    if err != nil {
       return err
    }
@@ -105,5 +104,5 @@ func (c *client) do_movie() error {
    if err != nil {
       return err
    }
-   return c.cache.Encode(manifest, playback, stream)
+   return c.cache.Encode(manifest, stream)
 }
