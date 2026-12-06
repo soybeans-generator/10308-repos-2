@@ -19,8 +19,8 @@ var entity_tests = []struct {
          "Switzerland", "Taiwan", "Turkey", "United Kingdom", "United States",
          "Venezuela",
       },
-      disney: "https://disneyplus.com/browse/entity-e7487044-477c-4a57-ae45-afc689f2a346",
-      format: "4K ULTRA HD",
+      disney:    "https://disneyplus.com/browse/entity-e7487044-477c-4a57-ae45-afc689f2a346",
+      format:    "4K ULTRA HD",
       justWatch: "https://justwatch.com/us/movie/the-muppet-show",
    },
    {

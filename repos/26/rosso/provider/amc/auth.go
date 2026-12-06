@@ -1,22 +1,35 @@
-// auth.go KEEP THIS LINE
-package amc
+package amc // auth.go
 
 import (
    "bytes"
+   "encoding/base64"
    "encoding/json"
    "fmt"
    "io"
-   "log"
    "net/http"
+   "strings"
+   "time"
 )
 
-func Do(req *http.Request) (*http.Response, error) {
-   log.Println(req.Method, req.URL)
-   return http.DefaultClient.Do(req)
-}
+// AMC+ runs on the Dice platform (web.api.onvesper.com): no x-amcn-* headers,
+// no response envelope, and the client fingerprint below.
+const (
+   baseURL = "https://web.api.onvesper.com"
+   apiKey  = "857a1e5d-e35e-4fdf-805b-a87b6f8364bf"
+   appVar  = "6.60.0.10e64bb"
+   origin  = "https://watch.amcplus.com"
+)
 
-func License(licenseUrl, bcovAuth string, challenge []byte) ([]byte, error) {
-   resp, err := doPost(licenseUrl, map[string]string{"bcov-auth": bcovAuth}, challenge)
+// License posts a DRM challenge to streams[].drm.url. The header is
+// "Bearer " + drm.jwtToken; the body is raw CDM bytes and the captured request
+// carries no content-type.
+func License(licenseURL, authz string, challenge []byte) ([]byte, error) {
+   resp, err := request("POST", licenseURL, map[string]string{
+      "accept":        "*/*",
+      "authorization": authz,
+      "origin":        origin,
+      "referer":       origin + "/",
+   }, challenge)
    if err != nil {
       return nil, err
    }
@@ -27,240 +40,91 @@ func License(licenseUrl, bcovAuth string, challenge []byte) ([]byte, error) {
    return io.ReadAll(resp.Body)
 }
 
-func doGet(rawUrl string, headers map[string]string) (*http.Response, error) {
-   req, err := http.NewRequest("GET", rawUrl, nil)
+func headers() map[string]string {
+   return map[string]string{
+      "accept":       "application/json, text/plain, */*",
+      "content-type": "application/json",
+      "x-api-key":    apiKey,
+      "app":          "dice",
+      "x-app-var":    appVar,
+      "origin":       origin,
+      "referer":      origin + "/",
+   }
+}
+
+func request(method, rawUrl string, h map[string]string, body []byte) (*http.Response, error) {
+   req, err := http.NewRequest(method, rawUrl, bytes.NewReader(body))
    if err != nil {
       return nil, err
    }
-   for key, val := range headers {
+   for key, val := range h {
       req.Header.Set(key, val)
    }
-   return Do(req)
+   return http.DefaultClient.Do(req)
 }
 
-func doPost(rawUrl string, headers map[string]string, body []byte) (*http.Response, error) {
-   req, err := http.NewRequest("POST", rawUrl, bytes.NewReader(body))
-   if err != nil {
-      return nil, err
-   }
-   for key, val := range headers {
-      req.Header.Set(key, val)
-   }
-   return Do(req)
-}
-
-// AuthData represents the inner payload of authentication responses.
+// AuthData is the flat payload of /api/v2/login, which answers 201 with no
+// prior session - the old Unauth bootstrap is gone.
 type AuthData struct {
-   AccessToken  string `json:"access_token"`
-   RefreshToken string `json:"refresh_token"`
-   TokenType    string `json:"token_type"`
-   ExpiresIn    int    `json:"expires_in"`
+   AuthorisationToken string `json:"authorisationToken"`
+   DeviceID           string `json:"deviceId"`
 }
 
-// Login authenticates the user. It requires the guest token (access_token)
-// retrieved from calling the Unauth() function.
-func Login(guestToken, email, password string) (*AuthData, error) {
-   // Body
-   body, err := json.Marshal(map[string]string{
-      "email":    email,
-      "password": password,
-   })
+func Login(email, password string) (*AuthData, error) {
+   body, err := json.Marshal(map[string]string{"id": email, "secret": password})
    if err != nil {
       return nil, err
    }
-   resp, err := doPost(
-      "https://gw.cds.amcn.com/auth-orchestration-id/api/v1/login",
-      map[string]string{
-         "authorization":           "Bearer " + guestToken,
-         "content-type":            "application/json",
-         "x-amcn-language":         "en",
-         "x-amcn-network":          "amcplus",
-         "x-amcn-platform":         "web",
-         "x-amcn-service-group-id": "10",
-         "x-amcn-tenant":           "amcn",
-         "x-amcn-device-ad-id":     "-",
-         "x-amcn-device-id":        "-",
-         "x-amcn-service-id":       "amcplus",
-         "x-ccpa-do-not-sell":      "doNotPassData",
-      },
-      body,
-   )
+   resp, err := request("POST", baseURL+"/api/v2/login", headers(), body)
    if err != nil {
       return nil, err
    }
    defer resp.Body.Close()
-   if resp.StatusCode != http.StatusOK {
+   if resp.StatusCode != http.StatusCreated {
       return nil, fmt.Errorf("login failed with status: %d", resp.StatusCode)
    }
-   // Internal envelope to strip the first layer
-   var envelope struct {
-      Success bool     `json:"success"`
-      Status  int      `json:"status"`
-      Data    AuthData `json:"data"`
-   }
-   if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil {
+   var data AuthData
+   if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
       return nil, err
    }
-   return &envelope.Data, nil
+   return &data, nil
 }
 
-func Unauth() (*AuthData, error) {
-   resp, err := doPost(
-      "https://gw.cds.amcn.com/auth-orchestration-id/api/v1/unauth",
-      map[string]string{
-         "x-amcn-network":   "amcplus",
-         "x-amcn-platform":  "web",
-         "x-amcn-tenant":    "amcn",
-         "x-amcn-device-id": "-",
-         "x-amcn-language":  "en",
-      },
-      nil,
-   )
+func (*AuthData) CachePath() string { return "rosso/provider/amc/AuthData" }
+
+// Expired reads exp from the authorisation token (1h lifetime in the capture).
+// There is no refresh endpoint, so the caller re-logs in instead.
+func (a *AuthData) Expired() bool {
+   parts := strings.Split(a.AuthorisationToken, ".")
+   if len(parts) != 3 {
+      return true
+   }
+   payload, err := base64.RawURLEncoding.DecodeString(parts[1])
    if err != nil {
-      return nil, err
+      return true
    }
-   defer resp.Body.Close()
-   if resp.StatusCode != http.StatusOK {
-      return nil, fmt.Errorf("unauth failed with status: %d", resp.StatusCode)
+   var claims struct {
+      Exp int64 `json:"exp"`
    }
-   // Internal envelope to strip the first layer
-   var envelope struct {
-      Success bool     `json:"success"`
-      Status  int      `json:"status"`
-      Data    AuthData `json:"data"`
+   if json.Unmarshal(payload, &claims) != nil || claims.Exp == 0 {
+      return true
    }
-   if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil {
-      return nil, err
-   }
-   return &envelope.Data, nil
+   return time.Now().After(time.Unix(claims.Exp, 0).Add(-30 * time.Second))
 }
 
-func (*AuthData) CachePath() string {
-   return "rosso/provider/amc/AuthData"
-}
-
-func (a *AuthData) Refresh() error {
-   resp, err := doPost(
-      "https://gw.cds.amcn.com/auth-orchestration-id/api/v1/refresh",
-      map[string]string{"authorization": "Bearer " + a.RefreshToken},
-      nil,
-   )
-   if err != nil {
-      return err
+// authed adds the session headers. The server binds the token to the device id
+// issued by Login, so both travel together.
+func (a *AuthData) authed() map[string]string {
+   h := headers()
+   h["realm"] = "dce.amcplus"
+   if a == nil {
+      return h
    }
-   defer resp.Body.Close()
-   if resp.StatusCode != http.StatusOK {
-      return fmt.Errorf("refresh failed with status: %d", resp.StatusCode)
+   if a.AuthorisationToken != "" {
+      h["authorization"] = "Bearer " + a.AuthorisationToken
    }
-   var result struct {
-      Success bool     `json:"success"`
-      Status  int      `json:"status"`
-      Data    AuthData `json:"data"`
+   if a.DeviceID != "" {
+      h["x-device-id"] = a.DeviceID
    }
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-      return err
-   }
-   *a = result.Data
-   return nil
+   return h
 }
-
-type Images struct {
-   Default string `json:"default,omitempty"`
-   Mobile  string `json:"mobile,omitempty"`
-   Tablet  string `json:"tablet,omitempty"`
-}
-
-type KeySystems struct {
-   ComWidevineAlpha struct {
-      LicenseURL string `json:"license_url"`
-   } `json:"com.widevine.alpha"`
-   ComMicrosoftPlayready struct {
-      LicenseURL string `json:"license_url"`
-   } `json:"com.microsoft.playready"`
-}
-
-type Metadata struct {
-   AmcnID                   string `json:"amcnId,omitempty"`
-   EpisodeNumber            int    `json:"episodeNumber,omitempty"`
-   ContentNetworkOfRecordID int    `json:"contentNetworkOfRecordId,omitempty"`
-   SeasonNumber             int    `json:"seasonNumber,omitempty"`
-   ShowName                 string `json:"showName,omitempty"`
-   Title                    string `json:"title,omitempty"`
-   Nid                      int    `json:"nid,omitempty"`
-   PageType                 string `json:"pageType,omitempty"`
-   URL                      string `json:"url,omitempty"`
-   Action                   string `json:"action,omitempty"`
-   ElementType              string `json:"elementType,omitempty"`
-   ClickthroughURL          string `json:"clickthroughUrl,omitempty"`
-   ElementName              string `json:"elementName,omitempty"`
-   ItemText                 string `json:"itemText,omitempty"`
-   Label                    string `json:"label,omitempty"`
-   NavComponentName         string `json:"navComponentName,omitempty"`
-   NavigationTitle          string `json:"navigationTitle,omitempty"`
-   IsNavigation             bool   `json:"isNavigation,omitempty"`
-   ListTitle                string `json:"listTitle,omitempty"`
-   IsPlayback               bool   `json:"isPlayback,omitempty"`
-   ListMode                 string `json:"listMode,omitempty"`
-   SearchValue              string `json:"searchValue,omitempty"`
-   ListPosition             int    `json:"listPosition,omitempty"`
-   ComponentName            string `json:"componentName,omitempty"`
-}
-
-// String implements the fmt.Stringer interface for easy printing.
-func (m *Metadata) String() string {
-   hasShow := m.ShowName != "" && m.ShowName != "none"
-   if m.SeasonNumber > 0 && m.EpisodeNumber > 0 {
-      if hasShow {
-         return fmt.Sprintf("ShowName: %s\nSeasonNumber: %d\nEpisodeNumber: %d\nTitle: %s\nNID: %d",
-            m.ShowName, m.SeasonNumber, m.EpisodeNumber, m.Title, m.Nid)
-      }
-      return fmt.Sprintf("SeasonNumber: %d\nEpisodeNumber: %d\nTitle: %s\nNID: %d",
-         m.SeasonNumber, m.EpisodeNumber, m.Title, m.Nid)
-   }
-   if m.SeasonNumber > 0 {
-      if hasShow {
-         return fmt.Sprintf("ShowName: %s\nTitle: %s\nNID: %d", m.ShowName, m.Title, m.Nid)
-      }
-      return fmt.Sprintf("Title: %s\nNID: %d", m.Title, m.Nid)
-   }
-   if m.Title != "" {
-      if hasShow && m.ShowName != m.Title {
-         return fmt.Sprintf("ShowName: %s\nTitle: %s\nNID: %d", m.ShowName, m.Title, m.Nid)
-      }
-      return fmt.Sprintf("Title: %s\nNID: %d", m.Title, m.Nid)
-   }
-   return fmt.Sprintf("NID: %d", m.Nid)
-}
-
-type Navigation struct {
-   ClientRequest struct {
-      Endpoint string `json:"endpoint,omitempty"`
-   } `json:"client_request,omitempty"`
-   ContentID    string `json:"content_id,omitempty"`
-   ContentType  string `json:"contentType,omitempty"`
-   MicroAppType string `json:"micro_app_type,omitempty"`
-   Properties   struct {
-      Fullscreen bool   `json:"fullscreen,omitempty"`
-      IsLive     bool   `json:"isLive,omitempty"`
-      VideoTitle string `json:"videoTitle,omitempty"`
-   } `json:"properties,omitempty"`
-   ScreenDesignType string `json:"screenDesignType,omitempty"`
-}
-
-// Properties holds all possible strongly-typed properties found in the UI
-// nodes
-type Properties struct {
-   ID           string    `json:"id,omitempty"`
-   PageType     string    `json:"pageType,omitempty"`
-   ManifestType string    `json:"manifestType,omitempty"`
-   CountryCode  string    `json:"countryCode,omitempty"`
-   Mode         string    `json:"mode,omitempty"`
-   Orientation  string    `json:"orientation,omitempty"`
-   Layout       string    `json:"layout,omitempty"`
-   Scrollable   bool      `json:"scrollable,omitempty"`
-   ContentType  string    `json:"contentType,omitempty"`
-   Nid          int       `json:"nid,omitempty"`
-   Metadata     *Metadata `json:"metadata,omitempty"`
-}
-
-// auth.go KEEP THIS LINE

@@ -1,188 +1,158 @@
-// content.go KEEP THIS LINE
-package amc
+package amc // content.go
 
 import (
-   _ "embed"
    "encoding/json"
    "fmt"
-   "net/http"
+   "net/url"
+   "strings"
 )
 
-//go:embed playback.json
-var playback_json []byte
-
-// ContentNode represents the recursive Server-Driven UI tree used by AMC
-type ContentNode struct {
-   Type             string        `json:"type"`
-   Properties       *Properties   `json:"properties,omitempty"`
-   TabletProperties *Properties   `json:"tablet_properties,omitempty"`
-   Children         []ContentNode `json:"children,omitempty"`
+type DRM struct {
+   URL            string   `json:"url"`
+   JWTToken       string   `json:"jwtToken"`
+   EncryptionMode string   `json:"encryptionMode,omitempty"`
+   KeySystems     []string `json:"keySystems,omitempty"` // WIDEVINE, PLAYREADY, FAIRPLAY
 }
 
-func SeasonEpisodes(authToken string, id int) (*ContentNode, error) {
-   resp, err := doGet(
-      fmt.Sprint("https://gw.cds.amcn.com/content-compiler-cr/api/v1/content/amcn/amcplus/type/season-episodes/id/", id),
-      map[string]string{
-         "authorization":   "Bearer " + authToken,
-         "x-amcn-network":  "amcplus",
-         "x-amcn-platform": "android",
-         "x-amcn-tenant":   "amcn",
-      },
-   )
-   if err != nil {
-      return nil, err
-   }
-   defer resp.Body.Close()
-   if resp.StatusCode != http.StatusOK {
-      return nil, fmt.Errorf("season episodes failed with status: %d", resp.StatusCode)
-   }
-   // Internal envelope to strip the first layer
-   var envelope struct {
-      Success bool        `json:"success"`
-      Status  int         `json:"status"`
-      Data    ContentNode `json:"data"`
-   }
-   if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil {
-      return nil, err
-   }
-   return &envelope.Data, nil
+// Authorization is what License expects: the capture sends "Bearer " + jwtToken.
+func (d *DRM) Authorization() string { return "Bearer " + d.JWTToken }
+
+type Element struct {
+   Type       string          `json:"$type"`
+   Zone       string          `json:"$zone,omitempty"`
+   Key        string          `json:"key,omitempty"`
+   API        *ElementAPI     `json:"api,omitempty"`
+   Attributes json.RawMessage `json:"attributes,omitempty"`
 }
 
-func SeriesDetail(authToken string, id int) (*ContentNode, error) {
-   resp, err := doGet(
-      fmt.Sprint("https://gw.cds.amcn.com/content-compiler-cr/api/v1/content/amcn/amcplus/type/series-detail/id/", id),
-      map[string]string{
-         "authorization":   "Bearer " + authToken,
-         "x-amcn-network":  "amcplus",
-         "x-amcn-platform": "android",
-         "x-amcn-tenant":   "amcn",
-      },
-   )
-   if err != nil {
-      return nil, err
-   }
-   defer resp.Body.Close()
-   if resp.StatusCode != http.StatusOK {
-      return nil, fmt.Errorf("series detail failed with status: %d", resp.StatusCode)
-   }
-   // Internal envelope to strip the first layer
-   var envelope struct {
-      Success bool        `json:"success"`
-      Status  int         `json:"status"`
-      Data    ContentNode `json:"data"`
-   }
-   if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil {
-      return nil, err
-   }
-   return &envelope.Data, nil
+// ElementAPI marks a bucket the client can page.
+type ElementAPI struct {
+   TemplateType  string `json:"templateType,omitempty"`
+   ID            int    `json:"id,omitempty"`
+   ComponentName string `json:"componentName,omitempty"`
+   ItemsKey      string `json:"itemsKey,omitempty"`
 }
 
-// EpisodesMetadata recursively traverses the Server-Driven UI tree
-// and extracts only the Metadata for playable episodes.
-func (c *ContentNode) EpisodesMetadata() []*Metadata {
-   var metadata []*Metadata
-   var walk func(node ContentNode)
-   walk = func(node ContentNode) {
-      props := node.Properties
-      if props != nil && props.Metadata != nil {
-         if node.Type == "card" && props.ContentType == "episode" {
-            metadata = append(metadata, props.Metadata)
-         }
-      }
-      for _, child := range node.Children {
-         walk(child)
-      }
-   }
-   walk(*c)
-   return metadata
-}
-
-// SeasonsMetadata recursively traverses the Server-Driven UI tree
-// and extracts only the Metadata for seasons.
-func (c *ContentNode) SeasonsMetadata() []*Metadata {
-   var metadata []*Metadata
-   var walk func(node ContentNode)
-   walk = func(node ContentNode) {
-      props := node.Properties
-      if props != nil && props.Metadata != nil {
-         if node.Type == "tab_bar_item" && props.Metadata.SeasonNumber > 0 {
-            metadata = append(metadata, props.Metadata)
-         }
-      }
-      for _, child := range node.Children {
-         walk(child)
-      }
-   }
-   walk(*c)
-   return metadata
-}
-
+// Playback is the /api/v5/manifest/video response.
 type Playback struct {
-   BcovAuth string
-   Sources  []Source
+   ID       int      `json:"id"`
+   Type     string   `json:"type"` // VOD, LIVE
+   Title    string   `json:"title"`
+   Duration int      `json:"duration"` // seconds
+   Streams  []Stream `json:"streams"`
 }
 
-func GetPlayback(authToken string, videoId int) (*Playback, error) {
-   resp, err := doPost(
-      fmt.Sprint("https://gw.cds.amcn.com/playback-id/api/v1/playback/", videoId),
-      map[string]string{
-         "authorization":       "Bearer " + authToken,
-         "content-type":        "application/json",
-         "x-amcn-language":     "en",
-         "x-amcn-network":      "amcplus",
-         "x-amcn-platform":     "web",
-         "x-amcn-service-id":   "amcplus",
-         "x-amcn-tenant":       "amcn",
-         "x-amcn-device-ad-id": "-",
-         "x-ccpa-do-not-sell":  "doNotPassData",
+// GetPlayback asks for playback details, advertising what a web player can
+// decode. The capture returned HLS only despite DASH being offered.
+func GetPlayback(a *AuthData, videoID int) (*Playback, error) {
+   body, err := json.Marshal(map[string]any{
+      "mediaCapabilities": []capability{
+         {
+            Protocols:   []string{"HLS", "DASH"},
+            AudioCodecs: []string{"aac"},
+            VideoCodecs: []string{"h264"},
+         },
+         {
+            KeySystem:      "WIDEVINE",
+            Robustness:     "software",
+            Protocols:      []string{"HLS", "DASH"},
+            AudioCodecs:    []string{"aac"},
+            VideoCodecs:    []string{"h264"},
+            EncryptionMode: []string{"CBC", "CTR"},
+         },
       },
-      playback_json,
-   )
+      "macros": map[string]string{
+         "CM-APP-NAME":    "Website",
+         "CM-APP-VERSION": appVar,
+         "CM-DVC-DNT":     "0",
+         "CM-DVC-H":       "900",
+         "CM-DVC-W":       "1600",
+         "CM-DVC-LANG":    "en-US",
+         "CM-DVC-OS":      "28",
+         "CM-DVC-TYPE":    "2",
+         "CM-WEB-MBL":     "0",
+         "CM-WEB-PAGE":    fmt.Sprintf("/video/%d", videoID),
+      },
+   })
+   if err != nil {
+      return nil, err
+   }
+   rawUrl := fmt.Sprintf("%s/api/v5/manifest/video/%d"+
+      "?includePlaybackDetails=URL&displayGeoblocked=SHOW", baseURL, videoID)
+   resp, err := request("POST", rawUrl, a.authed(), body)
    if err != nil {
       return nil, err
    }
    defer resp.Body.Close()
-   if resp.StatusCode != http.StatusOK {
-      return nil, fmt.Errorf("playback failed with status: %d", resp.StatusCode)
+   if resp.StatusCode != 200 {
+      return nil, fmt.Errorf("manifest failed with status: %d", resp.StatusCode)
    }
-   var result struct {
-      Data struct {
-         PlaybackJsonData struct {
-            Sources []Source
-         }
-      }
-   }
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   var playback Playback
+   if err := json.NewDecoder(resp.Body).Decode(&playback); err != nil {
       return nil, err
    }
-   return &Playback{
-      BcovAuth: resp.Header.Get("x-amcn-bc-jwt"),
-      Sources:  result.Data.PlaybackJsonData.Sources,
-   }, nil
+   return &playback, nil
 }
 
-func (*Playback) CachePath() string {
-   return "rosso/provider/amc/Playback"
-}
+func (*Playback) CachePath() string { return "rosso/provider/amc/Playback" }
 
-func (p *Playback) GetDash() (*Source, error) {
-   for _, source_data := range p.Sources {
-      if source_data.Type == "application/dash+xml" {
-         return &source_data, nil
+func (p *Playback) GetDash() (*Stream, error) {
+   for i := range p.Streams {
+      if strings.EqualFold(p.Streams[i].Protocol, "DASH") {
+         return &p.Streams[i], nil
       }
    }
-   return nil, fmt.Errorf("application/dash+xml source not found")
+   return nil, fmt.Errorf("DASH stream not found")
 }
 
-type Source struct {
-   Codecs     string
-   KeySystems KeySystems `json:"key_systems"`
-   Src        string     // MPD
-   Type       string
+// Stream replaces the old Source: the manifest url plus the DRM block that
+// carries the license url and the token to present with it.
+type Stream struct {
+   URL      string `json:"url"`
+   Protocol string `json:"protocol"` // HLS, DASH
+   DRM      *DRM   `json:"drm,omitempty"`
 }
 
-func (*Source) CachePath() string {
-   return "rosso/provider/amc/Source"
+func (*Stream) CachePath() string { return "rosso/provider/amc/Stream" }
+
+// View is one /api/v1/view page: a flat element list whose children live in
+// attributes.* rather than in a children field.
+type View struct {
+   Source     string    `json:"source"`
+   DeviceType string    `json:"deviceType"`
+   Elements   []Element `json:"elements"`
+   Metadata   struct {
+      PageTitle string `json:"pageTitle"`
+   } `json:"metadata"`
 }
 
-// content.go KEEP THIS LINE
+// GetView fetches a page. contentType is the ?type= value, "vod" for movies.
+func GetView(a *AuthData, contentType string, id int, timezone string) (*View, error) {
+   if timezone == "" {
+      timezone = "America/Chicago"
+   }
+   rawUrl := fmt.Sprintf("%s/api/v1/view?type=%s&id=%d&timezone=%s",
+      baseURL, url.QueryEscape(contentType), id, url.QueryEscape(timezone))
+   resp, err := request("GET", rawUrl, a.authed(), nil)
+   if err != nil {
+      return nil, err
+   }
+   defer resp.Body.Close()
+   if resp.StatusCode != 200 {
+      return nil, fmt.Errorf("view failed with status: %d", resp.StatusCode)
+   }
+   var view View
+   if err := json.NewDecoder(resp.Body).Decode(&view); err != nil {
+      return nil, err
+   }
+   return &view, nil
+}
+
+type capability struct {
+   Protocols      []string `json:"protocols,omitempty"`
+   AudioCodecs    []string `json:"audioCodecs,omitempty"`
+   VideoCodecs    []string `json:"videoCodecs,omitempty"`
+   KeySystem      string   `json:"keySystem,omitempty"`
+   Robustness     string   `json:"robustness,omitempty"`
+   EncryptionMode []string `json:"encryptionMode,omitempty"`
+}
