@@ -19,7 +19,8 @@
 - Hidden date of birth field suggests validation against government records
 
 ## Attempts
-- Passport option reviewed but not attempted — número de trámite requirement and likely Argentine payment method in later steps make it impractical from US
+
+Passport option reviewed but not attempted — número de trámite requirement and likely Argentine payment method in later steps make it impractical from US
 
 ## Alternative Access Attempts
 - ShareSub: fail
