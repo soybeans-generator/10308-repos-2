@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	41.neocities.org/luna v1.37.0
 	41.neocities.org/playReady v1.1.3
-	41.neocities.org/sofia v1.16.3
+	41.neocities.org/sofia v1.16.5
 	41.neocities.org/widevine v1.6.8
 )
 

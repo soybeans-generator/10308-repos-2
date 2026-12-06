@@ -152,17 +152,25 @@ func finalizeOnError(remux *sofia.Remuxer, cause error) error {
    return fmt.Errorf("%w: %w", errInterrupted, cause)
 }
 
-// setDecrypt installs the decryption callback on the remuxer.
-func setDecrypt(remux *sofia.Remuxer, key []byte) error {
-   if remux == nil || len(key) == 0 {
+// setDecrypt installs the decryption callback on the remuxer. A nil enc means
+// the track is in the clear and needs no key; an encrypted track without one
+// is an error, not a silently undecryptable output file.
+func setDecrypt(remux *sofia.Remuxer, key []byte, enc *sofia.TrackEncryption) error {
+   if enc == nil {
       return nil
+   }
+   if len(key) == 0 {
+      return errors.New("stream is encrypted but no decryption key is available")
    }
    block, err := aes.NewCipher(key)
    if err != nil {
       return err
    }
-   remux.OnSample = func(data []byte, sample *sofia.SencSample) {
-      sofia.Decrypt(data, sample, block)
+   remux.OnSample = func(data []byte, sample *sofia.SencSample) error {
+      if err := sofia.Decrypt(data, sample, block, enc); err != nil {
+         return fmt.Errorf("decrypt sample: %w", err)
+      }
+      return nil
    }
    return nil
 }

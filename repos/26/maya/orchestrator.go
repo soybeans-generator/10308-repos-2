@@ -39,36 +39,46 @@ func orchestrateDownload(job *downloadJob) error {
    }
    defer file.Close()
 
-   var remux *sofia.Remuxer
-   var key []byte
+   var (
+      remux *sofia.Remuxer
+      key   []byte
+   )
+
+   // loadKey installs decryption as soon as the track's protection is known,
+   // so the key is in hand before the first sample is decrypted.
+   loadKey := func(protection *protectionInfo) error {
+      switch {
+      case len(state.Key) > 0:
+         key = state.Key
+         log.Println("resume: using saved decryption key")
+      case job.fetchKey != nil:
+         fetched, err := getKeyForStream(job.fetchKey, job.manifestProtection, protection)
+         if err != nil {
+            return err
+         }
+         key = fetched
+      }
+      return setDecrypt(remux, key, protection.encryption())
+   }
 
    if job.info.IsFmp4 {
-      switch {
-      case job.single != nil && state.Segments == 0:
-         // Fresh single-URL download: the remuxer consumes the moov
-         // from the stream itself, so the key is fetched there, before
-         // the first segment is decrypted. key is captured so the stop
-         // path can save it.
+      if job.single != nil && state.Segments == 0 {
+         // Fresh single-URL download: the remuxer consumes the moov from
+         // the stream itself, so the key is fetched there, before the first
+         // segment is decrypted.
          remux = &sofia.Remuxer{Writer: file}
-         if job.fetchKey != nil {
-            remux.OnMoov = func(moov *sofia.MoovBox) error {
-               protection, err := extractProtection(moov)
-               if err != nil {
-                  return err
-               }
-               fetched, err := getKeyForStream(job.fetchKey, job.manifestProtection, protection)
-               if err != nil {
-                  return err
-               }
-               key = fetched
-               return setDecrypt(remux, key)
+         remux.OnMoov = func(moov *sofia.MoovBox) error {
+            protection, err := extractProtection(moov)
+            if err != nil {
+               return err
             }
+            return loadKey(protection)
          }
-      default:
+      } else {
          initData := job.initSegmentData
          if job.single != nil {
-            // Resumed single-URL download: the resume offset is past
-            // the moov, so the init bytes are fetched now.
+            // Resumed single-URL download: the resume offset is past the
+            // moov, so the init bytes are fetched now.
             if job.fetchInit == nil {
                return errors.New("resumed download requires an init fetcher")
             }
@@ -82,15 +92,7 @@ func orchestrateDownload(job *downloadJob) error {
          if err != nil {
             return err
          }
-         if job.fetchKey != nil {
-            if len(state.Key) > 0 {
-               key = state.Key
-               log.Println("resume: using saved decryption key")
-            } else if key, err = getKeyForStream(job.fetchKey, job.manifestProtection, protection); err != nil {
-               return err
-            }
-         }
-         if err := setDecrypt(remux, key); err != nil {
+         if err := loadKey(protection); err != nil {
             return err
          }
       }
@@ -218,12 +220,9 @@ func stopSignal() <-chan struct{} {
 }
 
 // extractProtection reads the DRM identifiers out of a moov: the content ID
-// from the Widevine or PlayReady pssh, and the default KID from the track's
-// tenc box.
+// from the Widevine or PlayReady pssh, and the track's encryption
+// parameters, which carry the default KID, from its tenc box.
 func extractProtection(moov *sofia.MoovBox) (*protectionInfo, error) {
-   if moov == nil {
-      return nil, nil
-   }
    protection := &protectionInfo{}
 
    if pssh, ok := moov.FindPssh(widevineId); ok {
@@ -243,7 +242,7 @@ func extractProtection(moov *sofia.MoovBox) (*protectionInfo, error) {
       }
    }
 
-   protection.KeyId = moov.FindDefaultKID()
+   protection.Encryption, _ = moov.TrackEncryption()
    return protection, nil
 }
 

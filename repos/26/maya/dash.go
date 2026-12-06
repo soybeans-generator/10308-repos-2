@@ -69,31 +69,32 @@ func getDashInitSegment(rep *dash.Representation, info *typeInfo) ([]byte, error
       return nil, nil
    }
 
-   var target *url.URL
-   var rangeSpec string
+   var (
+      target    *url.URL
+      rangeSpec string
+      err       error
+   )
    template := rep.GetSegmentTemplate()
    list := rep.SegmentList
 
    switch {
    case rep.SegmentBase != nil && rep.SegmentBase.Initialization != nil:
-      var err error
-      if target, err = rep.ResolveBaseUrl(); err != nil {
-         return nil, err
-      }
+      target, err = rep.ResolveBaseUrl()
       rangeSpec = rep.SegmentBase.Initialization.Range
    case template != nil && template.Initialization != "":
-      var err error
       if target, err = template.ResolveInitialization(rep); err != nil {
          return nil, fmt.Errorf("resolve DASH SegmentTemplate initialization URL: %w", err)
       }
    case list != nil && list.Initialization != nil:
-      var err error
       if target, err = list.Initialization.ResolveSourceUrl(); err != nil {
          return nil, fmt.Errorf("resolve DASH SegmentList initialization URL: %w", err)
       }
       rangeSpec = list.Initialization.Range
    default:
       return nil, nil
+   }
+   if err != nil {
+      return nil, err
    }
 
    data, _, err := fetchData(target, rangeHeader(rangeSpec), true)
