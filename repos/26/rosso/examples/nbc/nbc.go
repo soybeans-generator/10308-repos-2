@@ -18,9 +18,8 @@ func main() {
 type client struct {
    Widevine maya.FlagString
    address  maya.FlagString
+   cache    maya.Cache
    dash_id  maya.FlagString
-
-   cache maya.Cache
 }
 
 func (*client) CachePath() string {

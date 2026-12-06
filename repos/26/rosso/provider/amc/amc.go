@@ -1,4 +1,4 @@
-package amc // auth.go
+package amc // amc.go
 
 import (
    "bytes"
@@ -21,13 +21,21 @@ const (
    origin  = "https://watch.amcplus.com"
 )
 
-// License posts a DRM challenge to streams[].drm.url. The header is
-// "Bearer " + drm.jwtToken; the body is raw CDM bytes and the captured request
-// carries no content-type or realm.
+// drmInfo is the X-DRM-INFO header shield-drm requires: base64 of the key
+// system, built by the player as btoa(JSON.stringify({system: ...})). The value
+// is the EME name "com.widevine.alpha" - the plain "WIDEVINE" is rejected with
+// code 1001 "Unsupported DRM system". Without the header at all the endpoint
+// answers 3007 "No DRM Info provided" before reading the body.
+var drmInfo = base64.StdEncoding.EncodeToString([]byte(`{"system":"com.widevine.alpha"}`))
+
+// License posts a DRM challenge to streams[].drm.url. Widevine sends the raw
+// challenge - unlike Fairplay, whose player config wraps it in JSON with
+// content_id/device_id/cro - and the reply is the raw license bytes.
 func License(licenseURL, authz string, challenge []byte) ([]byte, error) {
    resp, err := request("POST", licenseURL, map[string]string{
       "accept":        "*/*",
       "authorization": authz,
+      "x-drm-info":    drmInfo,
       "origin":        origin,
       "referer":       origin + "/",
    }, challenge)
@@ -36,7 +44,9 @@ func License(licenseURL, authz string, challenge []byte) ([]byte, error) {
    }
    defer resp.Body.Close()
    if resp.StatusCode != http.StatusOK {
-      return nil, fmt.Errorf("license request failed with status: %d", resp.StatusCode)
+      body, _ := io.ReadAll(resp.Body)
+      return nil, fmt.Errorf("license request failed with status: %d %s",
+         resp.StatusCode, body)
    }
    return io.ReadAll(resp.Body)
 }
@@ -140,3 +150,82 @@ func (a *AuthData) authed() map[string]string {
    }
    return h
 }
+
+type DRM struct {
+   URL            string   `json:"url"`
+   JWTToken       string   `json:"jwtToken"`
+   EncryptionMode string   `json:"encryptionMode,omitempty"`
+   KeySystems     []string `json:"keySystems,omitempty"` // WIDEVINE, PLAYREADY, FAIRPLAY
+}
+
+// Authorization is what License expects: the capture sends "Bearer " + jwtToken.
+func (d *DRM) Authorization() string { return "Bearer " + d.JWTToken }
+
+// Stream is one playback manifest. Its DRM token carries a sid claim bound to
+// this session, so it must be the one used when licensing.
+type Stream struct {
+   URL      string `json:"url"`
+   Protocol string `json:"protocol"` // DASH, HLS
+   DRM      *DRM   `json:"drm,omitempty"`
+}
+
+// GetStream resolves a Vod.PlayerURLCallback url into its DASH entry.
+func GetStream(a *AuthData, playbackURL string) (*Stream, error) {
+   resp, err := request("GET", playbackURL, a.authed(), nil)
+   if err != nil {
+      return nil, err
+   }
+   defer resp.Body.Close()
+   if resp.StatusCode != 200 {
+      return nil, fmt.Errorf("playback callback failed with status: %d", resp.StatusCode)
+   }
+   var callback struct {
+      Dash []Stream `json:"dash"`
+   }
+   if err := json.NewDecoder(resp.Body).Decode(&callback); err != nil {
+      return nil, err
+   }
+   if len(callback.Dash) == 0 {
+      return nil, fmt.Errorf("no DASH entry in playback callback")
+   }
+   stream := callback.Dash[0]
+   if stream.DRM == nil || stream.DRM.JWTToken == "" {
+      return nil, fmt.Errorf("DASH entry has no DRM token")
+   }
+   return &stream, nil
+}
+
+func (*Stream) CachePath() string { return "rosso/provider/amc/Stream" }
+
+// The manifest endpoint (/api/v5/manifest/video) hands back a MediaTailor SSAI
+// url that answers 504 "Unable to obtain template manifest", so playback is
+// resolved through /api/v4/vod: its playerUrlCallback serves the same asset
+// straight from dve-streams, already carrying a DASH entry.
+type Vod struct {
+   ID                int    `json:"id"`
+   Title             string `json:"title"`
+   Duration          int    `json:"duration"`
+   PlayerURLCallback string `json:"playerUrlCallback"`
+}
+
+func GetVod(a *AuthData, videoID int) (*Vod, error) {
+   rawUrl := fmt.Sprintf("%s/api/v4/vod/%d?includePlaybackDetails=URL", baseURL, videoID)
+   resp, err := request("GET", rawUrl, a.authed(), nil)
+   if err != nil {
+      return nil, err
+   }
+   defer resp.Body.Close()
+   if resp.StatusCode != 200 {
+      return nil, fmt.Errorf("vod failed with status: %d", resp.StatusCode)
+   }
+   var vod Vod
+   if err := json.NewDecoder(resp.Body).Decode(&vod); err != nil {
+      return nil, err
+   }
+   if vod.PlayerURLCallback == "" {
+      return nil, fmt.Errorf("no playerUrlCallback for %d", videoID)
+   }
+   return &vod, nil
+}
+
+func (*Vod) CachePath() string { return "rosso/provider/amc/Vod" }
