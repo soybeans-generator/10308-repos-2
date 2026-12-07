@@ -105,7 +105,11 @@ type Box struct {
    Raw  []byte
 }
 
-func DecodeBoxes(data []byte) ([]Box, error) {
+// DecodeBoxes decodes every box in data. enc, when non-nil, is the track's
+// encryption configuration, passed down to the fragment decoders: 'senc'
+// cannot be parsed without knowing how wide its per-sample IVs are, and that
+// is declared by 'tenc' in the moov, not by the fragment.
+func DecodeBoxes(data []byte, enc *TrackEncryption) ([]Box, error) {
    var boxes []Box
    err := walkBoxes(data, func(typ [4]byte, content []byte) error {
       switch string(typ[:]) {
@@ -116,7 +120,7 @@ func DecodeBoxes(data []byte) ([]Box, error) {
          }
          boxes = append(boxes, Box{Moov: moov})
       case "moof":
-         moof, err := DecodeMoofBox(content)
+         moof, err := DecodeMoofBox(content, enc)
          if err != nil {
             return err
          }

@@ -13,7 +13,11 @@ type MoofBox struct {
    RawChildren [][]byte
 }
 
-func DecodeMoofBox(data []byte) (*MoofBox, error) {
+// DecodeMoofBox decodes a fragment header. enc is the track's encryption
+// configuration, which 'senc' needs: the IVs inside a 'senc' are as wide as
+// the track's 'tenc' says, and a cbcs track stores none at all. A nil enc
+// means no encryption was declared and 8-byte per-sample IVs are assumed.
+func DecodeMoofBox(data []byte, enc *TrackEncryption) (*MoofBox, error) {
    b := &MoofBox{}
    var err error
    if b.Header, err = DecodeBoxHeader(data); err != nil {
@@ -24,7 +28,7 @@ func DecodeMoofBox(data []byte) (*MoofBox, error) {
          b.RawChildren = append(b.RawChildren, content)
          return nil
       }
-      traf, decErr := DecodeTrafBox(content)
+      traf, decErr := DecodeTrafBox(content, enc)
       if decErr != nil {
          return decErr
       }
@@ -44,7 +48,12 @@ type SencBox struct {
    Samples []SencSample
 }
 
-func DecodeSencBox(data []byte) (*SencBox, error) {
+// DecodeSencBox parses a 'senc' box whose per-sample IVs are
+// enc.PerSampleIVSize bytes wide. A size of 0 means the track uses a
+// constant IV: the sample entries then hold only the subsample count and
+// subsamples, SencSample.IV stays nil, and processFragment substitutes the
+// IV from 'tenc'.
+func DecodeSencBox(data []byte, enc *TrackEncryption) (*SencBox, error) {
    b := &SencBox{}
    var err error
    if b.Header, err = DecodeBoxHeader(data); err != nil {
@@ -54,19 +63,29 @@ func DecodeSencBox(data []byte) (*SencBox, error) {
    if len(data) < 16 { // 8 byte header, 4 byte flags, 4 byte sample count
       return nil, errors.New("senc too short")
    }
+   ivSize := 8
+   if enc != nil {
+      ivSize = enc.PerSampleIVSize
+   }
+   switch ivSize {
+   case 0, 8, 16:
+   default:
+      return nil, fmt.Errorf("unsupported per-sample IV size %d", ivSize)
+   }
 
    p := parser{data: data, offset: 8}
    b.Flags = p.Uint32() & 0x00FFFFFF
    sampleCount := p.Uint32()
 
    b.Samples = make([]SencSample, sampleCount)
-   const ivSize = 8
    subsamplesPresent := b.Flags&0x000002 != 0
    for i := uint32(0); i < sampleCount; i++ {
-      if len(data) < p.offset+ivSize {
-         return nil, errors.New("senc truncated while reading IV")
+      if ivSize > 0 {
+         if len(data) < p.offset+ivSize {
+            return nil, errors.New("senc truncated while reading IV")
+         }
+         b.Samples[i].IV = p.Bytes(ivSize)
       }
-      b.Samples[i].IV = p.Bytes(ivSize)
 
       if subsamplesPresent {
          if len(data) < p.offset+2 {
@@ -166,7 +185,7 @@ type TrafBox struct {
    RawChildren [][]byte
 }
 
-func DecodeTrafBox(data []byte) (*TrafBox, error) {
+func DecodeTrafBox(data []byte, enc *TrackEncryption) (*TrafBox, error) {
    b := &TrafBox{}
    var err error
    if b.Header, err = DecodeBoxHeader(data); err != nil {
@@ -183,7 +202,7 @@ func DecodeTrafBox(data []byte) (*TrafBox, error) {
             b.Trun = append(b.Trun, trun)
          }
       case "senc":
-         b.Senc, decErr = DecodeSencBox(content)
+         b.Senc, decErr = DecodeSencBox(content, enc)
       default:
          b.RawChildren = append(b.RawChildren, content)
       }
@@ -336,9 +355,18 @@ func (r *Remuxer) processFragment(moof *MoofBox, mdat *MdatBox) error {
          if senc != nil && sencIndex < len(senc.Samples) {
             encInfo = &senc.Samples[sencIndex]
             sencIndex++
+            // A constant-IV track ('cbcs') carries no IV in 'senc'; the
+            // single IV declared by 'tenc' applies to every sample, and
+            // every subsample of every sample restarts from it. Fill it in
+            // here so OnSample always sees an effective IV.
+            if len(encInfo.IV) == 0 && r.enc != nil && len(r.enc.ConstantIV) > 0 {
+               encInfo.IV = r.enc.ConstantIV
+            }
          }
          if r.OnSample != nil {
-            r.OnSample(sampleData, encInfo)
+            if err := r.OnSample(sampleData, encInfo); err != nil {
+               return err
+            }
          }
          newSamples = append(newSamples, remuxSample)
          mdatOffset += originalSize

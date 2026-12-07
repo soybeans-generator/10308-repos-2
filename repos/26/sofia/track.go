@@ -279,6 +279,7 @@ func (b *SchiBox) Encode() []byte {
 type SinfBox struct {
    Header      *BoxHeader
    Frma        *FrmaBox
+   Schm        *SchmBox
    Schi        *SchiBox
    RawChildren [][]byte
 }
@@ -294,6 +295,8 @@ func DecodeSinfBox(data []byte) (*SinfBox, error) {
       switch string(typ[:]) {
       case "frma":
          b.Frma, decErr = DecodeFrmaBox(content)
+      case "schm":
+         b.Schm, decErr = DecodeSchmBox(content)
       case "schi":
          b.Schi, decErr = DecodeSchiBox(content)
       default:
@@ -311,6 +314,9 @@ func (b *SinfBox) Encode() []byte {
    var children [][]byte
    if b.Frma != nil {
       children = append(children, b.Frma.Encode())
+   }
+   if b.Schm != nil {
+      children = append(children, b.Schm.Encode())
    }
    if b.Schi != nil {
       children = append(children, b.Schi.Encode())
