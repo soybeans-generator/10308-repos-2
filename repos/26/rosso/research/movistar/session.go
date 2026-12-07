@@ -2,6 +2,7 @@ package movistar
 
 import (
    "bytes"
+   "context"
    "crypto/aes"
    "crypto/cipher"
    "crypto/hmac"
@@ -26,16 +27,11 @@ import (
 )
 
 const (
-   confURL     = "https://ver.movistarplus.es/feed/conf.php?id=all"
-   tokenURL    = "https://soter-pf.sve.video.telefonicaservices.com/service/oidc/connect/token"
-   Origin      = "https://ver.movistarplus.es"
-   UserAgent   = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
-   acceptJSON  = "application/json, text/javascript, */*; q=0.01"
-   clientID    = "491aafabb70d4644954d8fb21e0b93b1"
-   clientSec   = "secret"
-   deviceClass = "webplayer"
-   DeviceID    = "0a4df6ac-e2d4-4f69-a3d4-e000469e9908"
-   cacheTTL    = 6 * time.Hour
+   confURL    = "https://ver.movistarplus.es/feed/conf.php?id=all"
+   Origin     = "https://ver.movistarplus.es"
+   UserAgent  = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
+   acceptJSON = "application/json, text/javascript, */*; q=0.01"
+   cacheTTL   = 6 * time.Hour
 )
 
 var confRe = regexp.MustCompile(`(?s)yomvi\.setupConf\((\{.*?\})\);`)
@@ -184,13 +180,14 @@ func uaValue(raw json.RawMessage, password string) (string, error) {
    return out.String(), nil
 }
 
-// Session holds the signing keys, the bearer token and the accountId.
+// Session holds the signing keys, the delegated token and the account state.
 type Session struct {
-   HC        *http.Client
-   Key       string
-   Secret    string
-   Token     string
-   AccountID string
+   HC            *http.Client
+   Key           string
+   Secret        string
+   Token         string
+   AccountNumber string
+   Profile       string // from initData, used as id_perfil on the ficha
 }
 
 func New(cacheFile string) (*Session, error) {
@@ -199,7 +196,7 @@ func New(cacheFile string) (*Session, error) {
    seed := strconv.FormatInt(time.Now().UnixMilli(), 10)
    for _, h := range []string{"ver.movistarplus.es", "wl.movistarplus.es"} {
       jar.SetCookies(&url.URL{Scheme: "https", Host: h, Path: "/"}, []*http.Cookie{
-         {Name: "mplus_auth", Value: deviceClass, Path: "/", Domain: h},
+         {Name: "mplus_auth", Value: "webplayer", Path: "/", Domain: h},
          {Name: "yomvi_permisos", Value: seed, Path: "/", Domain: h},
       })
    }
@@ -214,42 +211,6 @@ func New(cacheFile string) (*Session, error) {
       return nil, fmt.Errorf("consumer_secret: %w", err)
    }
    return s, nil
-}
-
-// Login runs the password grant and stores token + accountId.
-func (s *Session) Login(user, pass string) (string, error) {
-   u := tokenURL + "?deviceClass=" + deviceClass
-   form := url.Values{
-      "grant_type": {"password"}, "username": {user}, "password": {pass},
-      "scope": {"api"}, "client_id": {clientID}, "client_secret": {clientSec},
-   }
-   req, err := http.NewRequest(http.MethodPost, u, strings.NewReader(form.Encode()))
-   if err != nil {
-      return "", err
-   }
-   auth, err := s.authHeader(http.MethodPost, u,
-      base64.StdEncoding.EncodeToString([]byte(DeviceID+":"+deviceClass)), "Basic", form)
-   if err != nil {
-      return "", err
-   }
-   req.Header.Set("Authorization", auth)
-   req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-   _, body, err := s.exec(req, acceptJSON)
-   if err != nil {
-      return "", err
-   }
-   var tk struct {
-      AccessToken string `json:"access_token"`
-   }
-   if err := json.Unmarshal(body, &tk); err != nil {
-      return "", err
-   }
-   s.Token = tk.AccessToken
-   s.AccountID, _ = claims(tk.AccessToken)["id"].(string)
-   if s.AccountID == "" {
-      return "", errors.New("access_token has no accountId claim (id)")
-   }
-   return tk.AccessToken, nil
 }
 
 func (s *Session) authHeader(method, rawURL, token, scheme string, form url.Values) (string, error) {
@@ -324,6 +285,24 @@ func (s *Session) exec(req *http.Request, accept string) (*http.Response, []byte
          req.Method, req.URL.Redacted(), resp.Status, snippet(body))
    }
    return resp, body, nil
+}
+
+// signed sends one OPPlus-signed call; only the query string is signed.
+func (s *Session) signed(ctx context.Context, method, rawURL, token string, body []byte) ([]byte, error) {
+   req, err := http.NewRequestWithContext(ctx, method, rawURL, bytes.NewReader(body))
+   if err != nil {
+      return nil, err
+   }
+   auth, err := s.authHeader(method, rawURL, token, "Bearer", nil)
+   if err != nil {
+      return nil, err
+   }
+   req.Header.Set("Authorization", auth)
+   if body != nil {
+      req.Header.Set("Content-Type", "application/json")
+   }
+   _, b, err := s.exec(req, acceptJSON)
+   return b, err
 }
 
 type cache struct {
