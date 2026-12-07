@@ -1,7 +1,6 @@
 package movistar
 
 import (
-   "context"
    "encoding/base64"
    "encoding/json"
    "errors"
@@ -32,14 +31,14 @@ type Account struct {
 
 // Login runs the delegation chain. The password grant alone yields a token the
 // CDN rejects (401 40105); only initData's accessToken carries amr=delegation.
-func (s *Session) Login(ctx context.Context, user, pass string) (*Account, error) {
+func (s *Session) Login(user, pass string) (*Account, error) {
    // 146 password grant
    u := tokenURL + "?deviceClass=" + deviceClass
    form := url.Values{
       "grant_type": {"password"}, "username": {user}, "password": {pass},
       "scope": {"api"}, "client_id": {clientID}, "client_secret": {clientSec},
    }
-   req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, strings.NewReader(form.Encode()))
+   req, err := http.NewRequest(http.MethodPost, u, strings.NewReader(form.Encode()))
    if err != nil {
       return nil, err
    }
@@ -50,7 +49,7 @@ func (s *Session) Login(ctx context.Context, user, pass string) (*Account, error
    }
    req.Header.Set("Authorization", auth)
    req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-   _, body, err := s.exec(req, acceptJSON)
+   body, err := s.exec(req, acceptJSON)
    if err != nil {
       return nil, fmt.Errorf("grant: %w", err)
    }
@@ -71,7 +70,7 @@ func (s *Session) Login(ctx context.Context, user, pass string) (*Account, error
          AccountNumber string `json:"accountNumber"`
       } `json:"ofertas"`
    }
-   if body, err = s.signed(ctx, http.MethodGet, accountInfoURL, tk.AccessToken, nil); err != nil {
+   if body, err = s.signed(http.MethodGet, accountInfoURL, tk.AccessToken, nil); err != nil {
       return nil, fmt.Errorf("accountInfo: %w", err)
    }
    if err := json.Unmarshal(body, &info); err != nil {
@@ -83,7 +82,7 @@ func (s *Session) Login(ctx context.Context, user, pass string) (*Account, error
    a.AccountNumber = info.Ofertas[0].AccountNumber
 
    // 151 devices -> 32-hex deviceId (not the UUID used for the grant)
-   if body, err = s.signed(ctx, http.MethodPost, fmt.Sprintf(devicesURL, a.AccountNumber), tk.AccessToken, nil); err != nil {
+   if body, err = s.signed(http.MethodPost, fmt.Sprintf(devicesURL, a.AccountNumber), tk.AccessToken, nil); err != nil {
       return nil, fmt.Errorf("devices: %w", err)
    }
    if err := json.Unmarshal(body, &a.DeviceID); err != nil || a.DeviceID == "" {
@@ -104,7 +103,7 @@ func (s *Session) Login(ctx context.Context, user, pass string) (*Account, error
       AccessToken string `json:"accessToken"`
       Profile     string `json:"id_perfil"`
    }
-   if body, err = s.signed(ctx, http.MethodPost, initDataURL, tk.AccessToken, payload); err != nil {
+   if body, err = s.signed(http.MethodPost, initDataURL, tk.AccessToken, payload); err != nil {
       return nil, fmt.Errorf("initData: %w", err)
    }
    if err := json.Unmarshal(body, &d); err != nil {

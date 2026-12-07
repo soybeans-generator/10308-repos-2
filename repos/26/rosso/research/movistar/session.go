@@ -2,7 +2,6 @@ package movistar
 
 import (
    "bytes"
-   "context"
    "crypto/aes"
    "crypto/cipher"
    "crypto/hmac"
@@ -188,6 +187,9 @@ type Session struct {
    Token         string
    AccountNumber string
    Profile       string // from initData, used as id_perfil on the ficha
+   ContentID     string // set by MPD
+   CasID         string // set by MPD, VodItems[0].CasId
+   StreamType    string // set by MPD, VodItems[0].streamType
 }
 
 func New(cacheFile string) (*Session, error) {
@@ -262,9 +264,8 @@ func (s *Session) authHeader(method, rawURL, token, scheme string, form url.Valu
       base64.StdEncoding.EncodeToString([]byte(blob)), nil
 }
 
-// exec adds the browser headers the API expects, sends the request and returns
-// the response (for its final URL after redirects) plus the body.
-func (s *Session) exec(req *http.Request, accept string) (*http.Response, []byte, error) {
+// exec adds the browser headers the API expects and returns the body.
+func (s *Session) exec(req *http.Request, accept string) ([]byte, error) {
    req.Header.Set("User-Agent", UserAgent)
    req.Header.Set("Origin", Origin)
    req.Header.Set("Referer", Origin+"/")
@@ -273,23 +274,27 @@ func (s *Session) exec(req *http.Request, accept string) (*http.Response, []byte
    }
    resp, err := s.HC.Do(req)
    if err != nil {
-      return nil, nil, err
+      return nil, err
    }
    defer resp.Body.Close()
    body, err := io.ReadAll(resp.Body)
    if err != nil {
-      return resp, nil, err
+      return nil, err
    }
    if resp.StatusCode/100 != 2 {
-      return resp, body, fmt.Errorf("%s %s: %s: %s",
+      return body, fmt.Errorf("%s %s: %s: %s",
          req.Method, req.URL.Redacted(), resp.Status, snippet(body))
    }
-   return resp, body, nil
+   return body, nil
 }
 
 // signed sends one OPPlus-signed call; only the query string is signed.
-func (s *Session) signed(ctx context.Context, method, rawURL, token string, body []byte) ([]byte, error) {
-   req, err := http.NewRequestWithContext(ctx, method, rawURL, bytes.NewReader(body))
+func (s *Session) signed(method, rawURL, token string, body []byte) ([]byte, error) {
+   var rd io.Reader
+   if body != nil {
+      rd = bytes.NewReader(body)
+   }
+   req, err := http.NewRequest(method, rawURL, rd)
    if err != nil {
       return nil, err
    }
@@ -301,8 +306,7 @@ func (s *Session) signed(ctx context.Context, method, rawURL, token string, body
    if body != nil {
       req.Header.Set("Content-Type", "application/json")
    }
-   _, b, err := s.exec(req, acceptJSON)
-   return b, err
+   return s.exec(req, acceptJSON)
 }
 
 type cache struct {

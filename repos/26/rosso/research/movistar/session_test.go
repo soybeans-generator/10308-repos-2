@@ -1,7 +1,6 @@
 package movistar
 
 import (
-   "context"
    "encoding/json"
    "os"
    "strings"
@@ -20,7 +19,7 @@ func TestLogin(t *testing.T) {
    if err != nil {
       t.Fatalf("conf/keys: %v", err)
    }
-   a, err := s.Login(context.Background(), user, pass)
+   a, err := s.Login(user, pass)
    if err != nil {
       t.Fatalf("login: %v", err)
    }
@@ -56,7 +55,7 @@ func TestMPD(t *testing.T) {
       if user == "" || pass == "" {
          t.Fatalf("%s missing and no MOVISTAR_USER/MOVISTAR_PASS", tokenFile)
       }
-      if a, err = s.Login(context.Background(), user, pass); err != nil {
+      if a, err = s.Login(user, pass); err != nil {
          t.Fatalf("login: %v", err)
       }
    }
@@ -66,7 +65,7 @@ func TestMPD(t *testing.T) {
    if id == "" {
       id = "536042"
    }
-   mpd, tcdn, err := s.MPD(context.Background(), id)
+   mpd, tcdn, err := s.MPD(id)
    if err != nil {
       t.Fatalf("mpd %s: %v (rerun TestLogin if the token expired)", id, err)
    }
