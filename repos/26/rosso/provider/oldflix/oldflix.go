@@ -1,7 +1,6 @@
 package oldflix
 
 import (
-   "bytes"
    "encoding/json"
    "errors"
    "fmt"
@@ -9,9 +8,10 @@ import (
    "log"
    "net/http"
    "net/url"
+   "strings"
 )
 
-const azure = "oldflix-api.azurewebsites.net"
+const baseURL = "https://oldflix-api.azurewebsites.net"
 
 // do sends the request, logs the method and URL, and returns the response.
 func do(req *http.Request) (*http.Response, error) {
@@ -21,9 +21,9 @@ func do(req *http.Request) (*http.Response, error) {
 
 type Browse struct {
    Id    string
-   Movie *struct {
+   Movie struct {
       Id     string
-      Tracks []*Track
+      Tracks []Track
    }
 }
 
@@ -36,8 +36,8 @@ func (b *Browse) FetchWatch(trackId, token string) (*Watch, error) {
 
    req, err := http.NewRequest(
       "POST",
-      "https://"+azure+"/api/watch/play",
-      bytes.NewReader([]byte(body)),
+      baseURL+"/api/watch/play",
+      strings.NewReader(body),
    )
    if err != nil {
       return nil, err
@@ -87,8 +87,8 @@ func FetchLogin(username, password string) (*Login, error) {
 
    req, err := http.NewRequest(
       "POST",
-      "https://"+azure+"/api/token",
-      bytes.NewReader([]byte(body)),
+      baseURL+"/api/token",
+      strings.NewReader(body),
    )
    if err != nil {
       return nil, err
@@ -126,8 +126,8 @@ func (l *Login) FetchBrowse(id string) (*Browse, error) {
 
    req, err := http.NewRequest(
       "POST",
-      "https://"+azure+"/api/browse/play",
-      bytes.NewReader([]byte(body)),
+      baseURL+"/api/browse/play",
+      strings.NewReader(body),
    )
    if err != nil {
       return nil, err
@@ -160,7 +160,7 @@ type Track struct {
 
 type Watch struct {
    Message  string
-   Playlist []*struct {
+   Playlist []struct {
       File string
    }
 }
