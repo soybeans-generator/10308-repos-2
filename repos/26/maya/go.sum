@@ -4,8 +4,8 @@
 41.neocities.org/playReady v1.1.3/go.mod h1:YpHx2jBogDj6IESz4O98mh1FzdL1sgiB9UoAD/sVC6U=
 41.neocities.org/protobuf v1.8.5 h1:KRldunqWyoygbbba3EcE7dci0nQ0obaw3LCokUjvRC4=
 41.neocities.org/protobuf v1.8.5/go.mod h1:oxOLuB0urSf6Tt1GaEXVMJBS1SIvyY23ax4It1o3iNQ=
-41.neocities.org/sofia v1.16.3 h1:MyVsQgL/zqBFhZN0KtAo/2Wg7i72SHXSrqGb8w92N1E=
-41.neocities.org/sofia v1.16.3/go.mod h1:TeER5CfANCKu7eieo/3kXY4UYc0biOge/i8OXrDY9Qg=
+41.neocities.org/sofia v1.16.5 h1:ECcNeQBlHAcS0fFPATz4UgnCHp7Zp7DNMT28rled14k=
+41.neocities.org/sofia v1.16.5/go.mod h1:TeER5CfANCKu7eieo/3kXY4UYc0biOge/i8OXrDY9Qg=
 41.neocities.org/widevine v1.6.8 h1:94vNd+pjd93gFap1/SBTn1KIKTQiJPIFgb9iRJJg+ME=
 41.neocities.org/widevine v1.6.8/go.mod h1:SqWLGzSeR8oktYYfX/82y9TR/iYhu2PMHKFNEy8OMt4=
 filippo.io/nistec v0.0.4 h1:F14ZHT5htWlMnQVPndX9ro9arf56cBhQxq4LnDI491s=

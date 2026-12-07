@@ -2,7 +2,6 @@ package maya // drm.go
 
 import (
    "bytes"
-   "encoding/hex"
    "errors"
    "fmt"
    "log"
@@ -16,52 +15,57 @@ import (
    "41.neocities.org/widevine"
 )
 
-const (
-   playReadySystemID = "9a04f07998404286ab92e65be0885f95"
-   widevineSystemID  = "edef8ba979d64acea3c827dcd51d21ed"
+var (
+   // playReadyId is the PlayReady system ID,
+   // 9a04f079-9840-4286-ab92-e65be0885f95.
+   playReadyId = [16]byte{
+      0x9a, 0x04, 0xf0, 0x79, 0x98, 0x40, 0x42, 0x86,
+      0xab, 0x92, 0xe6, 0x5b, 0xe0, 0x88, 0x5f, 0x95,
+   }
+   // widevineId is the Widevine system ID,
+   // edef8ba9-79d6-4ace-a3c8-27dcd51d21ed.
+   widevineId = [16]byte{
+      0xed, 0xef, 0x8b, 0xa9, 0x79, 0xd6, 0x4a, 0xce,
+      0xa3, 0xc8, 0x27, 0xdc, 0xd5, 0x1d, 0x21, 0xed,
+   }
 
    widevinePsshURN = "urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed"
 )
 
-var (
-   playReadyId = decodeSystemId(playReadySystemID)
-   widevineId  = decodeSystemId(widevineSystemID)
-)
-
-// decodeSystemId decodes a hex DRM system ID. The inputs are constants, so a
-// failure is a programming error rather than something a caller can handle.
-func decodeSystemId(hexId string) []byte {
-   id, err := hex.DecodeString(hexId)
-   if err != nil {
-      panic(err)
-   }
-   return id
+// deviceFile reads one file from the device directory.
+func deviceFile(device, name string) ([]byte, error) {
+   return os.ReadFile(filepath.Join(device, name))
 }
 
 // getKeyForStream fetches the key for a stream, preferring the content ID
-// from the manifest and the key ID from the initialization segment.
+// from the manifest and the key ID from the initialization segment. A nil
+// key means the stream is not encrypted.
 func getKeyForStream(fetchKey keyFetcher, manifestProtection, initProtection *protectionInfo) ([]byte, error) {
    var contentId []byte
-   switch {
-   case manifestProtection != nil && len(manifestProtection.ContentId) > 0:
+   if manifestProtection != nil {
       contentId = manifestProtection.ContentId
-      log.Printf("content ID from manifest: %x", contentId)
-   case initProtection != nil && len(initProtection.ContentId) > 0:
+   }
+   if len(contentId) == 0 && initProtection != nil {
       contentId = initProtection.ContentId
-      log.Printf("content ID from MP4: %x", contentId)
+   }
+   if len(contentId) > 0 {
+      log.Printf("content ID: %x", contentId)
    }
 
-   var keyId []byte
-   if initProtection != nil && initProtection.KeyId != nil {
-      keyId = initProtection.KeyId
-      log.Printf("key ID from MP4 tenc: %x", keyId)
-   }
-   if keyId == nil {
-      log.Println("no key ID found in MP4 'tenc' box; assuming stream is not encrypted")
+   if initProtection == nil || initProtection.Encryption == nil {
+      log.Println("no 'tenc' in MP4; stream is not encrypted")
       return nil, nil
    }
+   keyId := initProtection.Encryption.DefaultKID
+   if keyId == ([16]byte{}) {
+      // The track is encrypted but the moov does not name a key. Fetching
+      // with an all-zero KID would ask the license server for the wrong
+      // thing, so stop instead.
+      return nil, errors.New("encrypted track declares no default KID in its 'tenc' box")
+   }
+   log.Printf("key ID from MP4 tenc: %x", keyId[:])
 
-   key, err := fetchKey(keyId, contentId)
+   key, err := fetchKey(keyId[:], contentId)
    if err != nil {
       return nil, fmt.Errorf("fetch decryption key: %w", err)
    }
@@ -69,7 +73,7 @@ func getKeyForStream(fetchKey keyFetcher, manifestProtection, initProtection *pr
 }
 
 func playReadyKey(device string, keyId []byte, contentId string, fetchLicense func([]byte) ([]byte, error)) ([]byte, error) {
-   certData, err := os.ReadFile(filepath.Join(device, "bdevcert.dat"))
+   certData, err := deviceFile(device, "bdevcert.dat")
    if err != nil {
       return nil, err
    }
@@ -78,7 +82,7 @@ func playReadyKey(device string, keyId []byte, contentId string, fetchLicense fu
       return nil, err
    }
 
-   signingData, err := os.ReadFile(filepath.Join(device, "zprivsig.dat"))
+   signingData, err := deviceFile(device, "zprivsig.dat")
    if err != nil {
       return nil, err
    }
@@ -87,7 +91,7 @@ func playReadyKey(device string, keyId []byte, contentId string, fetchLicense fu
       return nil, err
    }
 
-   encryptData, err := os.ReadFile(filepath.Join(device, "zprivencr.dat"))
+   encryptData, err := deviceFile(device, "zprivencr.dat")
    if err != nil {
       return nil, err
    }
@@ -122,11 +126,11 @@ func playReadyKey(device string, keyId []byte, contentId string, fetchLicense fu
 }
 
 func widevineKey(device string, keyId, contentId []byte, fetchLicense func([]byte) ([]byte, error)) ([]byte, error) {
-   clientId, err := os.ReadFile(filepath.Join(device, "device_client_id_blob"))
+   clientId, err := deviceFile(device, "device_client_id_blob")
    if err != nil {
       return nil, err
    }
-   pemData, err := os.ReadFile(filepath.Join(device, "device_private_key"))
+   pemData, err := deviceFile(device, "device_private_key")
    if err != nil {
       return nil, err
    }
@@ -172,10 +176,12 @@ func widevineKey(device string, keyId, contentId []byte, fetchLicense func([]byt
 // keyFetcher returns the content key for a key ID and content ID.
 type keyFetcher func(keyId, contentId []byte) ([]byte, error)
 
-// protectionInfo holds the identifiers needed to request a license.
+// protectionInfo holds what the moov and the manifest say about a stream's
+// protection: the content ID for the license request, and the track's
+// encryption parameters, which carry the default KID.
 type protectionInfo struct {
-   ContentId []byte
-   KeyId     []byte
+   ContentId  []byte
+   Encryption *sofia.TrackEncryption
 }
 
 // getDashProtection extracts the Widevine content ID from a representation.
@@ -207,6 +213,14 @@ func getDashProtection(rep *dash.Representation) (*protectionInfo, error) {
       return nil, fmt.Errorf("decode widevine pssh data: %w", err)
    }
    return &protectionInfo{ContentId: widevineData.ContentId}, nil
+}
+
+// encryption is the track's encryption, or nil when the stream is clear.
+func (p *protectionInfo) encryption() *sofia.TrackEncryption {
+   if p == nil {
+      return nil
+   }
+   return p.Encryption
 }
 
 // keyFetcher returns the key fetcher selected by the DRM options, or nil
