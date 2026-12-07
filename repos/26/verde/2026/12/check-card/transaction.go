@@ -28,7 +28,6 @@ var targets = []Target{
    {Name: "SHAKE SHACK"},
    {Name: "SHAWARMA PRESS", Distance: "4.5 mi"},
    {Name: "STARBUCKS"},
-   {Name: "TIFF'S TREATS"},
    {Name: "WHATABURGER"},
 }
 
