@@ -13,9 +13,8 @@ import (
 )
 
 const (
-   fichaURL   = "https://wl.movistarplus.es/ficha"
-   tcdnURL    = "https://soter-pf.sve.video.telefonicaservices.com/service/tcdnidserver/%s/devices/webplayer/cdn/token/refresh"
-   tcdnHeader = "x-tcdn-token"
+   fichaURL = "https://wl.movistarplus.es/ficha"
+   tcdnURL  = "https://soter-pf.sve.video.telefonicaservices.com/service/tcdnidserver/%s/devices/webplayer/cdn/token/refresh"
 )
 
 var fichaRe = regexp.MustCompile(`datos_ficha\s*=\s*\{`)

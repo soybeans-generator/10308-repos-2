@@ -243,6 +243,9 @@ func (s *Session) authHeader(method, rawURL, token, scheme string, form url.Valu
       }
    }
 
+   // Each side is escaped once and the separators hand-written: values may
+   // already contain '%' from the double-encode above, so escaping a joined
+   // query string would escape those a second time.
    keys := make([]string, 0, len(p))
    for k := range p {
       keys = append(keys, k)

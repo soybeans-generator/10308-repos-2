@@ -11,7 +11,7 @@ import (
 const (
    cTokenURL  = "https://soter-pf.sve.video.telefonicaservices.com/service/condacc/c-token"
    licenseURL = "https://wv-ottlic-f3.imagenio.telefonica.net/TFAESP/wvls/contentlicenseservice/v1/licenses"
-   licenseHdr = "nv-authorization"
+   licenseHdr = "nv-authorizations"
 )
 
 // License posts a Widevine challenge and returns the licence as the server sent
@@ -29,7 +29,7 @@ func (s *Session) License(challenge []byte) ([]byte, error) {
       return nil, errors.New("call MPD first: no contentId/casId")
    }
 
-   // 262: content authorisation, keyed on casId (typ:"ContentAuthZ")
+   // c-token: content authorisation, keyed on casId (typ:"ContentAuthZ")
    payload, err := json.Marshal(map[string]any{
       "casId": s.CasID, "contentId": s.ContentID,
       "streamType": s.StreamType, "storable": false,
@@ -51,12 +51,16 @@ func (s *Session) License(challenge []byte) ([]byte, error) {
       return nil, errors.New("c-token: empty access_token")
    }
 
-   // 274: licence POST, challenge bytes verbatim
+   // licence POST, challenge bytes verbatim
    req, err := http.NewRequest(http.MethodPost, licenseURL, bytes.NewReader(challenge))
    if err != nil {
       return nil, err
    }
    req.Header.Set(licenseHdr, tok.AccessToken)
    req.Header.Set("Content-Type", "application/octet-stream")
-   return s.exec(req, "*/*")
+   lic, err := s.exec(req, "*/*")
+   if err != nil {
+      return nil, fmt.Errorf("licence: %w", err)
+   }
+   return lic, nil
 }

@@ -109,8 +109,9 @@ func (s *Session) Login(user, pass string) (*Account, error) {
    if err := json.Unmarshal(body, &d); err != nil {
       return nil, fmt.Errorf("initData: %w", err)
    }
-   if d.AccessToken == "" {
-      return nil, errors.New("initData: empty accessToken")
+   // a grant token would carry amr=["password"] and be refused downstream
+   if amr, _ := claims(d.AccessToken)["amr"].([]any); len(amr) == 0 || amr[0] != "delegation" {
+      return nil, fmt.Errorf("initData: token not delegated (amr=%v)", amr)
    }
    a.Token, a.Profile = d.AccessToken, d.Profile
 
