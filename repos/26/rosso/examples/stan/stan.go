@@ -122,7 +122,7 @@ func (c *client) do_program_id() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(address)
+   manifest, err := maya.DashList(address, nil)
    if err != nil {
       return err
    }

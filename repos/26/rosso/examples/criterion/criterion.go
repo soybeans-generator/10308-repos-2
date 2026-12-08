@@ -127,7 +127,7 @@ func (c *client) do_media_id() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(source.File)
+   manifest, err := maya.DashList(source.File, nil)
    if err != nil {
       return err
    }

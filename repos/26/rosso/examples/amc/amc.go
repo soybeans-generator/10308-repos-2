@@ -100,7 +100,7 @@ func (c *client) do_movie() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(stream.URL)
+   manifest, err := maya.DashList(stream.URL, nil)
    if err != nil {
       return err
    }

@@ -1,0 +1,313 @@
+package movistar // session.go
+
+import (
+   "bytes"
+   "crypto/hmac"
+   "crypto/rand"
+   "crypto/sha1"
+   "encoding/base64"
+   "encoding/json"
+   "errors"
+   "fmt"
+   "io"
+   "log"
+   "net/http"
+   "net/url"
+   "sort"
+   "strconv"
+   "strings"
+   "time"
+)
+
+const (
+   grantURL       = "https://soter-pf.sve.video.telefonicaservices.com/service/oidc/connect/token"
+   accountInfoURL = "https://soter-pf.sve.video.telefonicaservices.com/service/login/webplayer/accountInfo?legacy=true"
+   devicesURL     = "https://soter-pf.sve.video.telefonicaservices.com/service/login/devices?deviceType=webplayer&accountId=%s"
+   initDataURL    = "https://soter-pf.sve.video.telefonicaservices.com/service/login/initData?legacy=true"
+   clientID       = "491aafabb70d4644954d8fb21e0b93b1"
+   clientSec      = "secret"
+   deviceClass    = "webplayer"
+   DeviceID       = "0a4df6ac-e2d4-4f69-a3d4-e000469e9908"
+)
+
+const (
+   Origin     = "https://ver.movistarplus.es"
+   UserAgent  = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
+   acceptJSON = "application/json, text/javascript, */*; q=0.01"
+)
+
+// Do logs the request and sends it with http.DefaultClient.
+func Do(req *http.Request) (*http.Response, error) {
+   log.Println(req.Method, req.URL)
+   return http.DefaultClient.Do(req)
+}
+
+// claims returns the JWT payload without verifying the signature.
+func claims(tok string) map[string]any {
+   parts := strings.Split(tok, ".")
+   if len(parts) != 3 {
+      return nil
+   }
+   raw, err := base64.RawURLEncoding.DecodeString(parts[1])
+   if err != nil {
+      return nil
+   }
+   var m map[string]any
+   json.Unmarshal(raw, &m)
+   return m
+}
+
+func nonce() string {
+   const cs = "abcdefghijklmnopqrstuvwxyz0123456789"
+   b := make([]byte, 11)
+   rand.Read(b)
+   for i := range b {
+      b[i] = cs[int(b[i])%len(cs)]
+   }
+   return base64.StdEncoding.EncodeToString(
+      []byte(string(b) + strconv.FormatInt(time.Now().UnixMilli(), 10)))
+}
+
+func snippet(b []byte) string {
+   s := strings.TrimSpace(string(b))
+   if len(s) > 300 {
+      s = s[:300] + "…"
+   }
+   return s
+}
+
+// Account is what Login hands back; Token is the delegated one.
+type Account struct {
+   AccountNumber string `xml:"accountNumber"`
+   DeviceID      string `xml:"deviceId"`
+   Profile       string `xml:"profile"`
+   Token         string `xml:"token"`
+}
+
+// CachePath lets a maya.Cache store the login result.
+func (Account) CachePath() string { return "rosso/provider/movistar/Account" }
+
+// Session holds the signing keys, the delegated token and the account state.
+type Session struct {
+   Key           string
+   Secret        string
+   Token         string
+   AccountNumber string
+   Profile       string // from initData, used as id_perfil on the ficha
+   ContentID     string // set by Ficha
+   CasID         string // set by Ficha, VodItems[0].CasId
+   StreamType    string // set by Ficha, VodItems[0].streamType
+   Manifest      string // set by Ficha, VodItems[0].UrlVideo
+   Tcdn          string // set by CdnToken
+   ContentAuth   string // set by ContentToken
+}
+
+// New pairs a signing key and secret. Use Conf.Session to get one from the
+// encrypted config.
+func New(key, secret string) *Session {
+   return &Session{Key: key, Secret: secret}
+}
+
+// AccountInfo reads the account number the grant token belongs to. One request.
+func (s *Session) AccountInfo(token string) (*Account, error) {
+   body, err := s.signed(http.MethodGet, accountInfoURL, token, nil)
+   if err != nil {
+      return nil, fmt.Errorf("accountInfo: %w", err)
+   }
+   var info struct {
+      Ofertas []struct {
+         AccountNumber string `json:"accountNumber"`
+      } `json:"ofertas"`
+   }
+   if err := json.Unmarshal(body, &info); err != nil {
+      return nil, fmt.Errorf("accountInfo: %w", err)
+   }
+   if len(info.Ofertas) == 0 || info.Ofertas[0].AccountNumber == "" {
+      return nil, errors.New("accountInfo: no accountNumber")
+   }
+   return &Account{AccountNumber: info.Ofertas[0].AccountNumber}, nil
+}
+
+// Grant runs the password grant. One request. It returns a token that only the
+// delegation calls accept; the CDN refuses it (401 40105).
+func (s *Session) Grant(user, pass string) (string, error) {
+   u := grantURL + "?deviceClass=" + deviceClass
+   form := url.Values{
+      "grant_type": {"password"}, "username": {user}, "password": {pass},
+      "scope": {"api"}, "client_id": {clientID}, "client_secret": {clientSec},
+   }
+   req, err := http.NewRequest(http.MethodPost, u, strings.NewReader(form.Encode()))
+   if err != nil {
+      return "", err
+   }
+   auth, err := s.authHeader(http.MethodPost, u,
+      base64.StdEncoding.EncodeToString([]byte(DeviceID+":"+deviceClass)), "Basic", form)
+   if err != nil {
+      return "", err
+   }
+   req.Header.Set("Authorization", auth)
+   req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+   body, err := s.exec(req, acceptJSON)
+   if err != nil {
+      return "", fmt.Errorf("grant: %w", err)
+   }
+   var tk struct {
+      AccessToken string `json:"access_token"`
+   }
+   if err := json.Unmarshal(body, &tk); err != nil {
+      return "", fmt.Errorf("grant: %w", err)
+   }
+   if tk.AccessToken == "" {
+      return "", errors.New("grant: empty access_token")
+   }
+   return tk.AccessToken, nil
+}
+
+// InitData exchanges the grant token for the delegated one. One request. Only
+// initData's accessToken carries amr=delegation.
+func (s *Session) InitData(token, accountNumber, deviceID string) (*Account, error) {
+   payload, err := json.Marshal(map[string]any{
+      "accountNumber": accountNumber, "sessionUserProfile": 0,
+      "isKidProfile": false, "deviceId": deviceID,
+      "streamMiscellanea": "HTTPS", "deviceManufacturerProduct": "Firefox",
+      "streamDRM": "Widevine", "streamFormat": "DASH",
+   })
+   if err != nil {
+      return nil, err
+   }
+   body, err := s.signed(http.MethodPost, initDataURL, token, payload)
+   if err != nil {
+      return nil, fmt.Errorf("initData: %w", err)
+   }
+   var d struct {
+      AccessToken string `json:"accessToken"`
+      Profile     string `json:"id_perfil"`
+   }
+   if err := json.Unmarshal(body, &d); err != nil {
+      return nil, fmt.Errorf("initData: %w", err)
+   }
+   // a grant token would carry amr=["password"] and be refused downstream
+   if amr, _ := claims(d.AccessToken)["amr"].([]any); len(amr) == 0 || amr[0] != "delegation" {
+      return nil, fmt.Errorf("initData: token not delegated (amr=%v)", amr)
+   }
+   return &Account{
+      AccountNumber: accountNumber,
+      DeviceID:      deviceID,
+      Profile:       d.Profile,
+      Token:         d.AccessToken,
+   }, nil
+}
+
+// RegisterDevice registers this client and returns the 32-hex device id, which
+// is not the UUID the grant was signed with. One request.
+func (s *Session) RegisterDevice(token, accountNumber string) (string, error) {
+   body, err := s.signed(http.MethodPost, fmt.Sprintf(devicesURL, accountNumber), token, nil)
+   if err != nil {
+      return "", fmt.Errorf("devices: %w", err)
+   }
+   var id string
+   if err := json.Unmarshal(body, &id); err != nil || id == "" {
+      return "", fmt.Errorf("devices: no deviceId (%v)", err)
+   }
+   return id, nil
+}
+
+func (s *Session) authHeader(method, rawURL, token, scheme string, form url.Values) (string, error) {
+   u, err := url.Parse(rawURL)
+   if err != nil {
+      return "", err
+   }
+   n, ts := nonce(), strconv.FormatInt(time.Now().Unix(), 10)
+
+   p := url.Values{}
+   for k, v := range u.Query() {
+      p[k] = v
+   }
+   for k, v := range form {
+      p[k] = v
+   }
+   p.Set(scheme, token) // verbatim
+   p.Set("consumer_key", s.Key)
+   p.Set("nonce", n)
+   p.Set("signature_method", "HMAC-SHA1")
+   p.Set("timestamp", ts)
+   p.Set("version", "1.0")
+
+   // values whose decoded form contains '@' are double-encoded
+   for k, v := range p {
+      if d, err := url.QueryUnescape(v[0]); err == nil && strings.Contains(d, "@") {
+         p.Set(k, url.QueryEscape(d))
+      }
+   }
+
+   // Each side is escaped once and the separators hand-written: values may
+   // already contain '%' from the double-encode above, so escaping a joined
+   // query string would escape those a second time.
+   keys := make([]string, 0, len(p))
+   for k := range p {
+      keys = append(keys, k)
+   }
+   sort.Strings(keys)
+   pairs := make([]string, len(keys))
+   for i, k := range keys {
+      pairs[i] = url.QueryEscape(k) + "%3D" + url.QueryEscape(p[k][0])
+   }
+   base := method + "&" + url.QueryEscape(u.Host+u.Path) + "&" + strings.Join(pairs, "%26")
+
+   mac := hmac.New(sha1.New, []byte(s.Secret))
+   mac.Write([]byte(base))
+   sig := base64.StdEncoding.EncodeToString(mac.Sum(nil))
+
+   blob := fmt.Sprintf(`consumer_key="%s",nonce="%s",signature_method="HMAC-SHA1",`+
+      `signature="%s",timestamp="%s",version="1.0"`, s.Key, n, sig, ts)
+   return "OPPlus " + scheme + "=" + token + ",Signature=" +
+      base64.StdEncoding.EncodeToString([]byte(blob)), nil
+}
+
+// exec adds the browser headers the API expects and returns the body. The
+// permissions cookies go as a header because there is no cookie jar.
+func (s *Session) exec(req *http.Request, accept string) ([]byte, error) {
+   req.Header.Set("User-Agent", UserAgent)
+   req.Header.Set("Origin", Origin)
+   req.Header.Set("Referer", Origin+"/")
+   req.Header.Set("Cookie", "mplus_auth=webplayer; yomvi_permisos="+
+      strconv.FormatInt(time.Now().UnixMilli(), 10))
+   if accept != "" {
+      req.Header.Set("Accept", accept)
+   }
+   resp, err := Do(req)
+   if err != nil {
+      return nil, err
+   }
+   defer resp.Body.Close()
+   body, err := io.ReadAll(resp.Body)
+   if err != nil {
+      return nil, err
+   }
+   if resp.StatusCode/100 != 2 {
+      return body, fmt.Errorf("%s %s: %s: %s",
+         req.Method, req.URL.Redacted(), resp.Status, snippet(body))
+   }
+   return body, nil
+}
+
+// signed sends one OPPlus-signed call; only the query string is signed.
+func (s *Session) signed(method, rawURL, token string, body []byte) ([]byte, error) {
+   var rd io.Reader
+   if body != nil {
+      rd = bytes.NewReader(body)
+   }
+   req, err := http.NewRequest(method, rawURL, rd)
+   if err != nil {
+      return nil, err
+   }
+   auth, err := s.authHeader(method, rawURL, token, "Bearer", nil)
+   if err != nil {
+      return nil, err
+   }
+   req.Header.Set("Authorization", auth)
+   if body != nil {
+      req.Header.Set("Content-Type", "application/json")
+   }
+   return s.exec(req, acceptJSON)
+}

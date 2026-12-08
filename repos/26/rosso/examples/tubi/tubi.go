@@ -61,7 +61,7 @@ func (c *client) do_content_id() error {
       return err
    }
    video := content.VideoResources[0]
-   manifest, err := maya.DashList(video.Manifest.Url)
+   manifest, err := maya.DashList(video.Manifest.Url, nil)
    if err != nil {
       return err
    }

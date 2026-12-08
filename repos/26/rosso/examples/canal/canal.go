@@ -191,7 +191,7 @@ func (c *client) do_tracking() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(player.Url)
+   manifest, err := maya.DashList(player.Url, nil)
    if err != nil {
       return err
    }

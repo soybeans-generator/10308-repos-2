@@ -141,7 +141,7 @@ func (c *client) do_mubi() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(secure_url.GetManifest())
+   manifest, err := maya.DashList(secure_url.GetManifest(), nil)
    if err != nil {
       return err
    }

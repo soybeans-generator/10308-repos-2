@@ -93,7 +93,7 @@ func (c *client) do_content_id() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(session.StreamingUrl)
+   manifest, err := maya.DashList(session.StreamingUrl, nil)
    if err != nil {
       return err
    }

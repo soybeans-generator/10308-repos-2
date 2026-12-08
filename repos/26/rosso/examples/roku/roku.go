@@ -130,7 +130,7 @@ func (c *client) do_roku_id() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(playback.Url)
+   manifest, err := maya.DashList(playback.Url, nil)
    if err != nil {
       return err
    }
