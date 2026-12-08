@@ -70,15 +70,17 @@ func (c *client) do_content() error {
    if err != nil {
       return err
    }
-   mpdURL, tcdn, err := s.MPD(string(c.content))
+   if err := s.Ficha(string(c.content)); err != nil {
+      return err
+   }
+   if err := s.CdnToken(); err != nil {
+      return err
+   }
+   manifest, err := maya.DashList(s.Manifest, map[string]string{"x-tcdn-token": s.Tcdn})
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(mpdURL, map[string]string{"x-tcdn-token": tcdn})
-   if err != nil {
-      return err
-   }
-   t := s.Track(tcdn)
+   t := s.Track()
    return c.cache.Encode(manifest, &t)
 }
 
@@ -111,6 +113,9 @@ func (c *client) do_dash_id() error {
       Device: string(c.Widevine),
       Drm:    maya.DrmWidevine,
       License: func(body []byte) ([]byte, error) {
+         if err := s.ContentToken(); err != nil {
+            return nil, err
+         }
          return s.License(body)
       },
    })
@@ -125,9 +130,20 @@ func (c *client) do_email_password() error {
    if err != nil {
       return err
    }
-   a, err := s.Login(string(c.email), string(c.password))
+   token, err := s.Grant(string(c.email), string(c.password))
    if err != nil {
       return err
    }
-   return c.cache.Encode(a)
+   a, err := s.AccountInfo(token)
+   if err != nil {
+      return err
+   }
+   if a.DeviceID, err = s.RegisterDevice(token, a.AccountNumber); err != nil {
+      return err
+   }
+   account, err := s.InitData(token, a.AccountNumber, a.DeviceID)
+   if err != nil {
+      return err
+   }
+   return c.cache.Encode(account)
 }

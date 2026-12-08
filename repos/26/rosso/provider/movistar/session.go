@@ -9,8 +9,8 @@ import (
    "encoding/json"
    "fmt"
    "io"
+   "log"
    "net/http"
-   "net/http/cookiejar"
    "net/url"
    "sort"
    "strconv"
@@ -23,6 +23,12 @@ const (
    UserAgent  = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
    acceptJSON = "application/json, text/javascript, */*; q=0.01"
 )
+
+// Do logs the request and sends it with http.DefaultClient.
+func Do(req *http.Request) (*http.Response, error) {
+   log.Println(req.Method, req.URL)
+   return http.DefaultClient.Do(req)
+}
 
 // claims returns the JWT payload without verifying the signature.
 func claims(tok string) map[string]any {
@@ -60,34 +66,23 @@ func snippet(b []byte) string {
 
 // Session holds the signing keys, the delegated token and the account state.
 type Session struct {
-   HC            *http.Client
    Key           string
    Secret        string
    Token         string
    AccountNumber string
    Profile       string // from initData, used as id_perfil on the ficha
-   ContentID     string // set by MPD
-   CasID         string // set by MPD, VodItems[0].CasId
-   StreamType    string // set by MPD, VodItems[0].streamType
+   ContentID     string // set by Ficha
+   CasID         string // set by Ficha, VodItems[0].CasId
+   StreamType    string // set by Ficha, VodItems[0].streamType
+   Manifest      string // set by Ficha, VodItems[0].UrlVideo
+   Tcdn          string // set by CdnToken
+   ContentAuth   string // set by ContentToken
 }
 
-// New pairs a signing key and secret with a cookie-seeded client. Use
-// Conf.Session to get one from the encrypted config.
+// New pairs a signing key and secret. Use Conf.Session to get one from the
+// encrypted config.
 func New(key, secret string) *Session {
-   jar, _ := cookiejar.New(nil)
-   s := &Session{
-      HC:     &http.Client{Timeout: 30 * time.Second, Jar: jar},
-      Key:    key,
-      Secret: secret,
-   }
-   seed := strconv.FormatInt(time.Now().UnixMilli(), 10)
-   for _, h := range []string{"ver.movistarplus.es", "wl.movistarplus.es"} {
-      jar.SetCookies(&url.URL{Scheme: "https", Host: h, Path: "/"}, []*http.Cookie{
-         {Name: "mplus_auth", Value: "webplayer", Path: "/", Domain: h},
-         {Name: "yomvi_permisos", Value: seed, Path: "/", Domain: h},
-      })
-   }
-   return s
+   return &Session{Key: key, Secret: secret}
 }
 
 func (s *Session) authHeader(method, rawURL, token, scheme string, form url.Values) (string, error) {
@@ -142,15 +137,18 @@ func (s *Session) authHeader(method, rawURL, token, scheme string, form url.Valu
       base64.StdEncoding.EncodeToString([]byte(blob)), nil
 }
 
-// exec adds the browser headers the API expects and returns the body.
+// exec adds the browser headers the API expects and returns the body. The
+// permissions cookies go as a header because there is no cookie jar.
 func (s *Session) exec(req *http.Request, accept string) ([]byte, error) {
    req.Header.Set("User-Agent", UserAgent)
    req.Header.Set("Origin", Origin)
    req.Header.Set("Referer", Origin+"/")
+   req.Header.Set("Cookie", "mplus_auth=webplayer; yomvi_permisos="+
+      strconv.FormatInt(time.Now().UnixMilli(), 10))
    if accept != "" {
       req.Header.Set("Accept", accept)
    }
-   resp, err := s.HC.Do(req)
+   resp, err := Do(req)
    if err != nil {
       return nil, err
    }

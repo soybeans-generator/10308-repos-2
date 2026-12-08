@@ -101,9 +101,13 @@ type Conf struct {
    Payload string    `xml:"payload"`
 }
 
-// FetchConf retrieves and parses the config payload.
+// FetchConf retrieves and parses the config payload. One request.
 func FetchConf() (*Conf, error) {
-   resp, err := (&http.Client{Timeout: 30 * time.Second}).Get(confURL)
+   req, err := http.NewRequest(http.MethodGet, confURL, nil)
+   if err != nil {
+      return nil, err
+   }
+   resp, err := Do(req)
    if err != nil {
       return nil, err
    }
@@ -123,8 +127,7 @@ func FetchConf() (*Conf, error) {
 }
 
 // LoadConf returns the config stored in dir, fetching and writing it there when
-// the file is absent, unreadable or stale. dir is a cache directory, the same
-// one the other values live in.
+// the file is absent, unreadable or stale.
 func LoadConf(dir string) (*Conf, error) {
    path := filepath.Join(dir, Conf{}.CachePath())
    b, err := os.ReadFile(path)
@@ -151,8 +154,7 @@ func (Conf) CachePath() string { return "conf.xml" }
 
 func (c *Conf) Expired() bool { return time.Since(c.At) >= cacheTTL }
 
-// Restore returns a session for a previously stored login, so the manifest and
-// licence calls can run without logging in again.
+// Restore returns a session for a previously stored login.
 func (c *Conf) Restore(a Account) (*Session, error) {
    s, err := c.Session()
    if err != nil {
