@@ -12,15 +12,17 @@ import (
    "41.neocities.org/luna/hls"
 )
 
-// fetch performs a GET on manifestUrl and returns the body with the URL that
-// actually served it. After a redirect the returned URL differs from the
-// input, and any relative URL found in the body must resolve against it.
-func fetch(manifestUrl string) ([]byte, *url.URL, error) {
+// fetch performs a GET on manifestUrl with headers and returns the body with
+// the URL that actually served it. After a redirect the returned URL differs
+// from the input, and any relative URL found in the body must resolve against
+// it. The headers are not kept in the Manifest and do not reach the init
+// segment or the media segments.
+func fetch(manifestUrl string, headers map[string]string) ([]byte, *url.URL, error) {
    target, err := url.Parse(manifestUrl)
    if err != nil {
       return nil, nil, err
    }
-   return fetchData(target, nil, true)
+   return fetchData(target, headers, true)
 }
 
 // fetchData performs a GET and returns the body with the URL that actually
@@ -85,8 +87,8 @@ type Manifest struct {
 }
 
 // DashList downloads a DASH manifest and prints the streams it offers.
-func DashList(manifestUrl string) (*Manifest, error) {
-   body, effective, err := fetch(manifestUrl)
+func DashList(manifestUrl string, headers map[string]string) (*Manifest, error) {
+   body, effective, err := fetch(manifestUrl, headers)
    if err != nil {
       return nil, err
    }
@@ -101,8 +103,8 @@ func DashList(manifestUrl string) (*Manifest, error) {
 }
 
 // FetchManifest downloads manifestUrl without parsing it as DASH or HLS.
-func FetchManifest(manifestUrl string) (*Manifest, error) {
-   body, effective, err := fetch(manifestUrl)
+func FetchManifest(manifestUrl string, headers map[string]string) (*Manifest, error) {
+   body, effective, err := fetch(manifestUrl, headers)
    if err != nil {
       return nil, err
    }
@@ -110,8 +112,8 @@ func FetchManifest(manifestUrl string) (*Manifest, error) {
 }
 
 // HlsList downloads an HLS master playlist and prints the streams it offers.
-func HlsList(manifestUrl string) (*Manifest, error) {
-   body, effective, err := fetch(manifestUrl)
+func HlsList(manifestUrl string, headers map[string]string) (*Manifest, error) {
+   body, effective, err := fetch(manifestUrl, headers)
    if err != nil {
       return nil, err
    }
