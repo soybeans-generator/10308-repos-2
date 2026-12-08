@@ -20,21 +20,27 @@ func TestMPD(t *testing.T) {
    if !strings.HasPrefix(mpd, "https://") || !strings.Contains(mpd, ".mpd") {
       t.Fatalf("not a manifest url: %q", mpd)
    }
-   t.Logf("%s\nx-tcdn-token: %d bytes", mpd, len(tcdn))
+   t.Logf("url: %s", mpd)
+   t.Logf("header: x-tcdn-token: %s", tcdn)
 }
 
 // loginSession logs in and returns a session ready for MPD/License. Each test
 // logs in for itself: the token's ip claim is fixed at login, and every run
-// leaves from a different address.
+// leaves from a different address. The config is fetched rather than cached so
+// the tests hold no state on disk.
 func loginSession(t *testing.T) *Session {
    t.Helper()
    user, pass := os.Getenv("MOVISTAR_USER"), os.Getenv("MOVISTAR_PASS")
    if user == "" || pass == "" {
       t.Fatal("MOVISTAR_USER and MOVISTAR_PASS are required")
    }
-   s, err := New("conf.json")
+   conf, err := FetchConf()
    if err != nil {
-      t.Fatalf("conf/keys: %v", err)
+      t.Fatalf("conf: %v", err)
+   }
+   s, err := conf.Session()
+   if err != nil {
+      t.Fatalf("keys: %v", err)
    }
    a, err := s.Login(user, pass)
    if err != nil {

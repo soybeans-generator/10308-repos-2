@@ -118,7 +118,7 @@ func (c *client) do_audio() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(stream_info.Url)
+   manifest, err := maya.DashList(stream_info.Url, nil)
    if err != nil {
       return err
    }

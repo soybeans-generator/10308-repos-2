@@ -38,6 +38,19 @@ func isNum(s string) bool {
    return err == nil
 }
 
+// Track is what the manifest and the licence need once MPD has resolved a
+// content id. It is a separate value because the login token expires long
+// before the manifest URL does.
+type Track struct {
+   Tcdn       string `xml:"tcdn"`
+   ContentID  string `xml:"contentId"`
+   CasID      string `xml:"casId"`
+   StreamType string `xml:"streamType"`
+}
+
+// CachePath lets a maya.Cache store the resolved track.
+func (Track) CachePath() string { return "track.xml" }
+
 type fichaData struct {
    VodItems []struct {
       UrlVideo   string `json:"UrlVideo"`
@@ -108,4 +121,20 @@ func (s *Session) MPD(rawID string) (mpdURL, tcdn string, err error) {
       return "", "", errors.New("cdn token: empty access_token")
    }
    return mpdURL, tk.AccessToken, nil
+}
+
+// Track returns the cached-value form of what MPD just recorded.
+func (s *Session) Track(tcdn string) Track {
+   return Track{
+      Tcdn:       tcdn,
+      ContentID:  s.ContentID,
+      CasID:      s.CasID,
+      StreamType: s.StreamType,
+   }
+}
+
+// Restore copies a cached Track back into the session so License can run
+// without resolving the content again.
+func (s *Session) Restore(t Track) {
+   s.ContentID, s.CasID, s.StreamType = t.ContentID, t.CasID, t.StreamType
 }

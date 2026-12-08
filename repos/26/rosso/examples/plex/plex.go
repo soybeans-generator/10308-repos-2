@@ -76,7 +76,7 @@ func (c *client) do_address() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(media.GetManifest(user))
+   manifest, err := maya.DashList(media.GetManifest(user), nil)
    if err != nil {
       return err
    }

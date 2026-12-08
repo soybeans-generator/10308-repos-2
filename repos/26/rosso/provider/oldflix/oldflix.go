@@ -68,7 +68,7 @@ func (b *Browse) FetchWatch(trackId, token string) (*Watch, error) {
 func (b *Browse) GetOriginal() (*Track, error) {
    for _, trackData := range b.Movie.Tracks {
       if trackData.Lang == "Original" {
-         return trackData, nil
+         return &trackData, nil
       }
    }
    return nil, errors.New("track with language 'Original' not found")

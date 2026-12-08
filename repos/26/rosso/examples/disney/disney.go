@@ -142,7 +142,7 @@ func (c *client) do_media() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.HlsList(stream)
+   manifest, err := maya.HlsList(stream, nil)
    if err != nil {
       return err
    }

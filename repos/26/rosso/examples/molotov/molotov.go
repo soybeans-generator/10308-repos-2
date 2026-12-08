@@ -85,7 +85,7 @@ func (c *client) do_asset_id() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(asset.Stream.URL)
+   manifest, err := maya.DashList(asset.Stream.URL, nil)
    if err != nil {
       return err
    }

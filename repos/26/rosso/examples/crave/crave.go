@@ -94,7 +94,7 @@ func (c *client) do_address() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(stream)
+   manifest, err := maya.DashList(stream, nil)
    if err != nil {
       return err
    }

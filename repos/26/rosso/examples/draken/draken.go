@@ -84,7 +84,7 @@ func (c *client) do_address() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(playback.Playlist)
+   manifest, err := maya.DashList(playback.Playlist, nil)
    if err != nil {
       return err
    }

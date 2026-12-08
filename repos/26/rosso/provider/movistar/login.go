@@ -29,6 +29,9 @@ type Account struct {
    Token         string `json:"token"`
 }
 
+// CachePath lets a maya.Cache store the login result.
+func (Account) CachePath() string { return "account.xml" }
+
 // Login runs the delegation chain. The password grant alone yields a token the
 // CDN rejects (401 40105); only initData's accessToken carries amr=delegation.
 func (s *Session) Login(user, pass string) (*Account, error) {

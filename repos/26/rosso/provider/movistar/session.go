@@ -2,23 +2,16 @@ package movistar
 
 import (
    "bytes"
-   "crypto/aes"
-   "crypto/cipher"
    "crypto/hmac"
-   "crypto/md5"
    "crypto/rand"
    "crypto/sha1"
    "encoding/base64"
-   "encoding/hex"
    "encoding/json"
-   "errors"
    "fmt"
    "io"
    "net/http"
    "net/http/cookiejar"
    "net/url"
-   "os"
-   "regexp"
    "sort"
    "strconv"
    "strings"
@@ -26,14 +19,10 @@ import (
 )
 
 const (
-   confURL    = "https://ver.movistarplus.es/feed/conf.php?id=all"
    Origin     = "https://ver.movistarplus.es"
    UserAgent  = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
    acceptJSON = "application/json, text/javascript, */*; q=0.01"
-   cacheTTL   = 6 * time.Hour
 )
-
-var confRe = regexp.MustCompile(`(?s)yomvi\.setupConf\((\{.*?\})\);`)
 
 // claims returns the JWT payload without verifying the signature.
 func claims(tok string) map[string]any {
@@ -48,80 +37,6 @@ func claims(tok string) map[string]any {
    var m map[string]any
    json.Unmarshal(raw, &m)
    return m
-}
-
-// decrypt is OpenSSL "Salted__" AES-256-CBC keyed by EVP_BytesToKey(md5).
-func decrypt(blob []byte, password string) (string, error) {
-   salt, ct := []byte(nil), blob
-   if bytes.HasPrefix(blob, []byte("Salted__")) && len(blob) >= 16 {
-      salt, ct = blob[8:16], blob[16:]
-   }
-   if len(ct) == 0 || len(ct)%aes.BlockSize != 0 {
-      return "", fmt.Errorf("ciphertext length %d", len(ct))
-   }
-   var raw, prev []byte
-   for len(raw) < 48 {
-      h := md5.New()
-      h.Write(prev)
-      h.Write([]byte(password))
-      h.Write(salt)
-      prev = h.Sum(nil)
-      raw = append(raw, prev...)
-   }
-   block, err := aes.NewCipher(raw[:32])
-   if err != nil {
-      return "", err
-   }
-   out := make([]byte, len(ct))
-   cipher.NewCBCDecrypter(block, raw[32:48]).CryptBlocks(out, ct)
-   if n := int(out[len(out)-1]); n >= 1 && n <= 16 && n <= len(out) &&
-      bytes.Equal(out[len(out)-n:], bytes.Repeat([]byte{byte(n)}, n)) {
-      out = out[:len(out)-n]
-   }
-   return string(out), nil
-}
-
-// loadConf returns the ua map and the key-derivation password.
-func loadConf(hc *http.Client, file string) (map[string]json.RawMessage, string, error) {
-   var c cache
-   if b, err := os.ReadFile(file); err == nil &&
-      (json.Unmarshal(b, &c) != nil || time.Since(c.At) >= cacheTTL) {
-      c = cache{}
-   }
-   if len(c.Payload) == 0 {
-      resp, err := hc.Get(confURL)
-      if err != nil {
-         return nil, "", err
-      }
-      b, err := io.ReadAll(resp.Body)
-      resp.Body.Close()
-      if err != nil {
-         return nil, "", err
-      }
-      m := confRe.FindSubmatch(b)
-      if m == nil {
-         return nil, "", errors.New("yomvi.setupConf not found")
-      }
-      c = cache{At: time.Now(), Payload: m[1]}
-      if b, err := json.Marshal(c); err == nil {
-         os.WriteFile(file, b, 0o600)
-      }
-   }
-   var w struct {
-      Config struct {
-         Version   string                     `json:"version"`
-         Name      string                     `json:"name"`
-         Timestamp json.Number                `json:"timestamp"`
-         Language  string                     `json:"language"`
-         UA        map[string]json.RawMessage `json:"ua"`
-      } `json:"config"`
-   }
-   if err := json.Unmarshal(c.Payload, &w); err != nil {
-      return nil, "", err
-   }
-   k := w.Config
-   return k.UA, base64.StdEncoding.EncodeToString(
-      []byte(k.Version + k.Name + k.Timestamp.String() + k.Language)), nil
 }
 
 func nonce() string {
@@ -143,42 +58,6 @@ func snippet(b []byte) string {
    return s
 }
 
-// uaValue walks the [[hex chunks, reversed], ...] shape into a plain string.
-func uaValue(raw json.RawMessage, password string) (string, error) {
-   var s string
-   if json.Unmarshal(raw, &s) == nil {
-      raw = json.RawMessage(s)
-   }
-   var segs [][]string
-   if json.Unmarshal(raw, &segs) != nil {
-      return "", errors.New("unexpected ua shape")
-   }
-   var out strings.Builder
-   for _, seg := range segs {
-      var hexStr strings.Builder
-      for i := len(seg) - 1; i >= 0; i-- {
-         hexStr.WriteString(seg[i])
-      }
-      blob, err := hex.DecodeString(hexStr.String())
-      if err != nil {
-         return "", err
-      }
-      if !bytes.HasPrefix(blob, []byte("Salted__")) {
-         d, err := base64.StdEncoding.DecodeString(string(blob))
-         if err != nil {
-            return "", fmt.Errorf("ua base64: %w", err)
-         }
-         blob = d
-      }
-      pt, err := decrypt(blob, password)
-      if err != nil {
-         return "", err
-      }
-      out.WriteString(pt)
-   }
-   return out.String(), nil
-}
-
 // Session holds the signing keys, the delegated token and the account state.
 type Session struct {
    HC            *http.Client
@@ -192,9 +71,15 @@ type Session struct {
    StreamType    string // set by MPD, VodItems[0].streamType
 }
 
-func New(cacheFile string) (*Session, error) {
+// New pairs a signing key and secret with a cookie-seeded client. Use
+// Conf.Session to get one from the encrypted config.
+func New(key, secret string) *Session {
    jar, _ := cookiejar.New(nil)
-   s := &Session{HC: &http.Client{Timeout: 30 * time.Second, Jar: jar}}
+   s := &Session{
+      HC:     &http.Client{Timeout: 30 * time.Second, Jar: jar},
+      Key:    key,
+      Secret: secret,
+   }
    seed := strconv.FormatInt(time.Now().UnixMilli(), 10)
    for _, h := range []string{"ver.movistarplus.es", "wl.movistarplus.es"} {
       jar.SetCookies(&url.URL{Scheme: "https", Host: h, Path: "/"}, []*http.Cookie{
@@ -202,17 +87,7 @@ func New(cacheFile string) (*Session, error) {
          {Name: "yomvi_permisos", Value: seed, Path: "/", Domain: h},
       })
    }
-   ua, pw, err := loadConf(s.HC, cacheFile)
-   if err != nil {
-      return nil, err
-   }
-   if s.Key, err = uaValue(ua["query"], pw); err != nil {
-      return nil, fmt.Errorf("consumer_key: %w", err)
-   }
-   if s.Secret, err = uaValue(ua["param"], pw); err != nil {
-      return nil, fmt.Errorf("consumer_secret: %w", err)
-   }
-   return s, nil
+   return s
 }
 
 func (s *Session) authHeader(method, rawURL, token, scheme string, form url.Values) (string, error) {
@@ -310,9 +185,4 @@ func (s *Session) signed(method, rawURL, token string, body []byte) ([]byte, err
       req.Header.Set("Content-Type", "application/json")
    }
    return s.exec(req, acceptJSON)
-}
-
-type cache struct {
-   At      time.Time       `json:"at"`
-   Payload json.RawMessage `json:"payload"`
 }

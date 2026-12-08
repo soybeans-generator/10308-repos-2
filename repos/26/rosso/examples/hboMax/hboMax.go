@@ -111,7 +111,7 @@ func (c *client) do_edit_id() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(playback.GetManifest())
+   manifest, err := maya.DashList(playback.GetManifest(), nil)
    if err != nil {
       return err
    }

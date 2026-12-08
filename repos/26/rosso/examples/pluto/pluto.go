@@ -88,7 +88,7 @@ func (c *client) do_episode() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(episode)
+   manifest, err := maya.DashList(episode, nil)
    if err != nil {
       return err
    }
@@ -102,7 +102,7 @@ func (c *client) do_movie() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(series.GetMovieUrl())
+   manifest, err := maya.DashList(series.GetMovieUrl(), nil)
    if err != nil {
       return err
    }

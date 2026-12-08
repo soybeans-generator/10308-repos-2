@@ -201,7 +201,7 @@ func (c *client) do_playback() error {
       }
       fmt.Println(&subtitle)
    }
-   manifest, err := maya.DashList(manifestUrl)
+   manifest, err := maya.DashList(manifestUrl, nil)
    if err != nil {
       return err
    }

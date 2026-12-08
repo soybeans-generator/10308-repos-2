@@ -92,7 +92,7 @@ func (c *client) do_address() error {
    if err != nil {
       return err
    }
-   if _, err := maya.DashList(manifest.Url); err != nil {
+   if _, err := maya.DashList(manifest.Url, nil); err != nil {
       return err
    }
    return c.cache.Encode(membership, video)
@@ -114,7 +114,7 @@ func (c *client) do_dash_id() error {
    if err != nil {
       return err
    }
-   maya_manifest, err := maya.FetchManifest(manifest.Url)
+   maya_manifest, err := maya.FetchManifest(manifest.Url, nil)
    if err != nil {
       return err
    }

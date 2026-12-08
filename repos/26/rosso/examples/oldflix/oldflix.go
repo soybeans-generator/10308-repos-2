@@ -68,7 +68,7 @@ func (c *client) do_browse() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.HlsList(watch.Playlist[0].File)
+   manifest, err := maya.HlsList(watch.Playlist[0].File, nil)
    if err != nil {
       return err
    }
