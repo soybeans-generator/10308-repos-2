@@ -85,7 +85,7 @@ type Account struct {
 }
 
 // CachePath lets a maya.Cache store the login result.
-func (Account) CachePath() string { return "account.xml" }
+func (Account) CachePath() string { return "rosso/provider/movistar/Account" }
 
 // Session holds the signing keys, the delegated token and the account state.
 type Session struct {
