@@ -1,4 +1,4 @@
-package movistar
+package movistar // session.go
 
 import (
    "bytes"
