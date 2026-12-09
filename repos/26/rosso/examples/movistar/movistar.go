@@ -19,7 +19,7 @@ type client struct {
    Widevine maya.FlagString
    cache    maya.Cache
    config   maya.FlagBool
-   content  maya.FlagString
+   content  maya.FlagInt
    dashID   maya.FlagString
    email    maya.FlagString
    password maya.FlagString
@@ -52,7 +52,7 @@ func (c *client) do() error {
       return c.do_config()
    case c.email != "":
       return c.do_email_password()
-   case c.content != "":
+   case c.content != 0:
       return c.do_content()
    case c.dashID != "":
       return c.do_dash_id()
@@ -79,7 +79,7 @@ func (c *client) do_content() error {
    if err := c.cache.Decode(&s, &a, &l); err != nil {
       return err
    }
-   t, err := s.Ficha(string(c.content))
+   t, err := movistar.Ficha(int(c.content))
    if err != nil {
       return err
    }
@@ -97,12 +97,11 @@ func (c *client) do_content() error {
 func (c *client) do_dash_id() error {
    var (
       s        movistar.Session
-      a        movistar.Account
       l        movistar.Login
       manifest maya.Manifest
       t        movistar.Track
    )
-   if err := c.cache.Decode(&s, &a, &l, &manifest, &t); err != nil {
+   if err := c.cache.Decode(&s, &l, &manifest, &t); err != nil {
       return err
    }
    return manifest.DashDownload(string(c.dashID), &maya.Options{
@@ -113,7 +112,7 @@ func (c *client) do_dash_id() error {
          if err != nil {
             return nil, err
          }
-         return s.License(auth, body)
+         return movistar.License(auth, body)
       },
    })
 }
