@@ -19,23 +19,6 @@ import (
    "time"
 )
 
-const (
-   grantURL       = "https://soter-pf.sve.video.telefonicaservices.com/service/oidc/connect/token"
-   accountInfoURL = "https://soter-pf.sve.video.telefonicaservices.com/service/login/webplayer/accountInfo?legacy=true"
-   devicesURL     = "https://soter-pf.sve.video.telefonicaservices.com/service/login/devices?deviceType=webplayer&accountId=%s"
-   initDataURL    = "https://soter-pf.sve.video.telefonicaservices.com/service/login/initData?legacy=true"
-   clientID       = "491aafabb70d4644954d8fb21e0b93b1"
-   clientSec      = "secret"
-   deviceClass    = "webplayer"
-   DeviceID       = "0a4df6ac-e2d4-4f69-a3d4-e000469e9908"
-)
-
-const (
-   Origin     = "https://ver.movistarplus.es"
-   UserAgent  = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
-   acceptJSON = "application/json, text/javascript, */*; q=0.01"
-)
-
 // Do logs the request and sends it with http.DefaultClient.
 func Do(req *http.Request) (*http.Response, error) {
    log.Println(req.Method, req.URL)
@@ -102,17 +85,36 @@ type Session struct {
    ContentAuth   string `xml:"-"`       // set by ContentToken
 }
 
-// New pairs a signing key and secret. Use Conf.Session to get one from the
-// encrypted config.
-func New(key, secret string) *Session {
-   return &Session{Key: key, Secret: secret}
-}
-
 // AccountInfo reads the account number the grant token belongs to. One request.
 func (s *Session) AccountInfo(token string) (*Account, error) {
-   body, err := s.signed(http.MethodGet, accountInfoURL, token, nil)
+   rawURL := "https://soter-pf.sve.video.telefonicaservices.com/service/login/webplayer/accountInfo?legacy=true"
+   req, err := http.NewRequest(http.MethodGet, rawURL, nil)
    if err != nil {
-      return nil, fmt.Errorf("accountInfo: %w", err)
+      return nil, err
+   }
+   auth, err := s.authHeader(http.MethodGet, rawURL, token, "Bearer", nil)
+   if err != nil {
+      return nil, err
+   }
+   req.Header.Set("Authorization", auth)
+   req.Header.Set("User-Agent",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0")
+   req.Header.Set("Origin", "https://ver.movistarplus.es")
+   req.Header.Set("Referer", "https://ver.movistarplus.es/")
+   req.Header.Set("Cookie", "mplus_auth=webplayer; yomvi_permisos="+
+      strconv.FormatInt(time.Now().UnixMilli(), 10))
+   req.Header.Set("Accept", "application/json, text/javascript, */*; q=0.01")
+   resp, err := Do(req)
+   if err != nil {
+      return nil, err
+   }
+   defer resp.Body.Close()
+   body, err := io.ReadAll(resp.Body)
+   if err != nil {
+      return nil, err
+   }
+   if resp.StatusCode/100 != 2 {
+      return nil, fmt.Errorf("accountInfo: %s: %s", resp.Status, snippet(body))
    }
    var info struct {
       Ofertas []struct {
@@ -139,25 +141,44 @@ func (*Session) CachePath() string { return "rosso/provider/movistar/Session" }
 // Grant runs the password grant. One request. It returns a token that only the
 // delegation calls accept; the CDN refuses it (401 40105).
 func (s *Session) Grant(user, pass string) (string, error) {
-   u := grantURL + "?deviceClass=" + deviceClass
+   rawURL := "https://soter-pf.sve.video.telefonicaservices.com/service/oidc/connect/token?deviceClass=webplayer"
    form := url.Values{
-      "grant_type": {"password"}, "username": {user}, "password": {pass},
-      "scope": {"api"}, "client_id": {clientID}, "client_secret": {clientSec},
+      "grant_type":    {"password"},
+      "username":      {user},
+      "password":      {pass},
+      "scope":         {"api"},
+      "client_id":     {"491aafabb70d4644954d8fb21e0b93b1"},
+      "client_secret": {"secret"},
    }
-   req, err := http.NewRequest(http.MethodPost, u, strings.NewReader(form.Encode()))
+   auth, err := s.authHeader(http.MethodPost, rawURL,
+      "0a4df6ac-e2d4-4f69-a3d4-e000469e9908:webplayer", "Basic", form)
    if err != nil {
       return "", err
    }
-   auth, err := s.authHeader(http.MethodPost, u,
-      base64.StdEncoding.EncodeToString([]byte(DeviceID+":"+deviceClass)), "Basic", form)
+   req, err := http.NewRequest(http.MethodPost, rawURL, strings.NewReader(form.Encode()))
    if err != nil {
       return "", err
    }
    req.Header.Set("Authorization", auth)
    req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-   body, err := s.exec(req, acceptJSON)
+   req.Header.Set("User-Agent",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0")
+   req.Header.Set("Origin", "https://ver.movistarplus.es")
+   req.Header.Set("Referer", "https://ver.movistarplus.es/")
+   req.Header.Set("Cookie", "mplus_auth=webplayer; yomvi_permisos="+
+      strconv.FormatInt(time.Now().UnixMilli(), 10))
+   req.Header.Set("Accept", "application/json, text/javascript, */*; q=0.01")
+   resp, err := Do(req)
    if err != nil {
-      return "", fmt.Errorf("grant: %w", err)
+      return "", err
+   }
+   defer resp.Body.Close()
+   body, err := io.ReadAll(resp.Body)
+   if err != nil {
+      return "", err
+   }
+   if resp.StatusCode/100 != 2 {
+      return "", fmt.Errorf("grant: %s: %s", resp.Status, snippet(body))
    }
    var tk struct {
       AccessToken string `json:"access_token"`
@@ -183,9 +204,35 @@ func (s *Session) InitData(token, accountNumber, deviceID string) (*Account, err
    if err != nil {
       return nil, err
    }
-   body, err := s.signed(http.MethodPost, initDataURL, token, payload)
+   rawURL := "https://soter-pf.sve.video.telefonicaservices.com/service/login/initData?legacy=true"
+   req, err := http.NewRequest(http.MethodPost, rawURL, bytes.NewReader(payload))
    if err != nil {
-      return nil, fmt.Errorf("initData: %w", err)
+      return nil, err
+   }
+   auth, err := s.authHeader(http.MethodPost, rawURL, token, "Bearer", nil)
+   if err != nil {
+      return nil, err
+   }
+   req.Header.Set("Authorization", auth)
+   req.Header.Set("Content-Type", "application/json")
+   req.Header.Set("User-Agent",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0")
+   req.Header.Set("Origin", "https://ver.movistarplus.es")
+   req.Header.Set("Referer", "https://ver.movistarplus.es/")
+   req.Header.Set("Cookie", "mplus_auth=webplayer; yomvi_permisos="+
+      strconv.FormatInt(time.Now().UnixMilli(), 10))
+   req.Header.Set("Accept", "application/json, text/javascript, */*; q=0.01")
+   resp, err := Do(req)
+   if err != nil {
+      return nil, err
+   }
+   defer resp.Body.Close()
+   body, err := io.ReadAll(resp.Body)
+   if err != nil {
+      return nil, err
+   }
+   if resp.StatusCode/100 != 2 {
+      return nil, fmt.Errorf("initData: %s: %s", resp.Status, snippet(body))
    }
    var d struct {
       AccessToken string `json:"accessToken"`
@@ -209,9 +256,34 @@ func (s *Session) InitData(token, accountNumber, deviceID string) (*Account, err
 // RegisterDevice registers this client and returns the 32-hex device id, which
 // is not the UUID the grant was signed with. One request.
 func (s *Session) RegisterDevice(token, accountNumber string) (string, error) {
-   body, err := s.signed(http.MethodPost, fmt.Sprintf(devicesURL, accountNumber), token, nil)
+   rawURL := fmt.Sprintf("https://soter-pf.sve.video.telefonicaservices.com/service/login/devices?deviceType=webplayer&accountId=%s", accountNumber)
+   req, err := http.NewRequest(http.MethodPost, rawURL, nil)
    if err != nil {
-      return "", fmt.Errorf("devices: %w", err)
+      return "", err
+   }
+   auth, err := s.authHeader(http.MethodPost, rawURL, token, "Bearer", nil)
+   if err != nil {
+      return "", err
+   }
+   req.Header.Set("Authorization", auth)
+   req.Header.Set("User-Agent",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0")
+   req.Header.Set("Origin", "https://ver.movistarplus.es")
+   req.Header.Set("Referer", "https://ver.movistarplus.es/")
+   req.Header.Set("Cookie", "mplus_auth=webplayer; yomvi_permisos="+
+      strconv.FormatInt(time.Now().UnixMilli(), 10))
+   req.Header.Set("Accept", "application/json, text/javascript, */*; q=0.01")
+   resp, err := Do(req)
+   if err != nil {
+      return "", err
+   }
+   defer resp.Body.Close()
+   body, err := io.ReadAll(resp.Body)
+   if err != nil {
+      return "", err
+   }
+   if resp.StatusCode/100 != 2 {
+      return "", fmt.Errorf("devices: %s: %s", resp.Status, snippet(body))
    }
    var id string
    if err := json.Unmarshal(body, &id); err != nil || id == "" {
@@ -220,6 +292,9 @@ func (s *Session) RegisterDevice(token, accountNumber string) (string, error) {
    return id, nil
 }
 
+// authHeader builds "OPPlus <scheme>=<token>,Signature=<blob>". For Basic the
+// token arrives as "user:pass" and is encoded here, since Request.SetBasicAuth
+// writes a whole Authorization header and this scheme embeds the credential.
 func (s *Session) authHeader(method, rawURL, token, scheme string, form url.Values) (string, error) {
    u, err := url.Parse(rawURL)
    if err != nil {
@@ -233,6 +308,9 @@ func (s *Session) authHeader(method, rawURL, token, scheme string, form url.Valu
    }
    for k, v := range form {
       p[k] = v
+   }
+   if scheme == "Basic" {
+      token = base64.StdEncoding.EncodeToString([]byte(token))
    }
    p.Set(scheme, token) // verbatim
    p.Set("consumer_key", s.Key)
@@ -270,52 +348,4 @@ func (s *Session) authHeader(method, rawURL, token, scheme string, form url.Valu
       `signature="%s",timestamp="%s",version="1.0"`, s.Key, n, sig, ts)
    return "OPPlus " + scheme + "=" + token + ",Signature=" +
       base64.StdEncoding.EncodeToString([]byte(blob)), nil
-}
-
-// exec adds the browser headers the API expects and returns the body. The
-// permissions cookies go as a header because there is no cookie jar.
-func (s *Session) exec(req *http.Request, accept string) ([]byte, error) {
-   req.Header.Set("User-Agent", UserAgent)
-   req.Header.Set("Origin", Origin)
-   req.Header.Set("Referer", Origin+"/")
-   req.Header.Set("Cookie", "mplus_auth=webplayer; yomvi_permisos="+
-      strconv.FormatInt(time.Now().UnixMilli(), 10))
-   if accept != "" {
-      req.Header.Set("Accept", accept)
-   }
-   resp, err := Do(req)
-   if err != nil {
-      return nil, err
-   }
-   defer resp.Body.Close()
-   body, err := io.ReadAll(resp.Body)
-   if err != nil {
-      return nil, err
-   }
-   if resp.StatusCode/100 != 2 {
-      return body, fmt.Errorf("%s %s: %s: %s",
-         req.Method, req.URL.Redacted(), resp.Status, snippet(body))
-   }
-   return body, nil
-}
-
-// signed sends one OPPlus-signed call; only the query string is signed.
-func (s *Session) signed(method, rawURL, token string, body []byte) ([]byte, error) {
-   var rd io.Reader
-   if body != nil {
-      rd = bytes.NewReader(body)
-   }
-   req, err := http.NewRequest(method, rawURL, rd)
-   if err != nil {
-      return nil, err
-   }
-   auth, err := s.authHeader(method, rawURL, token, "Bearer", nil)
-   if err != nil {
-      return nil, err
-   }
-   req.Header.Set("Authorization", auth)
-   if body != nil {
-      req.Header.Set("Content-Type", "application/json")
-   }
-   return s.exec(req, acceptJSON)
 }

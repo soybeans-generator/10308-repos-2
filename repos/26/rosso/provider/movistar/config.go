@@ -16,10 +16,6 @@ import (
    "strings"
 )
 
-const configURL = "https://ver.movistarplus.es/feed/conf.php?id=all"
-
-var configRe = regexp.MustCompile(`(?s)yomvi\.setupConf\((\{.*?\})\);`)
-
 // decrypt is OpenSSL "Salted__" AES-256-CBC keyed by EVP_BytesToKey(md5).
 func decrypt(blob []byte, password string) (string, error) {
    salt, ct := []byte(nil), blob
@@ -52,13 +48,9 @@ func decrypt(blob []byte, password string) (string, error) {
 }
 
 // uaValue walks the [[hex chunks, reversed], ...] shape into a plain string.
-func uaValue(raw json.RawMessage, password string) (string, error) {
-   var s string
-   if json.Unmarshal(raw, &s) == nil {
-      raw = json.RawMessage(s)
-   }
+func uaValue(raw string, password string) (string, error) {
    var segs [][]string
-   if json.Unmarshal(raw, &segs) != nil {
+   if json.Unmarshal([]byte(raw), &segs) != nil {
       return "", errors.New("unexpected ua shape")
    }
    var out strings.Builder
@@ -101,10 +93,10 @@ func uaValue(raw json.RawMessage, password string) (string, error) {
 // UA is a struct rather than the payload's map because encoding/xml, which the
 // cache uses, cannot marshal maps; only these two entries are ever read.
 type Config struct {
-   Version   string      `xml:"version"   json:"version"`
-   Name      string      `xml:"name"      json:"name"`
-   Timestamp json.Number `xml:"timestamp" json:"timestamp"`
-   Language  string      `xml:"language"  json:"language"`
+   Version   string `xml:"version"   json:"version"`
+   Name      string `xml:"name"      json:"name"`
+   Timestamp string `xml:"timestamp" json:"timestamp"`
+   Language  string `xml:"language"  json:"language"`
    UA        struct {
       Param string `xml:"param" json:"param"`
       Query string `xml:"query" json:"query"`
@@ -114,7 +106,8 @@ type Config struct {
 // FetchConfig retrieves feed/conf.php and returns the config it carries. One
 // request.
 func FetchConfig() (*Config, error) {
-   req, err := http.NewRequest(http.MethodGet, configURL, nil)
+   req, err := http.NewRequest(http.MethodGet,
+      "https://ver.movistarplus.es/feed/conf.php?id=all", nil)
    if err != nil {
       return nil, err
    }
@@ -130,7 +123,7 @@ func FetchConfig() (*Config, error) {
    if resp.StatusCode != http.StatusOK {
       return nil, fmt.Errorf("feed/conf.php: %s", resp.Status)
    }
-   m := configRe.FindSubmatch(body)
+   m := regexp.MustCompile(`(?s)yomvi\.setupConf\((\{.*?\})\);`).FindSubmatch(body)
    if m == nil {
       return nil, errors.New("yomvi.setupConf not found")
    }
@@ -149,14 +142,14 @@ func (Config) CachePath() string { return "rosso/provider/movistar/Config" }
 // with them.
 func (c *Config) Session() (*Session, error) {
    pw := base64.StdEncoding.EncodeToString(
-      []byte(c.Version + c.Name + c.Timestamp.String() + c.Language))
-   key, err := uaValue(json.RawMessage(c.UA.Query), pw)
+      []byte(c.Version + c.Name + c.Timestamp + c.Language))
+   key, err := uaValue(c.UA.Query, pw)
    if err != nil {
       return nil, fmt.Errorf("consumer_key: %w", err)
    }
-   sec, err := uaValue(json.RawMessage(c.UA.Param), pw)
+   sec, err := uaValue(c.UA.Param, pw)
    if err != nil {
       return nil, fmt.Errorf("consumer_secret: %w", err)
    }
-   return New(key, sec), nil
+   return &Session{Key: key, Secret: sec}, nil
 }

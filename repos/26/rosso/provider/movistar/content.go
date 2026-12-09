@@ -5,29 +5,14 @@ import (
    "encoding/json"
    "errors"
    "fmt"
+   "io"
    "net/http"
    "net/url"
    "regexp"
    "strconv"
    "strings"
+   "time"
 )
-
-const (
-   cTokenURL  = "https://soter-pf.sve.video.telefonicaservices.com/service/condacc/c-token"
-   licenseURL = "https://wv-ottlic-f3.imagenio.telefonica.net/TFAESP/wvls/contentlicenseservice/v1/licenses"
-   licenseHdr = "nv-authorizations"
-)
-
-const (
-   // ficha_sintitulo from conf.php. Asking ver directly keeps the permission
-   // cookie: Go drops Cookie when a redirect crosses hosts, and the wl hop
-   // (wl.movistarplus.es -> ver.movistarplus.es) is exactly that, which lands
-   // on /login and yields no datos_ficha.
-   fichaURL = "https://ver.movistarplus.es/ficha/"
-   tcdnURL  = "https://soter-pf.sve.video.telefonicaservices.com/service/tcdnidserver/%s/devices/webplayer/cdn/token/refresh"
-)
-
-var fichaRe = regexp.MustCompile(`datos_ficha\s*=\s*\{`)
 
 // ParseID accepts a bare id or a /ficha?id=... URL.
 func ParseID(in string) (string, error) {
@@ -89,9 +74,35 @@ func (s *Session) ContentToken() error {
    if err != nil {
       return err
    }
-   body, err := s.signed(http.MethodPost, cTokenURL, s.Token, payload)
+   rawURL := "https://soter-pf.sve.video.telefonicaservices.com/service/condacc/c-token"
+   req, err := http.NewRequest(http.MethodPost, rawURL, bytes.NewReader(payload))
    if err != nil {
-      return fmt.Errorf("c-token: %w", err)
+      return err
+   }
+   auth, err := s.authHeader(http.MethodPost, rawURL, s.Token, "Bearer", nil)
+   if err != nil {
+      return err
+   }
+   req.Header.Set("Authorization", auth)
+   req.Header.Set("Content-Type", "application/json")
+   req.Header.Set("User-Agent",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0")
+   req.Header.Set("Origin", "https://ver.movistarplus.es")
+   req.Header.Set("Referer", "https://ver.movistarplus.es/")
+   req.Header.Set("Cookie", "mplus_auth=webplayer; yomvi_permisos="+
+      strconv.FormatInt(time.Now().UnixMilli(), 10))
+   req.Header.Set("Accept", "application/json, text/javascript, */*; q=0.01")
+   resp, err := Do(req)
+   if err != nil {
+      return err
+   }
+   defer resp.Body.Close()
+   body, err := io.ReadAll(resp.Body)
+   if err != nil {
+      return err
+   }
+   if resp.StatusCode/100 != 2 {
+      return fmt.Errorf("c-token: %s: %s", resp.Status, snippet(body))
    }
    var tok struct {
       AccessToken string `json:"access_token"`
@@ -108,7 +119,8 @@ func (s *Session) ContentToken() error {
 
 // License posts a Widevine challenge and returns the licence as the server sent
 // it (a signed Widevine licence, to be handed straight to the CDM). One
-// request. ContentToken must have run first.
+// request. ContentToken must have run first. The header name is plural; the
+// singular form is answered with a 401.
 func (s *Session) License(challenge []byte) ([]byte, error) {
    if len(challenge) == 0 {
       return nil, errors.New("empty challenge")
@@ -116,21 +128,41 @@ func (s *Session) License(challenge []byte) ([]byte, error) {
    if s.ContentAuth == "" {
       return nil, errors.New("call ContentToken first")
    }
-   req, err := http.NewRequest(http.MethodPost, licenseURL, bytes.NewReader(challenge))
+   req, err := http.NewRequest(http.MethodPost,
+      "https://wv-ottlic-f3.imagenio.telefonica.net/TFAESP/wvls/contentlicenseservice/v1/licenses",
+      bytes.NewReader(challenge))
    if err != nil {
       return nil, err
    }
-   req.Header.Set(licenseHdr, s.ContentAuth)
+   req.Header.Set("nv-authorizations", s.ContentAuth)
    req.Header.Set("Content-Type", "application/octet-stream")
-   lic, err := s.exec(req, "*/*")
+   req.Header.Set("User-Agent",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0")
+   req.Header.Set("Origin", "https://ver.movistarplus.es")
+   req.Header.Set("Referer", "https://ver.movistarplus.es/")
+   req.Header.Set("Cookie", "mplus_auth=webplayer; yomvi_permisos="+
+      strconv.FormatInt(time.Now().UnixMilli(), 10))
+   req.Header.Set("Accept", "*/*")
+   resp, err := Do(req)
    if err != nil {
-      return nil, fmt.Errorf("licence: %w", err)
+      return nil, err
+   }
+   defer resp.Body.Close()
+   lic, err := io.ReadAll(resp.Body)
+   if err != nil {
+      return nil, err
+   }
+   if resp.StatusCode/100 != 2 {
+      return nil, fmt.Errorf("licence: %s: %s", resp.Status, snippet(lic))
    }
    return lic, nil
 }
 
 // Ficha reads the content page and records the manifest URL and the ids the
-// licence needs. One request.
+// licence needs. One request. It asks ver directly rather than wl: Go drops
+// Cookie when a redirect crosses hosts, and the wl hop
+// (wl.movistarplus.es -> ver.movistarplus.es) is exactly that, landing on
+// /login with no datos_ficha.
 func (s *Session) Ficha(rawID string) error {
    id, err := ParseID(rawID)
    if err != nil {
@@ -140,15 +172,31 @@ func (s *Session) Ficha(rawID string) error {
    if s.Profile != "" {
       q.Set("id_perfil", s.Profile)
    }
-   req, err := http.NewRequest(http.MethodGet, fichaURL+"?"+q.Encode(), nil)
+   req, err := http.NewRequest(http.MethodGet,
+      "https://ver.movistarplus.es/ficha/?"+q.Encode(), nil)
    if err != nil {
       return err
    }
-   body, err := s.exec(req, "text/html,application/xhtml+xml,*/*;q=0.8")
+   req.Header.Set("User-Agent",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0")
+   req.Header.Set("Origin", "https://ver.movistarplus.es")
+   req.Header.Set("Referer", "https://ver.movistarplus.es/")
+   req.Header.Set("Cookie", "mplus_auth=webplayer; yomvi_permisos="+
+      strconv.FormatInt(time.Now().UnixMilli(), 10))
+   req.Header.Set("Accept", "text/html,application/xhtml+xml,*/*;q=0.8")
+   resp, err := Do(req)
    if err != nil {
       return err
    }
-   loc := fichaRe.FindIndex(body)
+   defer resp.Body.Close()
+   body, err := io.ReadAll(resp.Body)
+   if err != nil {
+      return err
+   }
+   if resp.StatusCode/100 != 2 {
+      return fmt.Errorf("ficha: %s: %s", resp.Status, snippet(body))
+   }
+   loc := regexp.MustCompile(`datos_ficha\s*=\s*\{`).FindIndex(body)
    if loc == nil {
       return errors.New("datos_ficha not found (login page?)")
    }
@@ -177,9 +225,35 @@ func (s *Session) CdnToken() error {
    if s.AccountNumber == "" {
       return errors.New("login first")
    }
-   body, err := s.signed(http.MethodPost, fmt.Sprintf(tcdnURL, s.AccountNumber), s.Token, []byte("{}"))
+   rawURL := fmt.Sprintf("https://soter-pf.sve.video.telefonicaservices.com/service/tcdnidserver/%s/devices/webplayer/cdn/token/refresh", s.AccountNumber)
+   req, err := http.NewRequest(http.MethodPost, rawURL, strings.NewReader("{}"))
    if err != nil {
-      return fmt.Errorf("cdn token: %w", err)
+      return err
+   }
+   auth, err := s.authHeader(http.MethodPost, rawURL, s.Token, "Bearer", nil)
+   if err != nil {
+      return err
+   }
+   req.Header.Set("Authorization", auth)
+   req.Header.Set("Content-Type", "application/json")
+   req.Header.Set("User-Agent",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0")
+   req.Header.Set("Origin", "https://ver.movistarplus.es")
+   req.Header.Set("Referer", "https://ver.movistarplus.es/")
+   req.Header.Set("Cookie", "mplus_auth=webplayer; yomvi_permisos="+
+      strconv.FormatInt(time.Now().UnixMilli(), 10))
+   req.Header.Set("Accept", "application/json, text/javascript, */*; q=0.01")
+   resp, err := Do(req)
+   if err != nil {
+      return err
+   }
+   defer resp.Body.Close()
+   body, err := io.ReadAll(resp.Body)
+   if err != nil {
+      return err
+   }
+   if resp.StatusCode/100 != 2 {
+      return fmt.Errorf("cdn token: %s: %s", resp.Status, snippet(body))
    }
    var tk struct {
       AccessToken string `json:"access_token"`
