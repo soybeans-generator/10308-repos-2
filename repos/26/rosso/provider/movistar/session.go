@@ -2,9 +2,6 @@ package movistar // session.go
 
 import (
    "bytes"
-   "crypto/hmac"
-   "crypto/rand"
-   "crypto/sha1"
    "encoding/base64"
    "encoding/json"
    "errors"
@@ -13,10 +10,7 @@ import (
    "log"
    "net/http"
    "net/url"
-   "sort"
-   "strconv"
    "strings"
-   "time"
 )
 
 // Do logs the request and sends it with http.DefaultClient.
@@ -40,17 +34,6 @@ func claims(tok string) map[string]any {
    return m
 }
 
-func nonce() string {
-   const cs = "abcdefghijklmnopqrstuvwxyz0123456789"
-   b := make([]byte, 11)
-   rand.Read(b)
-   for i := range b {
-      b[i] = cs[int(b[i])%len(cs)]
-   }
-   return base64.StdEncoding.EncodeToString(
-      []byte(string(b) + strconv.FormatInt(time.Now().UnixMilli(), 10)))
-}
-
 func snippet(b []byte) string {
    s := string(b)
    if len(s) > 300 {
@@ -66,17 +49,12 @@ type Account struct {
    Token         string `xml:"token"`
 }
 
-// Session holds the signing keys, the login and the content state. The keys and
-// the login are cached here; the content state is the embedded Track, which is
-// cached separately because it outlives the token. ContentAuth is per licence
-// call and never persisted.
+// Session is the signing keys plus the login chain's result. Nothing from a
+// ficha or a licence response lives here; that is a Track.
 type Session struct {
-   Account     *Account `xml:"account"`
-   Key         string   `xml:"key"`
-   Secret      string   `xml:"secret"`
-   Track       `xml:"-"`
-   Manifest    string `xml:"-"` // set by Ficha, VodItems[0].UrlVideo
-   ContentAuth string `xml:"-"` // set by ContentToken
+   Account *Account `xml:"account"`
+   Key     string   `xml:"key"`
+   Secret  string   `xml:"secret"`
 }
 
 // AccountInfo records the account number the grant token belongs to. One
@@ -244,62 +222,4 @@ func (s *Session) RegisterDevice(token string) error {
    }
    s.Account.DeviceID = id
    return nil
-}
-
-// authHeader builds "OPPlus <scheme>=<token>,Signature=<blob>". For Basic the
-// token arrives as "user:pass" and is encoded here, since Request.SetBasicAuth
-// writes a whole Authorization header and this scheme embeds the credential.
-func (s *Session) authHeader(method, rawURL, token, scheme string, form url.Values) (string, error) {
-   u, err := url.Parse(rawURL)
-   if err != nil {
-      return "", err
-   }
-   n, ts := nonce(), strconv.FormatInt(time.Now().Unix(), 10)
-
-   p := url.Values{}
-   for k, v := range u.Query() {
-      p[k] = v
-   }
-   for k, v := range form {
-      p[k] = v
-   }
-   if scheme == "Basic" {
-      token = base64.StdEncoding.EncodeToString([]byte(token))
-   }
-   p.Set(scheme, token) // verbatim
-   p.Set("consumer_key", s.Key)
-   p.Set("nonce", n)
-   p.Set("signature_method", "HMAC-SHA1")
-   p.Set("timestamp", ts)
-   p.Set("version", "1.0")
-
-   // values whose decoded form contains '@' are double-encoded
-   for k, v := range p {
-      if d, err := url.QueryUnescape(v[0]); err == nil && strings.Contains(d, "@") {
-         p.Set(k, url.QueryEscape(d))
-      }
-   }
-
-   // Each side is escaped once and the separators hand-written: values may
-   // already contain '%' from the double-encode above, so escaping a joined
-   // query string would escape those a second time.
-   keys := make([]string, 0, len(p))
-   for k := range p {
-      keys = append(keys, k)
-   }
-   sort.Strings(keys)
-   pairs := make([]string, len(keys))
-   for i, k := range keys {
-      pairs[i] = url.QueryEscape(k) + "%3D" + url.QueryEscape(p[k][0])
-   }
-   base := method + "&" + url.QueryEscape(u.Host+u.Path) + "&" + strings.Join(pairs, "%26")
-
-   mac := hmac.New(sha1.New, []byte(s.Secret))
-   mac.Write([]byte(base))
-   sig := base64.StdEncoding.EncodeToString(mac.Sum(nil))
-
-   blob := fmt.Sprintf(`consumer_key="%s",nonce="%s",signature_method="HMAC-SHA1",`+
-      `signature="%s",timestamp="%s",version="1.0"`, s.Key, n, sig, ts)
-   return "OPPlus " + scheme + "=" + token + ",Signature=" +
-      base64.StdEncoding.EncodeToString([]byte(blob)), nil
 }

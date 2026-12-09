@@ -75,36 +75,39 @@ func (c *client) do_content() error {
    if err := c.cache.Decode(&s); err != nil {
       return err
    }
-   if err := s.Ficha(string(c.content)); err != nil {
-      return err
-   }
-   if err := s.CdnToken(); err != nil {
-      return err
-   }
-   manifest, err := maya.DashList(s.Manifest, map[string]string{"x-tcdn-token": s.Tcdn})
+   t, err := s.Ficha(string(c.content))
    if err != nil {
       return err
    }
-   return c.cache.Encode(manifest, &s.Track)
+   if t.Tcdn, err = s.CdnToken(); err != nil {
+      return err
+   }
+   manifest, err := maya.DashList(t.Manifest, map[string]string{"x-tcdn-token": t.Tcdn})
+   if err != nil {
+      return err
+   }
+   return c.cache.Encode(manifest, &t)
 }
 
 func (c *client) do_dash_id() error {
    var (
       s        movistar.Session
       manifest maya.Manifest
+      t        movistar.Track
    )
-   if err := c.cache.Decode(&s, &manifest, &s.Track); err != nil {
+   if err := c.cache.Decode(&s, &manifest, &t); err != nil {
       return err
    }
-   log.Printf("x-tcdn-token: %s", s.Tcdn)
+   log.Printf("x-tcdn-token: %s", t.Tcdn)
    return manifest.DashDownload(string(c.dashID), &maya.Options{
       Device: string(c.Widevine),
       Drm:    maya.DrmWidevine,
       License: func(body []byte) ([]byte, error) {
-         if err := s.ContentToken(); err != nil {
+         auth, err := s.ContentToken(t)
+         if err != nil {
             return nil, err
          }
-         return s.License(body)
+         return s.License(auth, body)
       },
    })
 }
