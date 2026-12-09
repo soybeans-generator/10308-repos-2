@@ -63,24 +63,20 @@ func snippet(b []byte) string {
 type Account struct {
    AccountNumber string `xml:"accountNumber"` // path segment of the cdn token URL
    DeviceID      string `xml:"deviceId"`
-   Profile       string `xml:"profile"` // from initData, used as id_perfil on the ficha
    Token         string `xml:"token"`
 }
 
-// Session holds the signing keys, the account and the per-content state. It is
-// a cache value: --email/--password writes it and every later command reads it,
-// so the keys are derived once instead of on each run. The fields tagged "-"
-// are per-content or short lived and are never persisted.
+// Session holds the signing keys, the login and the content state. The keys and
+// the login are cached here; the content state is the embedded Track, which is
+// cached separately because it outlives the token. ContentAuth is per licence
+// call and never persisted.
 type Session struct {
    Account     *Account `xml:"account"`
    Key         string   `xml:"key"`
    Secret      string   `xml:"secret"`
-   ContentID   string   `xml:"-"` // set by Ficha
-   CasID       string   `xml:"-"` // set by Ficha, VodItems[0].CasId
-   StreamType  string   `xml:"-"` // set by Ficha, VodItems[0].streamType
-   Manifest    string   `xml:"-"` // set by Ficha, VodItems[0].UrlVideo
-   Tcdn        string   `xml:"-"` // set by CdnToken
-   ContentAuth string   `xml:"-"` // set by ContentToken
+   Track       `xml:"-"`
+   Manifest    string `xml:"-"` // set by Ficha, VodItems[0].UrlVideo
+   ContentAuth string `xml:"-"` // set by ContentToken
 }
 
 // AccountInfo records the account number the grant token belongs to. One
@@ -172,8 +168,8 @@ func (s *Session) Grant(user, pass string) (string, error) {
    return tk.AccessToken, nil
 }
 
-// InitData exchanges the grant token for the delegated one, writing the profile
-// and token into the session. One request. Only initData's accessToken carries
+// InitData exchanges the grant token for the delegated one, writing the token
+// into the session. One request. Only initData's accessToken carries
 // amr=delegation. The body carries nothing but the device id.
 func (s *Session) InitData(token string) error {
    payload, err := json.Marshal(map[string]any{"deviceId": s.Account.DeviceID})
@@ -205,7 +201,6 @@ func (s *Session) InitData(token string) error {
    }
    var d struct {
       AccessToken string `json:"accessToken"`
-      Profile     string `json:"id_perfil"`
    }
    if err := json.Unmarshal(body, &d); err != nil {
       return fmt.Errorf("initData: %w", err)
@@ -214,7 +209,7 @@ func (s *Session) InitData(token string) error {
    if amr, _ := claims(d.AccessToken)["amr"].([]any); len(amr) == 0 || amr[0] != "delegation" {
       return fmt.Errorf("initData: token not delegated (amr=%v)", amr)
    }
-   s.Account.Profile, s.Account.Token = d.Profile, d.AccessToken
+   s.Account.Token = d.AccessToken
    return nil
 }
 

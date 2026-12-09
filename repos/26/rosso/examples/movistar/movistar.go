@@ -85,21 +85,18 @@ func (c *client) do_content() error {
    if err != nil {
       return err
    }
-   t := s.Track()
-   return c.cache.Encode(manifest, &t)
+   return c.cache.Encode(manifest, &s.Track)
 }
 
 func (c *client) do_dash_id() error {
    var (
       s        movistar.Session
       manifest maya.Manifest
-      t        movistar.Track
    )
-   if err := c.cache.Decode(&s, &manifest, &t); err != nil {
+   if err := c.cache.Decode(&s, &manifest, &s.Track); err != nil {
       return err
    }
-   s.Restore(t)
-   log.Printf("x-tcdn-token: %s", t.Tcdn)
+   log.Printf("x-tcdn-token: %s", s.Tcdn)
    return manifest.DashDownload(string(c.dashID), &maya.Options{
       Device: string(c.Widevine),
       Drm:    maya.DrmWidevine,
