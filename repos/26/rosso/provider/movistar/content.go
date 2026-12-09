@@ -16,7 +16,6 @@ import (
 
 // ParseID accepts a bare id or a /ficha?id=... URL.
 func ParseID(in string) (string, error) {
-   in = strings.TrimSpace(in)
    if isNum(in) {
       return in, nil
    }
@@ -61,7 +60,7 @@ type fichaData struct {
 // ContentToken authorises one content id, keyed on casId (typ:"ContentAuthZ").
 // One request. The result is what License sends as its header.
 func (s *Session) ContentToken() error {
-   if s.Token == "" {
+   if s.Account == nil || s.Account.Token == "" {
       return errors.New("login first")
    }
    if s.ContentID == "" || s.CasID == "" {
@@ -79,7 +78,7 @@ func (s *Session) ContentToken() error {
    if err != nil {
       return err
    }
-   auth, err := s.authHeader(http.MethodPost, rawURL, s.Token, "Bearer", nil)
+   auth, err := s.authHeader(http.MethodPost, rawURL, s.Account.Token, "Bearer", nil)
    if err != nil {
       return err
    }
@@ -169,8 +168,8 @@ func (s *Session) Ficha(rawID string) error {
       return err
    }
    q := url.Values{"id": {id}, "origin": {"WEB"}}
-   if s.Profile != "" {
-      q.Set("id_perfil", s.Profile)
+   if s.Account != nil && s.Account.Profile != "" {
+      q.Set("id_perfil", s.Account.Profile)
    }
    req, err := http.NewRequest(http.MethodGet,
       "https://ver.movistarplus.es/ficha/?"+q.Encode(), nil)
@@ -220,17 +219,19 @@ func (s *Session) Ficha(rawID string) error {
 }
 
 // CdnToken refreshes the x-tcdn-token that the manifest host requires. One
-// request.
+// request. The account number is a path segment here, so unlike the other
+// endpoints it cannot be dropped.
 func (s *Session) CdnToken() error {
-   if s.AccountNumber == "" {
+   if s.Account == nil || s.Account.AccountNumber == "" {
       return errors.New("login first")
    }
-   rawURL := fmt.Sprintf("https://soter-pf.sve.video.telefonicaservices.com/service/tcdnidserver/%s/devices/webplayer/cdn/token/refresh", s.AccountNumber)
+   rawURL := fmt.Sprintf("https://soter-pf.sve.video.telefonicaservices.com/service/tcdnidserver/%s/devices/webplayer/cdn/token/refresh",
+      s.Account.AccountNumber)
    req, err := http.NewRequest(http.MethodPost, rawURL, strings.NewReader("{}"))
    if err != nil {
       return err
    }
-   auth, err := s.authHeader(http.MethodPost, rawURL, s.Token, "Bearer", nil)
+   auth, err := s.authHeader(http.MethodPost, rawURL, s.Account.Token, "Bearer", nil)
    if err != nil {
       return err
    }

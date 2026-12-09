@@ -125,17 +125,14 @@ func (c *client) do_email_password() error {
    if err != nil {
       return err
    }
-   a, err := s.AccountInfo(token)
-   if err != nil {
+   if err := s.AccountInfo(token); err != nil {
       return err
    }
-   if a.DeviceID, err = s.RegisterDevice(token, a.AccountNumber); err != nil {
+   if err := s.RegisterDevice(token); err != nil {
       return err
    }
-   account, err := s.InitData(token, a.AccountNumber, a.DeviceID)
-   if err != nil {
+   if err := s.InitData(token); err != nil {
       return err
    }
-   s.Adopt(account)
    return c.cache.Encode(s)
 }
