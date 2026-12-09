@@ -1,7 +1,6 @@
 package main
 
 import (
-   "errors"
    "log"
    "os"
 
@@ -19,7 +18,8 @@ func main() {
 type client struct {
    Widevine maya.FlagString
    cache    maya.Cache
-   content  maya.FlagString
+   config   maya.FlagBool
+   content  maya.FlagInt
    dashID   maya.FlagString
    email    maya.FlagString
    password maya.FlagString
@@ -36,6 +36,7 @@ func (c *client) do() error {
    }
    flags := maya.FlagSet{
       {Name: "widevine-folder", Value: &c.Widevine},
+      {Name: "config", Value: &c.config},
       {Name: "email", Value: &c.email, Needs: []string{"password"}},
       {Name: "password", Value: &c.password, Needs: []string{"email"}},
       {Name: "content", Value: &c.content},
@@ -47,9 +48,11 @@ func (c *client) do() error {
    switch {
    case flags.IsSet(&c.Widevine):
       return c.cache.Encode(c)
+   case flags.IsSet(&c.config):
+      return c.do_config()
    case c.email != "":
       return c.do_email_password()
-   case c.content != "":
+   case c.content != 0:
       return c.do_content()
    case c.dashID != "":
       return c.do_dash_id()
@@ -57,93 +60,87 @@ func (c *client) do() error {
    return flags.Usage(os.Stderr, "movistar")
 }
 
+// do_config refetches the consumer-key source. Run it, then --email/--password,
+// after a release rotates the keys.
+func (c *client) do_config() error {
+   config, err := movistar.FetchConfig()
+   if err != nil {
+      return err
+   }
+   return c.cache.Encode(config)
+}
+
 func (c *client) do_content() error {
-   var a movistar.Account
-   if err := c.cache.Decode(&a); err != nil {
+   var (
+      s movistar.Session
+      a movistar.Account
+      l movistar.Login
+   )
+   if err := c.cache.Decode(&s, &a, &l); err != nil {
       return err
    }
-   conf, err := movistar.LoadConf(string(c.cache))
+   t, err := movistar.Ficha(int(c.content))
    if err != nil {
       return err
    }
-   s, err := conf.Restore(a)
+   tcdn, err := s.CdnToken(&a, &l)
    if err != nil {
       return err
    }
-   if err := s.Ficha(string(c.content)); err != nil {
-      return err
-   }
-   if err := s.CdnToken(); err != nil {
-      return err
-   }
-   manifest, err := maya.DashList(s.Manifest, map[string]string{"x-tcdn-token": s.Tcdn})
+   manifest, err := maya.DashList(t.Manifest, map[string]string{"x-tcdn-token": tcdn})
    if err != nil {
       return err
    }
-   t := s.Track()
-   return c.cache.Encode(manifest, &t)
+   return c.cache.Encode(manifest, t)
 }
 
 func (c *client) do_dash_id() error {
    var (
-      a        movistar.Account
+      s        movistar.Session
+      l        movistar.Login
       manifest maya.Manifest
       t        movistar.Track
    )
-   if err := c.cache.Decode(&a); err != nil {
+   if err := c.cache.Decode(&s, &l, &manifest, &t); err != nil {
       return err
    }
-   if err := c.cache.Decode(&manifest, &t); err != nil {
-      return err
-   }
-   conf, err := movistar.LoadConf(string(c.cache))
-   if err != nil {
-      return err
-   }
-   s, err := conf.Restore(a)
-   if err != nil {
-      return err
-   }
-   if s.Token == "" {
-      return errors.New("no token, run again with --email and --password")
-   }
-   s.Restore(t)
-   log.Printf("x-tcdn-token: %s", t.Tcdn)
    return manifest.DashDownload(string(c.dashID), &maya.Options{
       Device: string(c.Widevine),
       Drm:    maya.DrmWidevine,
       License: func(body []byte) ([]byte, error) {
-         if err := s.ContentToken(); err != nil {
+         auth, err := s.ContentToken(&l, &t)
+         if err != nil {
             return nil, err
          }
-         return s.License(body)
+         return movistar.License(auth, body)
       },
    })
 }
 
 func (c *client) do_email_password() error {
-   conf, err := movistar.LoadConf(string(c.cache))
+   var config movistar.Config
+   if err := c.cache.Decode(&config); err != nil {
+      return err
+   }
+   s, err := config.Session()
    if err != nil {
       return err
    }
-   s, err := conf.Session()
+   g, err := s.Grant(string(c.email), string(c.password))
    if err != nil {
       return err
    }
-   token, err := s.Grant(string(c.email), string(c.password))
+   a, err := s.AccountInfo(g)
    if err != nil {
       return err
    }
-   a, err := s.AccountInfo(token)
+   d, err := s.RegisterDevice(g)
    if err != nil {
       return err
    }
-   if a.DeviceID, err = s.RegisterDevice(token, a.AccountNumber); err != nil {
-      return err
-   }
-   account, err := s.InitData(token, a.AccountNumber, a.DeviceID)
+   l, err := s.InitData(g, d)
    if err != nil {
       return err
    }
-   return c.cache.Encode(account)
+   return c.cache.Encode(s, a, l)
 }
