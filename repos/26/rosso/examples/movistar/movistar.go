@@ -71,39 +71,45 @@ func (c *client) do_config() error {
 }
 
 func (c *client) do_content() error {
-   var s movistar.Session
-   if err := c.cache.Decode(&s); err != nil {
+   var (
+      s movistar.Session
+      a movistar.Account
+      l movistar.Login
+   )
+   if err := c.cache.Decode(&s, &a, &l); err != nil {
       return err
    }
    t, err := s.Ficha(string(c.content))
    if err != nil {
       return err
    }
-   if t.Tcdn, err = s.CdnToken(); err != nil {
-      return err
-   }
-   manifest, err := maya.DashList(t.Manifest, map[string]string{"x-tcdn-token": t.Tcdn})
+   tcdn, err := s.CdnToken(&a, &l)
    if err != nil {
       return err
    }
-   return c.cache.Encode(manifest, &t)
+   manifest, err := maya.DashList(t.Manifest, map[string]string{"x-tcdn-token": tcdn})
+   if err != nil {
+      return err
+   }
+   return c.cache.Encode(manifest, t)
 }
 
 func (c *client) do_dash_id() error {
    var (
       s        movistar.Session
+      a        movistar.Account
+      l        movistar.Login
       manifest maya.Manifest
       t        movistar.Track
    )
-   if err := c.cache.Decode(&s, &manifest, &t); err != nil {
+   if err := c.cache.Decode(&s, &a, &l, &manifest, &t); err != nil {
       return err
    }
-   log.Printf("x-tcdn-token: %s", t.Tcdn)
    return manifest.DashDownload(string(c.dashID), &maya.Options{
       Device: string(c.Widevine),
       Drm:    maya.DrmWidevine,
       License: func(body []byte) ([]byte, error) {
-         auth, err := s.ContentToken(t)
+         auth, err := s.ContentToken(&l, &t)
          if err != nil {
             return nil, err
          }
@@ -121,18 +127,21 @@ func (c *client) do_email_password() error {
    if err != nil {
       return err
    }
-   token, err := s.Grant(string(c.email), string(c.password))
+   g, err := s.Grant(string(c.email), string(c.password))
    if err != nil {
       return err
    }
-   if err := s.AccountInfo(token); err != nil {
+   a, err := s.AccountInfo(g)
+   if err != nil {
       return err
    }
-   if err := s.RegisterDevice(token); err != nil {
+   d, err := s.RegisterDevice(g)
+   if err != nil {
       return err
    }
-   if err := s.InitData(token); err != nil {
+   l, err := s.InitData(g, d)
+   if err != nil {
       return err
    }
-   return c.cache.Encode(s)
+   return c.cache.Encode(s, a, l)
 }

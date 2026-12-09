@@ -30,11 +30,9 @@ func isNum(s string) bool {
    return err == nil
 }
 
-// Track is everything a ficha and a cdn token produce: the manifest URL and the
-// ids the licence call needs. It is a separate value because it outlives the
-// login token.
+// Track is the ficha's result: the manifest URL and the ids the licence call
+// needs. Everything here comes from one response.
 type Track struct {
-   Tcdn       string `xml:"tcdn"`
    ContentID  string `xml:"contentId"`
    CasID      string `xml:"casId"`
    StreamType string `xml:"streamType"`
@@ -56,69 +54,65 @@ type fichaData struct {
 }
 
 // Ficha reads the content page and returns the manifest URL and the ids the
-// licence needs, with Tcdn left for CdnToken. One request. It asks ver directly
-// rather than wl: Go drops Cookie when a redirect crosses hosts, and the wl hop
+// licence needs. One request. It asks ver directly rather than wl: Go drops
+// Cookie when a redirect crosses hosts, and the wl hop
 // (wl.movistarplus.es -> ver.movistarplus.es) is exactly that, landing on
 // /login with no datos_ficha.
-func (s *Session) Ficha(rawID string) (Track, error) {
+func (s *Session) Ficha(rawID string) (*Track, error) {
    id, err := ParseID(rawID)
    if err != nil {
-      return Track{}, err
+      return nil, err
    }
    q := url.Values{"id": {id}}
    req, err := http.NewRequest(http.MethodGet, "https://ver.movistarplus.es/ficha?"+q.Encode(), nil)
    if err != nil {
-      return Track{}, err
+      return nil, err
    }
    req.Header.Add("Cookie", "mplus_auth=webplayer")
    resp, err := Do(req)
    if err != nil {
-      return Track{}, err
+      return nil, err
    }
    defer resp.Body.Close()
    body, err := io.ReadAll(resp.Body)
    if err != nil {
-      return Track{}, err
+      return nil, err
    }
    if resp.StatusCode/100 != 2 {
-      return Track{}, fmt.Errorf("ficha: %s: %s", resp.Status, snippet(body))
+      return nil, fmt.Errorf("ficha: %s: %s", resp.Status, snippet(body))
    }
    loc := regexp.MustCompile(`datos_ficha\s*=\s*\{`).FindIndex(body)
    if loc == nil {
-      return Track{}, errors.New("datos_ficha not found (login page?)")
+      return nil, errors.New("datos_ficha not found (login page?)")
    }
    var d fichaData
    // Decoder reads one value and stops at the matching brace; trailing HTML ignored.
    if err := json.NewDecoder(bytes.NewReader(body[loc[1]-1:])).Decode(&d); err != nil {
-      return Track{}, fmt.Errorf("datos_ficha: %w", err)
+      return nil, fmt.Errorf("datos_ficha: %w", err)
    }
    if len(d.VodItems) == 0 {
-      return Track{}, errors.New("no VodItems: not playable or not entitled")
+      return nil, errors.New("no VodItems: not playable or not entitled")
    }
    vi := d.VodItems[0]
-   t := Track{ContentID: id, CasID: vi.CasId, StreamType: vi.StreamType}
+   t := &Track{ContentID: id, CasID: vi.CasId, StreamType: vi.StreamType}
    if t.Manifest = vi.UrlVideo; t.Manifest == "" {
       t.Manifest = vi.UrlsVideo.Dash
    }
    if t.Manifest == "" {
-      return Track{}, errors.New("no dash manifest url")
+      return nil, errors.New("no dash manifest url")
    }
    return t, nil
 }
 
-// CdnToken refreshes the x-tcdn-token that the manifest host requires. One
-// request. The account number is a path segment here, so unlike the other
-// endpoints it cannot be dropped.
-func (s *Session) CdnToken() (string, error) {
-   if s.Account == nil || s.Account.AccountNumber == "" {
-      return "", errors.New("login first")
-   }
-   rawURL := fmt.Sprintf("https://soter-pf.sve.video.telefonicaservices.com/service/tcdnidserver/%s/devices/webplayer/cdn/token/refresh", s.Account.AccountNumber)
+// CdnToken refreshes the x-tcdn-token the manifest host requires. One request.
+// Returns the token alone: it is short lived, so it is not cached with the track.
+func (s *Session) CdnToken(a *Account, l *Login) (string, error) {
+   rawURL := fmt.Sprintf("https://soter-pf.sve.video.telefonicaservices.com/service/tcdnidserver/%s/devices/webplayer/cdn/token/refresh", a.Number)
    req, err := http.NewRequest(http.MethodPost, rawURL, nil)
    if err != nil {
       return "", err
    }
-   auth, err := s.authHeader(http.MethodPost, rawURL, s.Account.Token, "Bearer", nil)
+   auth, err := s.authHeader(http.MethodPost, rawURL, l.Token, "Bearer", nil)
    if err != nil {
       return "", err
    }
@@ -148,15 +142,8 @@ func (s *Session) CdnToken() (string, error) {
 }
 
 // ContentToken authorises one content id, keyed on casId (typ:"ContentAuthZ").
-// One request. The result is what License sends as its header, so it is returned
-// rather than stored on the session.
-func (s *Session) ContentToken(t Track) (string, error) {
-   if s.Account == nil || s.Account.Token == "" {
-      return "", errors.New("login first")
-   }
-   if t.ContentID == "" || t.CasID == "" {
-      return "", errors.New("call Ficha first: no contentId/casId")
-   }
+// One request. The result is what License sends as its header.
+func (s *Session) ContentToken(l *Login, t *Track) (string, error) {
    payload, err := json.Marshal(map[string]any{
       "casId":      t.CasID,
       "contentId":  t.ContentID,
@@ -171,7 +158,7 @@ func (s *Session) ContentToken(t Track) (string, error) {
       return "", err
    }
    req.Header.Set("Content-Type", "application/json")
-   auth, err := s.authHeader(http.MethodPost, rawURL, s.Account.Token, "Bearer", nil)
+   auth, err := s.authHeader(http.MethodPost, rawURL, l.Token, "Bearer", nil)
    if err != nil {
       return "", err
    }
@@ -207,9 +194,6 @@ func (s *Session) ContentToken(t Track) (string, error) {
 func (s *Session) License(auth string, challenge []byte) ([]byte, error) {
    if len(challenge) == 0 {
       return nil, errors.New("empty challenge")
-   }
-   if auth == "" {
-      return nil, errors.New("call ContentToken first")
    }
    req, err := http.NewRequest(http.MethodPost,
       "https://wv-ottlic-f3.imagenio.telefonica.net/TFAESP/wvls/contentlicenseservice/v1/licenses",
