@@ -1,7 +1,6 @@
 package main
 
 import (
-   "errors"
    "log"
    "os"
 
@@ -19,6 +18,7 @@ func main() {
 type client struct {
    Widevine maya.FlagString
    cache    maya.Cache
+   config   maya.FlagBool
    content  maya.FlagString
    dashID   maya.FlagString
    email    maya.FlagString
@@ -36,6 +36,7 @@ func (c *client) do() error {
    }
    flags := maya.FlagSet{
       {Name: "widevine-folder", Value: &c.Widevine},
+      {Name: "config", Value: &c.config},
       {Name: "email", Value: &c.email, Needs: []string{"password"}},
       {Name: "password", Value: &c.password, Needs: []string{"email"}},
       {Name: "content", Value: &c.content},
@@ -47,6 +48,8 @@ func (c *client) do() error {
    switch {
    case flags.IsSet(&c.Widevine):
       return c.cache.Encode(c)
+   case flags.IsSet(&c.config):
+      return c.do_config()
    case c.email != "":
       return c.do_email_password()
    case c.content != "":
@@ -57,17 +60,19 @@ func (c *client) do() error {
    return flags.Usage(os.Stderr, "movistar")
 }
 
+// do_config refetches the consumer-key source. Run it, then --email/--password,
+// after a release rotates the keys.
+func (c *client) do_config() error {
+   config, err := movistar.FetchConfig()
+   if err != nil {
+      return err
+   }
+   return c.cache.Encode(config)
+}
+
 func (c *client) do_content() error {
-   var a movistar.Account
-   if err := c.cache.Decode(&a); err != nil {
-      return err
-   }
-   conf, err := movistar.LoadConf(string(c.cache))
-   if err != nil {
-      return err
-   }
-   s, err := conf.Restore(a)
-   if err != nil {
+   var s movistar.Session
+   if err := c.cache.Decode(&s); err != nil {
       return err
    }
    if err := s.Ficha(string(c.content)); err != nil {
@@ -86,26 +91,12 @@ func (c *client) do_content() error {
 
 func (c *client) do_dash_id() error {
    var (
-      a        movistar.Account
+      s        movistar.Session
       manifest maya.Manifest
       t        movistar.Track
    )
-   if err := c.cache.Decode(&a); err != nil {
+   if err := c.cache.Decode(&s, &manifest, &t); err != nil {
       return err
-   }
-   if err := c.cache.Decode(&manifest, &t); err != nil {
-      return err
-   }
-   conf, err := movistar.LoadConf(string(c.cache))
-   if err != nil {
-      return err
-   }
-   s, err := conf.Restore(a)
-   if err != nil {
-      return err
-   }
-   if s.Token == "" {
-      return errors.New("no token, run again with --email and --password")
    }
    s.Restore(t)
    log.Printf("x-tcdn-token: %s", t.Tcdn)
@@ -122,11 +113,11 @@ func (c *client) do_dash_id() error {
 }
 
 func (c *client) do_email_password() error {
-   conf, err := movistar.LoadConf(string(c.cache))
-   if err != nil {
+   var config movistar.Config
+   if err := c.cache.Decode(&config); err != nil {
       return err
    }
-   s, err := conf.Session()
+   s, err := config.Session()
    if err != nil {
       return err
    }
@@ -145,5 +136,6 @@ func (c *client) do_email_password() error {
    if err != nil {
       return err
    }
-   return c.cache.Encode(account)
+   s.Adopt(account)
+   return c.cache.Encode(s)
 }

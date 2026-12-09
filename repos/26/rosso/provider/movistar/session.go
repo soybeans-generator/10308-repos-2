@@ -84,22 +84,22 @@ type Account struct {
    Token         string `xml:"token"`
 }
 
-// CachePath lets a maya.Cache store the login result.
-func (Account) CachePath() string { return "rosso/provider/movistar/Account" }
-
 // Session holds the signing keys, the delegated token and the account state.
+// It is a cache value: --email/--password writes it and every later command
+// reads it, so the keys are derived once instead of on each run. The fields
+// tagged "-" are per-content or short lived and are never persisted.
 type Session struct {
-   Key           string
-   Secret        string
-   Token         string
-   AccountNumber string
-   Profile       string // from initData, used as id_perfil on the ficha
-   ContentID     string // set by Ficha
-   CasID         string // set by Ficha, VodItems[0].CasId
-   StreamType    string // set by Ficha, VodItems[0].streamType
-   Manifest      string // set by Ficha, VodItems[0].UrlVideo
-   Tcdn          string // set by CdnToken
-   ContentAuth   string // set by ContentToken
+   Key           string `xml:"key"`
+   Secret        string `xml:"secret"`
+   Token         string `xml:"token"`
+   AccountNumber string `xml:"accountNumber"`
+   Profile       string `xml:"profile"` // from initData, used as id_perfil on the ficha
+   ContentID     string `xml:"-"`       // set by Ficha
+   CasID         string `xml:"-"`       // set by Ficha, VodItems[0].CasId
+   StreamType    string `xml:"-"`       // set by Ficha, VodItems[0].streamType
+   Manifest      string `xml:"-"`       // set by Ficha, VodItems[0].UrlVideo
+   Tcdn          string `xml:"-"`       // set by CdnToken
+   ContentAuth   string `xml:"-"`       // set by ContentToken
 }
 
 // New pairs a signing key and secret. Use Conf.Session to get one from the
@@ -127,6 +127,14 @@ func (s *Session) AccountInfo(token string) (*Account, error) {
    }
    return &Account{AccountNumber: info.Ofertas[0].AccountNumber}, nil
 }
+
+// Adopt copies a finished login into the session.
+func (s *Session) Adopt(a *Account) {
+   s.Token, s.AccountNumber, s.Profile = a.Token, a.AccountNumber, a.Profile
+}
+
+// CachePath lets a maya.Cache store the login and the derived keys.
+func (*Session) CachePath() string { return "rosso/provider/movistar/Session" }
 
 // Grant runs the password grant. One request. It returns a token that only the
 // delegation calls accept; the CDN refuses it (401 40105).
