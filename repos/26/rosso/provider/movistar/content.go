@@ -10,20 +10,30 @@ import (
    "strconv"
 )
 
-// detailsURL takes the device class in the path. webplayer answers the same JSON;
-// phone.android is used so one key pair signs everything in this package.
-const detailsURL = "https://soteroc-pf.cdn.sve.video.telefonicaservices.com" +
-   "/service/contents/phone.android/contents/%d/details" +
-   "?mediaType=F169&profile=SUSCRI2&mode=VOD&v=11" +
-   "&tlsStream=true&mdrm=true&demarcation=0&filterQuality=HD"
-
 // CdnToken refreshes the x-tcdn-token the manifest host requires. One request.
 // Returns the token alone: it is short lived, so it is not cached with the track.
 func CdnToken(a *Account, l *LoginResult) (string, error) {
    rawURL := fmt.Sprintf("https://soter-pf.sve.video.telefonicaservices.com/service/tcdnidserver/%s/devices/phone.android/cdn/token/refresh", a.Number)
-   body, err := signed(http.MethodPost, rawURL, l.Token, nil, "")
+   req, err := http.NewRequest(http.MethodPost, rawURL, nil)
    if err != nil {
-      return "", fmt.Errorf("cdn token: %w", err)
+      return "", err
+   }
+   auth, err := authHeader(http.MethodPost, rawURL, l.Token, "Bearer", nil)
+   if err != nil {
+      return "", err
+   }
+   req.Header.Set("Authorization", auth)
+   resp, err := Do(req)
+   if err != nil {
+      return "", err
+   }
+   defer resp.Body.Close()
+   body, err := io.ReadAll(resp.Body)
+   if err != nil {
+      return "", err
+   }
+   if resp.StatusCode/100 != 2 {
+      return "", fmt.Errorf("cdn token: %s: %s", resp.Status, snippet(body))
    }
    var tk struct {
       AccessToken string `json:"access_token"`
@@ -50,9 +60,27 @@ func ContentToken(l *LoginResult, t *Track) (string, error) {
       return "", err
    }
    rawURL := "https://soter-pf.sve.video.telefonicaservices.com/service/condacc/c-token"
-   body, err := signed(http.MethodPost, rawURL, l.Token, payload, "application/json")
+   req, err := http.NewRequest(http.MethodPost, rawURL, bytes.NewReader(payload))
    if err != nil {
-      return "", fmt.Errorf("c-token: %w", err)
+      return "", err
+   }
+   auth, err := authHeader(http.MethodPost, rawURL, l.Token, "Bearer", nil)
+   if err != nil {
+      return "", err
+   }
+   req.Header.Set("Authorization", auth)
+   req.Header.Set("Content-Type", "application/json")
+   resp, err := Do(req)
+   if err != nil {
+      return "", err
+   }
+   defer resp.Body.Close()
+   body, err := io.ReadAll(resp.Body)
+   if err != nil {
+      return "", err
+   }
+   if resp.StatusCode/100 != 2 {
+      return "", fmt.Errorf("c-token: %s: %s", resp.Status, snippet(body))
    }
    var tok struct {
       AccessToken string `json:"access_token"`
@@ -106,12 +134,30 @@ type Track struct {
 }
 
 // Details reads the content's JSON metadata and records the manifest URL and the
-// ids the licence needs. One request, signed.
+// ids the licence needs. One request, signed. The 383-style HTML ficha is not
+// needed: this is the object the web page embeds as datos_ficha, served as JSON.
 func Details(l *LoginResult, id int) (*Track, error) {
-   rawURL := fmt.Sprintf(detailsURL, id)
-   body, err := signed(http.MethodGet, rawURL, l.Token, nil, "")
+   rawURL := fmt.Sprintf("https://soteroc-pf.cdn.sve.video.telefonicaservices.com/service/contents/phone.android/contents/%d/details?mediaType=F169&profile=SUSCRI2&mode=VOD&v=11&tlsStream=true&mdrm=true&demarcation=0&filterQuality=HD", id)
+   req, err := http.NewRequest(http.MethodGet, rawURL, nil)
    if err != nil {
-      return nil, fmt.Errorf("details: %w", err)
+      return nil, err
+   }
+   auth, err := authHeader(http.MethodGet, rawURL, l.Token, "Bearer", nil)
+   if err != nil {
+      return nil, err
+   }
+   req.Header.Set("Authorization", auth)
+   resp, err := Do(req)
+   if err != nil {
+      return nil, err
+   }
+   defer resp.Body.Close()
+   body, err := io.ReadAll(resp.Body)
+   if err != nil {
+      return nil, err
+   }
+   if resp.StatusCode/100 != 2 {
+      return nil, fmt.Errorf("details: %s: %s", resp.Status, snippet(body))
    }
    var d detailsData
    if err := json.Unmarshal(body, &d); err != nil {
