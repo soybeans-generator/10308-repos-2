@@ -23,7 +23,7 @@ var targets = []Target{
    {Name: "JOES COFFEE SHOP"},
    {Name: "LA MADELEINE"},
    {Name: "MCDONALD'S"},
-   {Name: "ROMANO'S PIZZA KI"},
+   {Name: "ROMANO'S PIZ"},
    {Name: "SCHLOTZSKYS"},
    {Name: "SHAKE SHACK"},
    {Name: "SHAWARMA PRESS", Distance: "4.5 mi"},
