@@ -75,22 +75,12 @@ func Ficha(id int) (*Track, error) {
    if resp.StatusCode/100 != 2 {
       return nil, fmt.Errorf("ficha: %s: %s", resp.Status, snippet(body))
    }
-   const marker = "datos_ficha"
-   i := bytes.Index(body, []byte(marker))
-   if i < 0 {
-      return nil, errors.New("datos_ficha not found (login page?)")
-   }
-   i += len(marker)
-   // Skip to the object: the page writes "datos_ficha = {".
-   for i < len(body) && body[i] != '{' {
-      i++
-   }
-   if i == len(body) {
-      return nil, errors.New("datos_ficha has no object")
+   raw, err := objectAfter(body, "datos_ficha")
+   if err != nil {
+      return nil, err
    }
    var d fichaData
-   // Decoder reads one value and stops at the matching brace; trailing HTML ignored.
-   if err := json.NewDecoder(bytes.NewReader(body[i:])).Decode(&d); err != nil {
+   if err := json.Unmarshal(raw, &d); err != nil {
       return nil, fmt.Errorf("datos_ficha: %w", err)
    }
    if len(d.VodItems) == 0 {
