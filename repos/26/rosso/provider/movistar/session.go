@@ -2,7 +2,6 @@ package movistar // session.go
 
 import (
    "bytes"
-   "encoding/base64"
    "encoding/json"
    "errors"
    "fmt"
@@ -17,21 +16,6 @@ import (
 func Do(req *http.Request) (*http.Response, error) {
    log.Println(req.Method, req.URL)
    return http.DefaultClient.Do(req)
-}
-
-// claims returns the JWT payload without verifying the signature.
-func claims(tok string) map[string]any {
-   parts := strings.Split(tok, ".")
-   if len(parts) != 3 {
-      return nil
-   }
-   raw, err := base64.RawURLEncoding.DecodeString(parts[1])
-   if err != nil {
-      return nil
-   }
-   var m map[string]any
-   json.Unmarshal(raw, &m)
-   return m
 }
 
 func snippet(b []byte) string {
@@ -164,8 +148,7 @@ func (s *Session) Grant(user, pass string) (*Grant, error) {
    return &Grant{Token: tk.AccessToken}, nil
 }
 
-// InitData exchanges the grant token for the delegated one. One request. Only
-// initData's accessToken carries amr=delegation.
+// InitData exchanges the grant token for the delegated one. One request.
 func (s *Session) InitData(g *Grant, d *Device) (*Login, error) {
    payload, err := json.Marshal(map[string]any{"deviceId": d.ID})
    if err != nil {
@@ -200,9 +183,8 @@ func (s *Session) InitData(g *Grant, d *Device) (*Login, error) {
    if err := json.Unmarshal(body, &d2); err != nil {
       return nil, fmt.Errorf("initData: %w", err)
    }
-   // a grant token would carry amr=["password"] and be refused downstream
-   if amr, _ := claims(d2.AccessToken)["amr"].([]any); len(amr) == 0 || amr[0] != "delegation" {
-      return nil, fmt.Errorf("initData: token not delegated (amr=%v)", amr)
+   if d2.AccessToken == "" {
+      return nil, errors.New("initData: empty accessToken")
    }
    return &Login{Token: d2.AccessToken}, nil
 }
