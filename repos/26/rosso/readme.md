@@ -11,32 +11,34 @@ streaming API authentication, metadata, and DRM playback
 
 | Titles | Country | Provider |
 |---|---|---|
-| 7615 | US | [Tubi TV] |
-| 6626 | US | [Kanopy] |
-| 5403 | US | [Plex] |
-| 5363 | UK | [Rakuten TV] |
-| 5015 | US | [Amazon Prime Video] |
-| 3685 | US | [The Roku Channel] |
-| 2069 | CA | [Crave] |
-| 1766 | US | [Pluto TV] |
-| 1350 | US | [HBO Max] |
-| 1249 | FR | [Molotov TV] |
-| 1137 | US | [Criterion Channel] |
-| 1116 | AU | [Stan] |
-| 936 | US | [Hulu] |
-| 877 | SE | [Draken Film] |
-| 817 | NL | [CineMember] |
-| 659 | US | [Paramount Plus Premium] |
-| 600 | US | [Disney Plus] |
-| 520 | US | [Peacock Premium] |
+| 7644 | US | [Tubi TV] |
+| 6631 | US | [Kanopy] |
+| 5410 | US | [Plex] |
+| 5370 | UK | [Rakuten TV] |
+| 5045 | US | [Amazon Prime Video] |
+| 3690 | US | [The Roku Channel] |
+| 2027 | CA | [Crave] |
+| 1763 | US | [Pluto TV] |
+| 1353 | US | [HBO Max] |
+| 1291 | FR | [Molotov TV] |
+| 1157 | ES | [Movistar Plus+] |
+| 1138 | US | [Criterion Channel] |
+| 1109 | AU | [Stan] |
+| 939 | US | [Hulu] |
+| 879 | SE | [Draken Film] |
+| 818 | NL | [CineMember] |
+| 658 | US | [Paramount Plus Premium] |
+| 601 | US | [Disney Plus] |
+| 533 | US | [Peacock Premium] |
 | 392 | BR | [Oldflix] |
 | 389 | CZ | [Canal+] |
 | 373 | UK | [ITVX] |
 | 344 | US | [AMC+] |
-| 308 | US | [MUBI] |
-| 302 | BE | [RTBF Auvio] |
+| 309 | US | [MUBI] |
+| 303 | BE | [RTBF Auvio] |
 | 10 | US | [NBC] |
 
+[Movistar Plus+]:https://justwatch.com/es/proveedor/movistar-plus-eu9-99?tomatoMeter=50
 [Kanopy]:https://justwatch.com/us/provider/kanopy?tomatoMeter=50
 [Draken Film]:https://justwatch.com/se/leverantör/draken-film?tomatoMeter=50
 [Stan]:https://justwatch.com/au/provider/stan?tomatoMeter=50
