@@ -10,8 +10,13 @@ import (
    "41.neocities.org/luna/dash"
 )
 
-// downloadDash downloads streamId from a parsed MPD.
-func downloadDash(mpd *dash.Mpd, streamId string, fetchKey keyFetcher) error {
+// downloadDash downloads streamId from a parsed MPD, sending headers with
+// every request it makes.
+func downloadDash(mpd *dash.Mpd, streamId string, headers map[string]string, fetchKey keyFetcher) error {
+   // A ranged request writes its Range into headers, so it must not be nil.
+   if headers == nil {
+      headers = map[string]string{}
+   }
    group, ok := mpd.GetRepresentations()[streamId]
    if !ok {
       return fmt.Errorf("representation group not found: %v", streamId)
@@ -43,18 +48,18 @@ func downloadDash(mpd *dash.Mpd, streamId string, fetchKey keyFetcher) error {
       if err != nil {
          return err
       }
-      job.single = &segment{url: baseUrl}
+      job.single = &segment{url: baseUrl, headers: headers}
       job.fetchInit = func() ([]byte, error) {
-         return getDashInitSegment(rep, info)
+         return getDashInitSegment(rep, info, headers)
       }
       return orchestrateDownload(job)
    }
 
-   job.initSegmentData, err = getDashInitSegment(rep, info)
+   job.initSegmentData, err = getDashInitSegment(rep, info, headers)
    if err != nil {
       return err
    }
-   job.allRequests, err = getDashMediaRequests(group)
+   job.allRequests, err = getDashMediaRequests(group, headers)
    if err != nil {
       return err
    }
@@ -63,8 +68,8 @@ func downloadDash(mpd *dash.Mpd, streamId string, fetchKey keyFetcher) error {
 
 // getDashInitSegment locates and fetches the initialization segment of a
 // DASH representation. Each form names it differently but fetches it the
-// same way: one URL and an optional byte range.
-func getDashInitSegment(rep *dash.Representation, info *typeInfo) ([]byte, error) {
+// same way: one URL, the manifest headers, and an optional byte range.
+func getDashInitSegment(rep *dash.Representation, info *typeInfo, headers map[string]string) ([]byte, error) {
    if !info.IsFmp4 {
       return nil, nil
    }
@@ -97,7 +102,10 @@ func getDashInitSegment(rep *dash.Representation, info *typeInfo) ([]byte, error
       return nil, err
    }
 
-   data, _, err := fetchData(target, rangeHeader(rangeSpec), true)
+   if rangeSpec != "" {
+      headers["Range"] = "bytes=" + rangeSpec
+   }
+   data, _, err := fetchData(target, headers, true)
    return data, err
 }
 
@@ -119,33 +127,23 @@ func listStreamsDash(mpd *dash.Mpd) error {
    return nil
 }
 
-// rangeHeader asks a server for one byte range, or returns nil for the whole
-// resource. An absent range must not become a "bytes=" header.
-func rangeHeader(spec string) map[string]string {
-   if spec == "" {
-      return nil
-   }
-   return map[string]string{"Range": "bytes=" + spec}
-}
-
 // detectDashType derives the file extension and container type from a
-// representation's metadata.
+// representation's mime type.
 func detectDashType(rep *dash.Representation) (*typeInfo, error) {
-   mimeType := rep.GetMimeType()
-   switch {
-   case mimeType == "video/mp4":
+   switch rep.GetMimeType() {
+   case "video/mp4":
       return &typeInfo{Extension: ".mp4", IsFmp4: true}, nil
-   case mimeType == "audio/mp4":
+   case "audio/mp4":
       return &typeInfo{Extension: ".m4a", IsFmp4: true}, nil
-   case mimeType == "text/vtt":
+   case "text/vtt":
       return &typeInfo{Extension: ".vtt"}, nil
-   default:
-      return nil, fmt.Errorf("unsupported mime type for stream %s: %s", rep.Id, mimeType)
    }
+   return nil, fmt.Errorf("unsupported mime type for stream %s: %s", rep.Id, rep.GetMimeType())
 }
 
-// generateSegments builds the segment list of one representation.
-func generateSegments(rep *dash.Representation) ([]segment, error) {
+// generateSegments builds the segment list of one representation, sending
+// headers with every segment.
+func generateSegments(rep *dash.Representation, headers map[string]string) ([]segment, error) {
    if template := rep.GetSegmentTemplate(); template != nil {
       urls, err := template.GetSegmentUrls(rep)
       if err != nil {
@@ -153,7 +151,7 @@ func generateSegments(rep *dash.Representation) ([]segment, error) {
       }
       segments := make([]segment, len(urls))
       for i, mediaUrl := range urls {
-         segments[i] = segment{url: mediaUrl}
+         segments[i] = segment{url: mediaUrl, headers: headers}
       }
       return segments, nil
    }
@@ -166,8 +164,9 @@ func generateSegments(rep *dash.Representation) ([]segment, error) {
             return nil, err
          }
          segments = append(segments, segment{
-            url:     mediaUrl,
-            headers: rangeHeader(entry.MediaRange),
+            url:       mediaUrl,
+            headers:   headers,
+            rangeSpec: entry.MediaRange,
          })
       }
       return segments, nil
@@ -177,14 +176,14 @@ func generateSegments(rep *dash.Representation) ([]segment, error) {
    if err != nil {
       return nil, err
    }
-   return []segment{{url: baseUrl}}, nil
+   return []segment{{url: baseUrl, headers: headers}}, nil
 }
 
 // getDashMediaRequests lists the media segments of a representation group.
-func getDashMediaRequests(group []*dash.Representation) ([]segment, error) {
+func getDashMediaRequests(group []*dash.Representation, headers map[string]string) ([]segment, error) {
    var requests []segment
    for _, rep := range group {
-      segments, err := generateSegments(rep)
+      segments, err := generateSegments(rep, headers)
       if err != nil {
          return nil, err
       }

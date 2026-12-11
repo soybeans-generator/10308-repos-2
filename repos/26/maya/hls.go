@@ -12,13 +12,14 @@ import (
    "41.neocities.org/luna/hls"
 )
 
-// downloadHls downloads streamId from an HLS master playlist.
-func downloadHls(playlist *hls.MasterPlaylist, streamId int, fetchKey keyFetcher) error {
+// downloadHls downloads streamId from an HLS master playlist, sending headers
+// with every request it makes.
+func downloadHls(playlist *hls.MasterPlaylist, streamId int, headers map[string]string, fetchKey keyFetcher) error {
    mediaUrl, err := hlsStreamUrl(playlist, streamId)
    if err != nil {
       return err
    }
-   data, effective, err := fetchData(mediaUrl, nil, true)
+   data, effective, err := fetchData(mediaUrl, headers, true)
    if err != nil {
       return err
    }
@@ -36,12 +37,12 @@ func downloadHls(playlist *hls.MasterPlaylist, streamId int, fetchKey keyFetcher
 
    segments := make([]segment, len(media.Segments))
    for i, entry := range media.Segments {
-      segments[i] = segment{url: entry.Uri}
+      segments[i] = segment{url: entry.Uri, headers: headers}
    }
 
    var initData []byte
    if info.IsFmp4 && media.Map != nil {
-      initData, _, err = fetchData(media.Map, nil, true)
+      initData, _, err = fetchData(media.Map, headers, true)
       if err != nil {
          return fmt.Errorf("fetch HLS initialization segment: %w", err)
       }

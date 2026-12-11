@@ -304,10 +304,13 @@ type downloadJob struct {
    fetchKey           keyFetcher
 }
 
-// segment is one chunk to download.
+// segment is one chunk to download: a URL, the headers it is fetched with,
+// and the byte range it occupies within that URL, empty for the whole
+// resource.
 type segment struct {
-   url     *url.URL
-   headers map[string]string
+   url       *url.URL
+   headers   map[string]string
+   rangeSpec string
 }
 
 // typeInfo holds the properties of a stream.

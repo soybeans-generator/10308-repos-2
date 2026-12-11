@@ -15,8 +15,7 @@ import (
 // fetch performs a GET on manifestUrl with headers and returns the body with
 // the URL that actually served it. After a redirect the returned URL differs
 // from the input, and any relative URL found in the body must resolve against
-// it. The headers are not kept in the Manifest and do not reach the init
-// segment or the media segments.
+// it.
 func fetch(manifestUrl string, headers map[string]string) ([]byte, *url.URL, error) {
    target, err := url.Parse(manifestUrl)
    if err != nil {
@@ -75,56 +74,17 @@ const (
    DrmWidevine
 )
 
-// Manifest is a downloaded manifest together with the URL that served it.
+// Manifest says where a manifest lives, what to send for it, and what came
+// back: Url and Headers in, Body out. The same Headers then go out with every
+// init and media segment.
 //
-// Url is a string because a Manifest is a CacheValue stored with
-// encoding/xml, and url.URL has no XML form of its own: reflecting over its
-// exported fields loses User and RawPath, and a lost RawPath can re-escape
-// the path into a different URL.
+// Url is a string because a Manifest is a CacheValue stored as JSON, and
+// url.URL's JSON form loses User and RawPath. Body is a string for the same
+// reason: JSON keeps a manifest readable instead of base64.
 type Manifest struct {
-   Url  string
-   Body []byte
-}
-
-// DashList downloads a DASH manifest and prints the streams it offers.
-func DashList(manifestUrl string, headers map[string]string) (*Manifest, error) {
-   body, effective, err := fetch(manifestUrl, headers)
-   if err != nil {
-      return nil, err
-   }
-   mpd, err := dash.Parse(body, effective)
-   if err != nil {
-      return nil, err
-   }
-   if err := listStreamsDash(mpd); err != nil {
-      return nil, err
-   }
-   return &Manifest{Url: effective.String(), Body: body}, nil
-}
-
-// FetchManifest downloads manifestUrl without parsing it as DASH or HLS.
-func FetchManifest(manifestUrl string, headers map[string]string) (*Manifest, error) {
-   body, effective, err := fetch(manifestUrl, headers)
-   if err != nil {
-      return nil, err
-   }
-   return &Manifest{Url: effective.String(), Body: body}, nil
-}
-
-// HlsList downloads an HLS master playlist and prints the streams it offers.
-func HlsList(manifestUrl string, headers map[string]string) (*Manifest, error) {
-   body, effective, err := fetch(manifestUrl, headers)
-   if err != nil {
-      return nil, err
-   }
-   playlist, err := hls.DecodeMaster(string(body), effective)
-   if err != nil {
-      return nil, err
-   }
-   if err := listStreamsHls(playlist); err != nil {
-      return nil, err
-   }
-   return &Manifest{Url: effective.String(), Body: body}, nil
+   Url     string
+   Headers map[string]string
+   Body    string
 }
 
 func (*Manifest) CachePath() string {
@@ -138,7 +98,7 @@ func (m *Manifest) DashDownload(streamId string, options *Options) error {
    if err != nil {
       return err
    }
-   mpd, err := dash.Parse(m.Body, base)
+   mpd, err := dash.Parse([]byte(m.Body), base)
    if err != nil {
       return err
    }
@@ -146,7 +106,35 @@ func (m *Manifest) DashDownload(streamId string, options *Options) error {
    if err != nil {
       return err
    }
-   return downloadDash(mpd, streamId, fetchKey)
+   return downloadDash(mpd, streamId, m.Headers, fetchKey)
+}
+
+// DashList downloads the DASH manifest into m.Body and prints its streams.
+func (m *Manifest) DashList() error {
+   if err := m.Fetch(); err != nil {
+      return err
+   }
+   base, err := url.Parse(m.Url)
+   if err != nil {
+      return err
+   }
+   mpd, err := dash.Parse([]byte(m.Body), base)
+   if err != nil {
+      return err
+   }
+   return listStreamsDash(mpd)
+}
+
+// Fetch downloads m.Url with m.Headers into m.Body, keeping the URL that
+// actually served it so relative URLs resolve after a redirect.
+func (m *Manifest) Fetch() error {
+   body, effective, err := fetch(m.Url, m.Headers)
+   if err != nil {
+      return err
+   }
+   m.Url = effective.String()
+   m.Body = string(body)
+   return nil
 }
 
 // HlsDownload downloads streamId from the HLS master playlist. A nil Options
@@ -156,7 +144,7 @@ func (m *Manifest) HlsDownload(streamId int, options *Options) error {
    if err != nil {
       return err
    }
-   playlist, err := hls.DecodeMaster(string(m.Body), base)
+   playlist, err := hls.DecodeMaster(m.Body, base)
    if err != nil {
       return err
    }
@@ -164,7 +152,24 @@ func (m *Manifest) HlsDownload(streamId int, options *Options) error {
    if err != nil {
       return err
    }
-   return downloadHls(playlist, streamId, fetchKey)
+   return downloadHls(playlist, streamId, m.Headers, fetchKey)
+}
+
+// HlsList downloads the HLS master playlist into m.Body and prints its
+// streams.
+func (m *Manifest) HlsList() error {
+   if err := m.Fetch(); err != nil {
+      return err
+   }
+   base, err := url.Parse(m.Url)
+   if err != nil {
+      return err
+   }
+   playlist, err := hls.DecodeMaster(m.Body, base)
+   if err != nil {
+      return err
+   }
+   return listStreamsHls(playlist)
 }
 
 // Options configures a download.
