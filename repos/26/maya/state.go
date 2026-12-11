@@ -2,7 +2,6 @@ package maya // state.go
 
 import (
    "encoding/json"
-   "encoding/xml"
    "errors"
    "fmt"
    "log"
@@ -18,7 +17,7 @@ func writeResume(name string, state *resumeState) error {
    return os.WriteFile(name, data, 0o666)
 }
 
-// Cache is a directory holding one file per cached value.
+// Cache is a directory holding one JSON file per cached value.
 type Cache string
 
 func (c Cache) Decode(values ...CacheValue) error {
@@ -28,7 +27,7 @@ func (c Cache) Decode(values ...CacheValue) error {
       if err != nil {
          return err
       }
-      if err := xml.Unmarshal(data, value); err != nil {
+      if err := json.Unmarshal(data, value); err != nil {
          return fmt.Errorf("decode %T: %w", value, err)
       }
    }
@@ -37,7 +36,7 @@ func (c Cache) Decode(values ...CacheValue) error {
 
 func (c Cache) Encode(values ...CacheValue) error {
    for _, value := range values {
-      data, err := xml.MarshalIndent(value, "", "  ")
+      data, err := json.MarshalIndent(value, "", "  ")
       if err != nil {
          return fmt.Errorf("encode %T: %w", value, err)
       }

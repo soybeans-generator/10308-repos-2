@@ -42,6 +42,9 @@ func executeSegments(segments []segment, remux *sofia.Remuxer, dst io.Writer, st
       }
       // The effective URL is irrelevant here: segment URLs are already
       // absolute, so a redirect on one of them changes nothing.
+      if seg.rangeSpec != "" {
+         seg.headers["Range"] = "bytes=" + seg.rangeSpec
+      }
       data, _, err := fetchData(seg.url, seg.headers, false)
       if err != nil {
          return i, finalizeOnError(remux, err)
@@ -72,7 +75,7 @@ func executeStream(seg segment, offset int64, remux *sofia.Remuxer, stop <-chan 
       return errors.New("single-URL download requires a remuxer")
    }
    remux.Stop = stop
-   body, contentLength, err := fetchStream(seg.url, offset)
+   body, contentLength, err := fetchStream(seg.url, seg.headers, offset)
    if err != nil {
       return err
    }
@@ -107,12 +110,15 @@ func executeStream(seg segment, offset int64, remux *sofia.Remuxer, stop <-chan 
    return nil
 }
 
-// fetchStream performs a GET, resuming from offset when it is positive, and
-// returns the body with its content length.
-func fetchStream(target *url.URL, offset int64) (io.ReadCloser, int64, error) {
+// fetchStream performs a GET, sending headers and resuming from offset when
+// it is positive, and returns the body with its content length.
+func fetchStream(target *url.URL, headers map[string]string, offset int64) (io.ReadCloser, int64, error) {
    req, err := http.NewRequest(http.MethodGet, target.String(), nil)
    if err != nil {
       return nil, 0, err
+   }
+   for key, value := range headers {
+      req.Header.Set(key, value)
    }
    if offset > 0 {
       req.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))
