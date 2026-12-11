@@ -241,32 +241,22 @@ type LoginResult struct {
 }
 
 // InitData exchanges the grant token for the delegated one. One request.
-func InitData(g *GrantResult, a *Account, d *Device) (*LoginResult, error) {
-   payload, err := json.Marshal(map[string]any{
-      "accountNumber":             a.Number,
-      "sessionUserProfile":        0,
-      "deviceType":                "ANS_OTT",
-      "isKidProfile":              false,
-      "streamFormat":              "DASH",
-      "streamDRM":                 "Widevine",
-      "streamMiscellanea":         "HTTPS",
-      "deviceManufacturerProduct": "Android",
-      "deviceId":                  d.ID,
-   })
+func InitData(g *GrantResult, d *Device) (*LoginResult, error) {
+   payload, err := json.Marshal(map[string]any{"deviceId": d.ID})
    if err != nil {
       return nil, err
    }
-   rawURL := "https://soter-pf.sve.video.telefonicaservices.com/service/login/initData?legacy=true&status=login"
+   rawURL := "https://soter-pf.sve.video.telefonicaservices.com/service/login/initData?legacy=true"
    req, err := http.NewRequest(http.MethodPost, rawURL, bytes.NewReader(payload))
    if err != nil {
       return nil, err
    }
+   req.Header.Set("Content-Type", "application/json")
    auth, err := authHeader(http.MethodPost, rawURL, g.Token, "Bearer", nil)
    if err != nil {
       return nil, err
    }
    req.Header.Set("Authorization", auth)
-   req.Header.Set("Content-Type", "application/json")
    resp, err := Do(req)
    if err != nil {
       return nil, err

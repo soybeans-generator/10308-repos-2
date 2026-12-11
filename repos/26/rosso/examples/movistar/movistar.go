@@ -64,7 +64,7 @@ func (c *client) do_content() error {
    if err := c.cache.Decode(&a, &l); err != nil {
       return err
    }
-   t, err := movistar.Details(&l, int(c.content))
+   t, err := movistar.Details(int(c.content))
    if err != nil {
       return err
    }
@@ -72,11 +72,13 @@ func (c *client) do_content() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(t.Manifest, map[string]string{"x-tcdn-token": tcdn})
-   if err != nil {
+   manifest := maya.Manifest{
+      Url: t.Manifest, Headers: map[string]string{"x-tcdn-token": tcdn},
+   }
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(manifest, t)
+   return c.cache.Encode(&manifest, t)
 }
 
 func (c *client) do_dash_id() error {
@@ -114,7 +116,7 @@ func (c *client) do_email_password() error {
    if err != nil {
       return err
    }
-   l, err := movistar.InitData(g, a, d)
+   l, err := movistar.InitData(g, d)
    if err != nil {
       return err
    }
