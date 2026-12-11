@@ -1,7 +1,8 @@
 package main
 
 import (
-   "encoding/json"
+   "encoding/json/jsontext"
+   "encoding/json/v2"
    "flag"
    "fmt"
    "os"
@@ -10,6 +11,10 @@ import (
    "strings"
    "time"
 )
+
+func marshal(v any) ([]byte, error) {
+   return json.Marshal(v, jsontext.WithIndent(" "))
+}
 
 // getConfigPath determines where to save/load the configuration file
 func getConfigPath() (string, error) {
@@ -114,7 +119,7 @@ func run(host, file string, jsonOut bool) error {
 // saveConfig saves the file path to the user's config directory exactly as provided
 func saveConfig(file, configPath string) error {
    cfg := AppConfig{DataFile: file}
-   configData, err := json.MarshalIndent(cfg, "", "  ")
+   configData, err := marshal(cfg)
    if err != nil {
       return fmt.Errorf("encoding config data: %w", err)
    }
@@ -149,7 +154,7 @@ func searchAndPrint(credentials []map[string]string, host string, jsonOut bool) 
 
    // Output as JSON if requested
    if jsonOut {
-      jsonData, err := json.MarshalIndent(matches, "", "  ")
+      jsonData, err := marshal(matches)
       if err != nil {
          return fmt.Errorf("failed to encode JSON: %w", err)
       }
