@@ -13,11 +13,13 @@ import (
 // CdnToken refreshes the x-tcdn-token the manifest host requires. One request.
 // Returns the token alone: it is short lived, so it is not cached with the track.
 func CdnToken(a *Account, l *LoginResult) (string, error) {
+
    rawURL := fmt.Sprintf("https://soter-pf.sve.video.telefonicaservices.com/service/tcdnidserver/%s/devices/phone.android/cdn/token/refresh", a.Number)
    req, err := http.NewRequest(http.MethodPost, rawURL, nil)
    if err != nil {
       return "", err
    }
+
    auth, err := authHeader(http.MethodPost, rawURL, l.Token, "Bearer", nil)
    if err != nil {
       return "", err
@@ -51,6 +53,7 @@ func CdnToken(a *Account, l *LoginResult) (string, error) {
 // One request. The result is what License sends as its header. The body takes
 // contentId as a string, which is how the player sends it.
 func ContentToken(l *LoginResult, t *Track) (string, error) {
+
    payload, err := json.Marshal(map[string]any{
       "casId":      t.CasID,
       "contentId":  strconv.Itoa(t.ContentID),
@@ -64,12 +67,13 @@ func ContentToken(l *LoginResult, t *Track) (string, error) {
    if err != nil {
       return "", err
    }
+
+   req.Header.Set("Content-Type", "application/json")
    auth, err := authHeader(http.MethodPost, rawURL, l.Token, "Bearer", nil)
    if err != nil {
       return "", err
    }
    req.Header.Set("Authorization", auth)
-   req.Header.Set("Content-Type", "application/json")
    resp, err := Do(req)
    if err != nil {
       return "", err
@@ -101,6 +105,7 @@ func License(auth string, challenge []byte) ([]byte, error) {
    if len(challenge) == 0 {
       return nil, errors.New("empty challenge")
    }
+
    req, err := http.NewRequest(http.MethodPost,
       "https://wv-ottlic-f3.imagenio.telefonica.net/TFAESP/wvls/contentlicenseservice/v1/licenses",
       bytes.NewReader(challenge))
@@ -108,7 +113,6 @@ func License(auth string, challenge []byte) ([]byte, error) {
       return nil, err
    }
    req.Header.Set("nv-authorizations", auth)
-   req.Header.Set("Content-Type", "application/octet-stream")
    resp, err := Do(req)
    if err != nil {
       return nil, err
@@ -134,19 +138,15 @@ type Track struct {
 }
 
 // Details reads the content's JSON metadata and records the manifest URL and the
-// ids the licence needs. One request, signed. The 383-style HTML ficha is not
-// needed: this is the object the web page embeds as datos_ficha, served as JSON.
-func Details(l *LoginResult, id int) (*Track, error) {
-   rawURL := fmt.Sprintf("https://soteroc-pf.cdn.sve.video.telefonicaservices.com/service/contents/phone.android/contents/%d/details?mediaType=F169&profile=SUSCRI2&mode=VOD&v=11&tlsStream=true&mdrm=true&demarcation=0&filterQuality=HD", id)
+// ids the licence needs. One request, unsigned: the phone client sends this
+// without an Authorization header, and the server answers. The 383-style HTML
+// ficha is not needed: this is the object the web page embeds as datos_ficha.
+func Details(id int) (*Track, error) {
+   rawURL := fmt.Sprintf("https://soteroc-pf.cdn.sve.video.telefonicaservices.com/service/contents/phone.android/contents/%d/details", id)
    req, err := http.NewRequest(http.MethodGet, rawURL, nil)
    if err != nil {
       return nil, err
    }
-   auth, err := authHeader(http.MethodGet, rawURL, l.Token, "Bearer", nil)
-   if err != nil {
-      return nil, err
-   }
-   req.Header.Set("Authorization", auth)
    resp, err := Do(req)
    if err != nil {
       return nil, err

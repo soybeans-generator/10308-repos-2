@@ -17,7 +17,6 @@ import (
    "time"
 )
 
-// session.go
 // Global variables for authentication
 const (
    client_key = "web.NhFyz4KsZ54"
