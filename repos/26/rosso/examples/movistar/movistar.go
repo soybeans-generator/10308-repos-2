@@ -110,7 +110,7 @@ func (c *client) do_email_password() error {
    if err != nil {
       return err
    }
-   d, err := movistar.RegisterDevice(g, a)
+   d, err := movistar.RegisterDevice(g)
    if err != nil {
       return err
    }
