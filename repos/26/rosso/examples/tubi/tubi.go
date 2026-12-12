@@ -61,11 +61,11 @@ func (c *client) do_content_id() error {
       return err
    }
    video := content.VideoResources[0]
-   manifest, err := maya.DashList(video.Manifest.Url, nil)
-   if err != nil {
+   manifest := maya.Manifest{Url: video.Manifest.Url}
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(manifest, &video.LicenseServer)
+   return c.cache.Encode(&manifest, &video.LicenseServer)
 }
 
 func (c *client) do_dash_id() error {
