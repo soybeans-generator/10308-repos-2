@@ -93,11 +93,11 @@ func (c *client) do_content_id() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(session.StreamingUrl, nil)
-   if err != nil {
+   manifest := maya.Manifest{Url: session.StreamingUrl}
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(manifest)
+   return c.cache.Encode(&manifest)
 }
 
 func (c *client) do_dash_id() error {

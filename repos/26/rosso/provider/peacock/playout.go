@@ -1,5 +1,4 @@
-// playout.go KEEP THIS LINE
-package peacock
+package peacock // provider/peacock/playout.go
 
 import (
    "bytes"
@@ -64,13 +63,11 @@ type PlayoutVodResponse struct {
 
 // PlayoutVod requests a VOD playout URL from POST /video/playouts/vod using the
 // embedded mTLS certificate. token supplies the userToken; providerVariantID
-// identifies the asset to play. vcodec selects the requested video codec
-// (e.g. "H264" or "H265") and defaults to "H264" when empty. protection selects
-// the DRM system ("WIDEVINE" or "PLAYREADY"). colourSpace selects the requested
-// transfer range ("SDR", "HDR10" or "DolbyVision") and defaults to "SDR" when
-// empty.
+// identifies the asset to play. The video codec capability is always sent as
+// H264 and the colour space as SDR. protection selects the DRM system
+// ("WIDEVINE" or "PLAYREADY").
 func PlayoutVod(
-   token *TokenResponse, providerVariantID, vcodec, protection, colourSpace string,
+   token *TokenResponse, providerVariantID, protection string,
 ) (*PlayoutVodResponse, error) {
    if token == nil {
       return nil, fmt.Errorf("playout vod: nil token")
@@ -84,12 +81,6 @@ func PlayoutVod(
    if protection == "" {
       return nil, fmt.Errorf("playout vod: empty protection")
    }
-   if vcodec == "" {
-      vcodec = "H264"
-   }
-   if colourSpace == "" {
-      colourSpace = "SDR"
-   }
    body := playoutRequest{
       Device: playoutDevice{
          Capabilities: []playoutCapability{
@@ -98,11 +89,11 @@ func PlayoutVod(
                Container:  "ISOBMFF",
                Protection: protection,
                Transport:  "DASH",
-               Vcodec:     vcodec,
+               Vcodec:     "H264",
             },
          },
          MaxVideoFormat:        "UHD",
-         SupportedColourSpaces: []string{colourSpace},
+         SupportedColourSpaces: []string{"SDR"},
       },
       ProviderVariantID:            providerVariantID,
       PersonaParentalControlRating: "9",
@@ -184,5 +175,3 @@ type playoutRequest struct {
    ProviderVariantID            string        `json:"providerVariantId"`
    PersonaParentalControlRating string        `json:"personaParentalControlRating"`
 }
-
-// playout.go KEEP THIS LINE
