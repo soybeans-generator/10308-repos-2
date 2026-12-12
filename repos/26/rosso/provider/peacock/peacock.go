@@ -1,5 +1,4 @@
-// peacock.go KEEP THIS LINE
-package peacock
+package peacock // provider/peacock/peacock.go
 
 import (
    "bytes"
@@ -21,7 +20,7 @@ const user_agent = "user-agent (Android; Build/user-agent)"
 // using the embedded mTLS certificate. The activation token is sent
 // in the request body as authToken, not as a bearer header.
 // The returned user token can be used as a bearer credential for playback.
-func ExchangeToken(authToken *OAuthAuthorizeResponse, signIn *SignInResponse) (*TokenResponse, error) {
+func ExchangeToken(authToken *OAuthAuthorize, signIn *SignInResponse) (*TokenResponse, error) {
    if authToken == nil {
       return nil, fmt.Errorf("exchange token: nil authToken")
    }
@@ -142,8 +141,8 @@ type FieldError struct {
    Code    string `json:"code"`
 }
 
-// OAuthAuthorizeResponse is the Siren JSON response from GET /oauth/authorize/service/international.
-type OAuthAuthorizeResponse struct {
+// OAuthAuthorize is the Siren JSON response from GET /oauth/authorize/service/international.
+type OAuthAuthorize struct {
    Class      []string `json:"class"`
    Properties struct {
       EventType   string `json:"eventType"`
@@ -153,9 +152,9 @@ type OAuthAuthorizeResponse struct {
    } `json:"properties"`
 }
 
-// OAuthAuthorize follows the OAuth authorize redirect to obtain the access token.
+// FetchOAuthAuthorize follows the OAuth authorize redirect to obtain the access token.
 // It requires the skyCEsidmesso01 cookie set by SignIn.
-func OAuthAuthorize(cookie *http.Cookie) (*OAuthAuthorizeResponse, error) {
+func FetchOAuthAuthorize(cookie *http.Cookie) (*OAuthAuthorize, error) {
    if cookie == nil {
       return nil, fmt.Errorf("oauth authorize: nil cookie")
    }
@@ -183,7 +182,7 @@ func OAuthAuthorize(cookie *http.Cookie) (*OAuthAuthorizeResponse, error) {
       return nil, fmt.Errorf("oauth authorize: bad status %d", resp.StatusCode)
    }
 
-   var out OAuthAuthorizeResponse
+   var out OAuthAuthorize
    if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
       return nil, fmt.Errorf("oauth authorize: decode: %w", err)
    }
@@ -195,8 +194,8 @@ func OAuthAuthorize(cookie *http.Cookie) (*OAuthAuthorizeResponse, error) {
    return &out, nil
 }
 
-func (*OAuthAuthorizeResponse) CachePath() string {
-   return "rosso/provider/peacock/oauth_authorize"
+func (*OAuthAuthorize) CachePath() string {
+   return "rosso/provider/peacock/OAuthAuthorize"
 }
 
 // SignInParams holds the credentials for the sign-in request.
@@ -223,7 +222,7 @@ type SignInResponse struct {
 
 // SignIn authenticates with email and password via POST /signin/service/international.
 // The skyCEsidmesso01 cookie from the response is returned alongside the parsed
-// body for use by OAuthAuthorize. The device id is available in
+// body for use by FetchOAuthAuthorize. The device id is available in
 // Properties.Data.DeviceID for use by ExchangeToken.
 func SignIn(params *SignInParams) (*SignInResponse, *http.Cookie, error) {
    if params.UserIdentifier == "" {
@@ -369,5 +368,3 @@ func (p *PlayoutVodResponse) AcquireLicense(challenge []byte) ([]byte, error) {
 
    return license, nil
 }
-
-// peacock.go KEEP THIS LINE

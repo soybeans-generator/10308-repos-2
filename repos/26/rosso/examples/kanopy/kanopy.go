@@ -34,7 +34,9 @@ func (c *client) do() error {
       return err
    }
    if err := c.cache.Decode(c); err != nil {
-      return c.cache.Encode(c)
+      if !os.IsNotExist(err) {
+         return err
+      }
    }
    flags := maya.FlagSet{
       {Name: "widevine-folder", Value: &c.Widevine},
@@ -88,11 +90,12 @@ func (c *client) do_address() error {
    if err != nil {
       return err
    }
-   manifest, err := play.GetDash() // MANIFEST IS POISONED
+   manifest, err := play.GetDash()
    if err != nil {
       return err
    }
-   if _, err := maya.DashList(manifest.Url, nil); err != nil {
+   maya_manifest := maya.Manifest{Url: manifest.Url}
+   if err = maya_manifest.DashList(); err != nil {
       return err
    }
    return c.cache.Encode(membership, video)
@@ -114,8 +117,8 @@ func (c *client) do_dash_id() error {
    if err != nil {
       return err
    }
-   maya_manifest, err := maya.FetchManifest(manifest.Url, nil)
-   if err != nil {
+   var maya_manifest maya.Manifest
+   if err = maya_manifest.Fetch(); err != nil {
       return err
    }
    http.DefaultTransport = &kanopy.Transport{Base: http.DefaultTransport}
