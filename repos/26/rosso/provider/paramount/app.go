@@ -2,7 +2,7 @@ package paramount // app.go
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "io"
@@ -81,7 +81,7 @@ func (a *App) FetchCbsCom(username, password string) (*Cookie, error) {
       return nil, errors.New(resp.Status)
    }
    var result LoginResult
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if result.Message != "" {
@@ -150,7 +150,7 @@ func (a *App) fetch_session(platform, contentId string, cbs_com *Cookie) (*Sessi
       return nil, errors.New(resp.Status)
    }
    var result Session
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if result.Message != "" {

@@ -1,7 +1,7 @@
 package oldflix
 
 import (
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "io"
@@ -56,7 +56,7 @@ func (b *Browse) FetchWatch(trackId, token string) (*Watch, error) {
    }
 
    var result Watch
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, fmt.Errorf("failed to decode watch play response: %w", err)
    }
    if result.Message != "" {
@@ -146,7 +146,7 @@ func (l *Login) FetchBrowse(id string) (*Browse, error) {
    }
 
    result := &Browse{}
-   if err := json.NewDecoder(resp.Body).Decode(result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, result); err != nil {
       return nil, fmt.Errorf("failed to decode browse play response: %w", err)
    }
    return result, nil

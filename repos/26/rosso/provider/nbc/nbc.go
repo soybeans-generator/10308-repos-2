@@ -6,7 +6,7 @@ import (
    "crypto/sha256"
    _ "embed"
    "encoding/hex"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "io"
@@ -133,7 +133,7 @@ func FetchMetadata(name string) (*Metadata, error) {
          Message string
       }
    }
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if len(result.Errors) >= 1 {
@@ -169,7 +169,7 @@ func (m *Metadata) FetchStream() (*Stream, error) {
    }
 
    result := &Stream{}
-   if err := json.NewDecoder(resp.Body).Decode(result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, result); err != nil {
       return nil, err
    }
    return result, nil

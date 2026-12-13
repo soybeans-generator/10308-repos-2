@@ -3,7 +3,7 @@ package mubi
 import (
    "bytes"
    "encoding/base64"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "log"
@@ -43,8 +43,7 @@ func FetchEpisodes(slug string, season int) ([]*Film, error) {
    var result struct {
       Episodes []*Film
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return result.Episodes, nil
@@ -63,8 +62,7 @@ func FetchFilm(slug string) (*Film, error) {
    }
    defer resp.Body.Close()
    result := &Film{}
-   err = json.NewDecoder(resp.Body).Decode(result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, result); err != nil {
       return nil, err
    }
    return result, nil
@@ -97,8 +95,7 @@ func FetchLinkCode() (*LinkCode, error) {
    }
    defer resp.Body.Close()
    result := &LinkCode{}
-   err = json.NewDecoder(resp.Body).Decode(result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, result); err != nil {
       return nil, err
    }
    return result, nil
@@ -126,8 +123,7 @@ func (l *LinkCode) FetchSession() (*Session, error) {
    }
    defer resp.Body.Close()
    result := &Session{}
-   err = json.NewDecoder(resp.Body).Decode(result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, result); err != nil {
       return nil, err
    }
    return result, nil
@@ -187,8 +183,7 @@ func (s *Session) FetchSecureUrl(id int) (*SecureUrl, error) {
    }
    defer resp.Body.Close()
    var result SecureUrl
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if result.UserMessage != "" {
@@ -215,8 +210,7 @@ func (s *Session) FetchViewing(id int) error {
    var result struct {
       UserMessage string `json:"user_message"`
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return err
    }
    if result.UserMessage != "" {
@@ -250,8 +244,7 @@ func (s *Session) FetchWidevine(body []byte) ([]byte, error) {
    var result struct {
       License []byte
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return result.License, nil

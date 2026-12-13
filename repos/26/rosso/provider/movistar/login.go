@@ -5,10 +5,9 @@ import (
    "crypto/hmac"
    "crypto/sha1"
    "encoding/base64"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
-   "io"
    "log"
    "net/http"
    "net/url"
@@ -91,14 +90,6 @@ func authHeader(method, rawURL, token, scheme string, form url.Values) (string, 
       base64.StdEncoding.EncodeToString([]byte(blob)), nil
 }
 
-func snippet(b []byte) string {
-   s := string(b)
-   if len(s) > 300 {
-      s = s[:300] + "…"
-   }
-   return s
-}
-
 // Account is accountInfo's result: the account number that the cdn token URL
 // takes as a path segment. Cached because a cdn refresh can outlive the login.
 type Account struct {
@@ -122,25 +113,21 @@ func AccountInfo(g *GrantResult) (*Account, error) {
       return nil, err
    }
    defer resp.Body.Close()
-   body, err := io.ReadAll(resp.Body)
-   if err != nil {
-      return nil, err
-   }
    if resp.StatusCode/100 != 2 {
-      return nil, fmt.Errorf("accountInfo: %s: %s", resp.Status, snippet(body))
+      return nil, fmt.Errorf("accountInfo: %s", resp.Status)
    }
-   var info struct {
+   var result struct {
       Ofertas []struct {
          AccountNumber string `json:"accountNumber"`
       } `json:"ofertas"`
    }
-   if err := json.Unmarshal(body, &info); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, fmt.Errorf("accountInfo: %w", err)
    }
-   if len(info.Ofertas) == 0 || info.Ofertas[0].AccountNumber == "" {
+   if len(result.Ofertas) == 0 || result.Ofertas[0].AccountNumber == "" {
       return nil, errors.New("accountInfo: no accountNumber")
    }
-   return &Account{Number: info.Ofertas[0].AccountNumber}, nil
+   return &Account{Number: result.Ofertas[0].AccountNumber}, nil
 }
 
 // CachePath lets a maya.Cache store the account number.
@@ -169,15 +156,11 @@ func RegisterDevice(g *GrantResult) (*Device, error) {
       return nil, err
    }
    defer resp.Body.Close()
-   body, err := io.ReadAll(resp.Body)
-   if err != nil {
-      return nil, err
-   }
    if resp.StatusCode/100 != 2 {
-      return nil, fmt.Errorf("devices: %s: %s", resp.Status, snippet(body))
+      return nil, fmt.Errorf("devices: %s", resp.Status)
    }
    var id string
-   if err := json.Unmarshal(body, &id); err != nil || id == "" {
+   if err = json.UnmarshalRead(resp.Body, &id); err != nil || id == "" {
       return nil, fmt.Errorf("devices: no deviceId (%v)", err)
    }
    return &Device{ID: id}, nil
@@ -215,23 +198,19 @@ func Login(user, pass string) (*GrantResult, error) {
       return nil, err
    }
    defer resp.Body.Close()
-   body, err := io.ReadAll(resp.Body)
-   if err != nil {
-      return nil, err
-   }
    if resp.StatusCode/100 != 2 {
-      return nil, fmt.Errorf("grant: %s: %s", resp.Status, snippet(body))
+      return nil, fmt.Errorf("grant: %s", resp.Status)
    }
-   var tk struct {
+   var result struct {
       AccessToken string `json:"access_token"`
    }
-   if err := json.Unmarshal(body, &tk); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, fmt.Errorf("grant: %w", err)
    }
-   if tk.AccessToken == "" {
+   if result.AccessToken == "" {
       return nil, errors.New("grant: empty access_token")
    }
-   return &GrantResult{Token: tk.AccessToken}, nil
+   return &GrantResult{Token: result.AccessToken}, nil
 }
 
 // LoginResult is initData's result: the delegated token the cdn token and c-token
@@ -262,23 +241,19 @@ func InitData(g *GrantResult, d *Device) (*LoginResult, error) {
       return nil, err
    }
    defer resp.Body.Close()
-   body, err := io.ReadAll(resp.Body)
-   if err != nil {
-      return nil, err
-   }
    if resp.StatusCode/100 != 2 {
-      return nil, fmt.Errorf("initData: %s: %s", resp.Status, snippet(body))
+      return nil, fmt.Errorf("initData: %s", resp.Status)
    }
-   var d2 struct {
+   var result struct {
       AccessToken string `json:"accessToken"`
    }
-   if err := json.Unmarshal(body, &d2); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, fmt.Errorf("initData: %w", err)
    }
-   if d2.AccessToken == "" {
+   if result.AccessToken == "" {
       return nil, errors.New("initData: empty accessToken")
    }
-   return &LoginResult{Token: d2.AccessToken}, nil
+   return &LoginResult{Token: result.AccessToken}, nil
 }
 
 // CachePath lets a maya.Cache store the delegated token.

@@ -1,10 +1,10 @@
-package peacock // provider/peacock/peacock.go
+package peacock // peacock.go
 
 import (
    "bytes"
    "crypto/md5"
    "encoding/hex"
-   "encoding/json"
+   "encoding/json/v2"
    "fmt"
    "io"
    "net/http"
@@ -74,16 +74,16 @@ func ExchangeToken(authToken *OAuthAuthorize, signIn *SignInResponse) (*TokenRes
       return nil, fmt.Errorf("exchange token: %s", resp.Status)
    }
 
-   var out TokenResponse
-   if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+   var result TokenResponse
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, fmt.Errorf("exchange token: decode: %w", err)
    }
 
-   if out.ErrorCode != "" {
-      return nil, &out
+   if result.ErrorCode != "" {
+      return nil, &result
    }
 
-   return &out, nil
+   return &result, nil
 }
 
 // CategoryError is a Siren category-level error.
@@ -182,16 +182,16 @@ func FetchOAuthAuthorize(cookie *http.Cookie) (*OAuthAuthorize, error) {
       return nil, fmt.Errorf("oauth authorize: bad status %d", resp.StatusCode)
    }
 
-   var out OAuthAuthorize
-   if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+   var result OAuthAuthorize
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, fmt.Errorf("oauth authorize: decode: %w", err)
    }
 
-   if out.Properties.AccessToken == "" {
+   if result.Properties.AccessToken == "" {
       return nil, fmt.Errorf("oauth authorize: access_token not found in response")
    }
 
-   return &out, nil
+   return &result, nil
 }
 
 func (*OAuthAuthorize) CachePath() string {
@@ -249,18 +249,18 @@ func SignIn(params *SignInParams) (*SignInResponse, *http.Cookie, error) {
    }
    defer resp.Body.Close()
 
-   var out SignInResponse
-   if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+   var result SignInResponse
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, nil, fmt.Errorf("sign in: decode: %w", err)
    }
 
-   if out.Properties.Errors.HasErrors() {
-      return nil, nil, fmt.Errorf("sign in: %w", &out.Properties.Errors)
+   if result.Properties.Errors.HasErrors() {
+      return nil, nil, fmt.Errorf("sign in: %w", &result.Properties.Errors)
    }
 
    for _, cookie := range resp.Cookies() {
       if cookie.Name == "skyCEsidmesso01" {
-         return &out, cookie, nil
+         return &result, cookie, nil
       }
    }
    return nil, nil, fmt.Errorf("sign in: skyCEsidmesso01 cookie not found in response")

@@ -2,7 +2,7 @@ package plex
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "io"
    "log"
@@ -30,13 +30,7 @@ func AcquireWidevineLicense(mediaData *Media, userData *User, body []byte) ([]by
    query.Set("x-plex-token", userData.AuthToken)
    endpoint.RawQuery = query.Encode()
 
-   // Keep the body nil when empty so no Content-Length/Content-Type is sent.
-   var bodyReader io.Reader
-   if body != nil {
-      bodyReader = bytes.NewReader(body)
-   }
-
-   req, err := http.NewRequest(http.MethodPost, endpoint.String(), bodyReader)
+   req, err := http.NewRequest(http.MethodPost, endpoint.String(), bytes.NewReader(body))
    if err != nil {
       return nil, err
    }
@@ -78,18 +72,13 @@ type MatchContainer struct {
 }
 
 func GetMetadataMatches(urlPath string, userData *User) (*MatchContainer, error) {
-   endpoint := &url.URL{
-      Scheme: "https",
-      Host:   "discover.provider.plex.tv",
-      Path:   "/library/metadata/matches",
+   query := url.Values{
+      "url":          {urlPath},
+      "x-plex-token": {userData.AuthToken},
    }
 
-   query := url.Values{}
-   query.Set("url", urlPath)
-   query.Set("x-plex-token", userData.AuthToken)
-   endpoint.RawQuery = query.Encode()
-
-   req, err := http.NewRequest(http.MethodGet, endpoint.String(), nil)
+   req, err := http.NewRequest(http.MethodGet,
+      "https://discover.provider.plex.tv/library/metadata/matches?"+query.Encode(), nil)
    if err != nil {
       return nil, err
    }
@@ -104,7 +93,7 @@ func GetMetadataMatches(urlPath string, userData *User) (*MatchContainer, error)
    var result struct {
       MediaContainer MatchContainer `json:"MediaContainer"`
    }
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err := json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 
@@ -152,13 +141,7 @@ type User struct {
 }
 
 func CreateUser() (*User, error) {
-   endpoint := &url.URL{
-      Scheme: "https",
-      Host:   "plex.tv",
-      Path:   "/api/v2/users/anonymous",
-   }
-
-   req, err := http.NewRequest(http.MethodPost, endpoint.String(), nil)
+   req, err := http.NewRequest(http.MethodPost, "https://plex.tv/api/v2/users/anonymous", nil)
    if err != nil {
       return nil, err
    }
@@ -173,9 +156,10 @@ func CreateUser() (*User, error) {
    defer resp.Body.Close()
 
    var result User
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err := json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
+
    return &result, nil
 }
 
@@ -210,7 +194,7 @@ func GetVodMetadata(match *MatchItem, userData *User) (*VodMetadata, error) {
    var result struct {
       MediaContainer VodMetadata `json:"MediaContainer"`
    }
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 

@@ -2,7 +2,7 @@ package movistar // content.go
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "io"
@@ -30,23 +30,19 @@ func CdnToken(a *Account, l *LoginResult) (string, error) {
       return "", err
    }
    defer resp.Body.Close()
-   body, err := io.ReadAll(resp.Body)
-   if err != nil {
-      return "", err
-   }
    if resp.StatusCode/100 != 2 {
-      return "", fmt.Errorf("cdn token: %s: %s", resp.Status, snippet(body))
+      return "", fmt.Errorf("cdn token: %s", resp.Status)
    }
-   var tk struct {
+   var result struct {
       AccessToken string `json:"access_token"`
    }
-   if err := json.Unmarshal(body, &tk); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return "", fmt.Errorf("cdn token: %w", err)
    }
-   if tk.AccessToken == "" {
+   if result.AccessToken == "" {
       return "", errors.New("cdn token: empty access_token")
    }
-   return tk.AccessToken, nil
+   return result.AccessToken, nil
 }
 
 // ContentToken authorises one content id, keyed on casId (typ:"ContentAuthZ").
@@ -79,23 +75,19 @@ func ContentToken(l *LoginResult, t *Track) (string, error) {
       return "", err
    }
    defer resp.Body.Close()
-   body, err := io.ReadAll(resp.Body)
-   if err != nil {
-      return "", err
-   }
    if resp.StatusCode/100 != 2 {
-      return "", fmt.Errorf("c-token: %s: %s", resp.Status, snippet(body))
+      return "", fmt.Errorf("c-token: %s", resp.Status)
    }
-   var tok struct {
+   var result struct {
       AccessToken string `json:"access_token"`
    }
-   if err := json.Unmarshal(body, &tok); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return "", fmt.Errorf("c-token: %w", err)
    }
-   if tok.AccessToken == "" {
+   if result.AccessToken == "" {
       return "", errors.New("c-token: empty access_token")
    }
-   return tok.AccessToken, nil
+   return result.AccessToken, nil
 }
 
 // License posts a Widevine challenge and returns the licence as the server sent
@@ -118,14 +110,10 @@ func License(auth string, challenge []byte) ([]byte, error) {
       return nil, err
    }
    defer resp.Body.Close()
-   lic, err := io.ReadAll(resp.Body)
-   if err != nil {
-      return nil, err
-   }
    if resp.StatusCode/100 != 2 {
-      return nil, fmt.Errorf("licence: %s: %s", resp.Status, snippet(lic))
+      return nil, fmt.Errorf("licence: %s", resp.Status)
    }
-   return lic, nil
+   return io.ReadAll(resp.Body)
 }
 
 // Track is the ficha's result: the manifest URL and the ids the licence call
@@ -152,21 +140,17 @@ func Details(id int) (*Track, error) {
       return nil, err
    }
    defer resp.Body.Close()
-   body, err := io.ReadAll(resp.Body)
-   if err != nil {
-      return nil, err
-   }
    if resp.StatusCode/100 != 2 {
-      return nil, fmt.Errorf("details: %s: %s", resp.Status, snippet(body))
+      return nil, fmt.Errorf("details: %s", resp.Status)
    }
-   var d detailsData
-   if err := json.Unmarshal(body, &d); err != nil {
+   var result detailsData
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, fmt.Errorf("details: %w", err)
    }
-   if len(d.VodItems) == 0 {
+   if len(result.VodItems) == 0 {
       return nil, errors.New("no VodItems: not playable or not entitled")
    }
-   vi := d.VodItems[0]
+   vi := result.VodItems[0]
    t := &Track{ContentID: id, CasID: vi.CasId, StreamType: vi.StreamType}
    if t.Manifest = vi.UrlVideo; t.Manifest == "" {
       t.Manifest = vi.UrlsVideo.Dash
