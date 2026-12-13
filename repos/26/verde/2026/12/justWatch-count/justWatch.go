@@ -1,9 +1,9 @@
-package main
+package main // justWatch.go
 
 import (
    "bytes"
    _ "embed"
-   "encoding/json"
+   "encoding/json/v2"
    "fmt"
    "io"
    "net/http"
@@ -168,7 +168,9 @@ func resolvePackageFromPath(path, locale string) (string, string, error) {
          return "", "", fmt.Errorf("REST API returned status %d", resp.StatusCode)
       }
 
-      if err := json.NewDecoder(resp.Body).Decode(&providers); err != nil {
+      // v2 replacement for json.NewDecoder(resp.Body).Decode(&providers):
+      // UnmarshalRead drains the reader and requires exactly one JSON value.
+      if err := json.UnmarshalRead(resp.Body, &providers); err != nil {
          return "", "", err
       }
 
