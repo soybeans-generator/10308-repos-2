@@ -1,7 +1,7 @@
 package maya // state.go
 
 import (
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "log"
@@ -36,7 +36,7 @@ func (c Cache) Decode(values ...CacheValue) error {
 
 func (c Cache) Encode(values ...CacheValue) error {
    for _, value := range values {
-      data, err := json.MarshalIndent(value, "", "  ")
+      data, err := json.Marshal(value)
       if err != nil {
          return fmt.Errorf("encode %T: %w", value, err)
       }
@@ -79,8 +79,9 @@ type resumeState struct {
 }
 
 // openOutput opens the output file for writing, resuming from an existing
-// sidecar when there is one. Trimming a stopped file back to its payload
-// boundary happens later, once the moov has been read back.
+// sidecar when there is one. The name is a bare file name in the working
+// directory. Trimming a stopped file back to its payload boundary happens
+// later, once the moov has been read back.
 func openOutput(name string) (*os.File, *resumeState, error) {
    state, err := readResume(name + ".json")
    if err != nil {
@@ -95,9 +96,6 @@ func openOutput(name string) (*os.File, *resumeState, error) {
    }
    if fi, err := os.Stat(name); err == nil && fi.Size() > 0 {
       return nil, nil, fmt.Errorf("%s already exists and no resume state was found; delete it to start over", name)
-   }
-   if err := os.MkdirAll(filepath.Dir(name), os.ModePerm); err != nil {
-      return nil, nil, err
    }
    log.Println("create:", name)
    file, err := os.Create(name)
