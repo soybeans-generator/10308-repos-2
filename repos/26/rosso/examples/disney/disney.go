@@ -138,15 +138,15 @@ func (c *client) do_media() error {
    if err != nil {
       return err
    }
-   stream, err := token.FetchStream(string(c.media))
+   var manifest maya.Manifest
+   manifest.Url, err = token.FetchStream(string(c.media))
    if err != nil {
       return err
    }
-   manifest, err := maya.HlsList(stream, nil)
-   if err != nil {
+   if err = manifest.HlsList(); err != nil {
       return err
    }
-   return c.cache.Encode(manifest)
+   return c.cache.Encode(&manifest)
 }
 
 func (c *client) do_passcode() error {

@@ -67,11 +67,11 @@ func (c *client) do_address() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(stream.GetManifest(), nil)
-   if err != nil {
+   manifest := maya.Manifest{Url: stream.GetManifest()}
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(manifest)
+   return c.cache.Encode(&manifest)
 }
 
 func (c *client) do_dash_id() error {

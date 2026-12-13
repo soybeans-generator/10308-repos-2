@@ -1,5 +1,4 @@
-// account.go KEEP THIS LINE
-package disney
+package disney // account.go
 
 import (
    "bytes"
@@ -399,5 +398,3 @@ func (t *Token) SwitchProfile(profileId string) error {
    *t = result.Extensions.Sdk.Token
    return nil
 }
-
-// account.go KEEP THIS LINE

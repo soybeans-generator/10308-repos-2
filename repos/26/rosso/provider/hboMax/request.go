@@ -1,5 +1,4 @@
-// request.go KEEP THIS LINE
-package hboMax
+package hboMax // request.go
 
 import (
    "cmp"
@@ -314,5 +313,3 @@ type Resource struct {
 type Scheme struct {
    LicenseUrl string
 }
-
-// request.go KEEP THIS LINE

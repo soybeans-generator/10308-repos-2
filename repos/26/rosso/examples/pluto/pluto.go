@@ -19,12 +19,11 @@ func main() {
 
 type client struct {
    Widevine maya.FlagString
+   cache    maya.Cache
+   dash_id  maya.FlagString
+   episode  maya.FlagString
    movie    maya.FlagString
    show     maya.FlagString
-   episode  maya.FlagString
-   dash_id  maya.FlagString
-
-   cache maya.Cache
 }
 
 func (*client) CachePath() string {
@@ -84,15 +83,15 @@ func (c *client) do_episode() error {
    if err != nil {
       return err
    }
-   episode, err := series.GetEpisodeUrl(string(c.episode))
+   var manifest maya.Manifest
+   manifest.Url, err = series.GetEpisodeUrl(string(c.episode))
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(episode, nil)
-   if err != nil {
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(manifest)
+   return c.cache.Encode(&manifest)
 }
 
 func (c *client) do_movie() error {
@@ -102,11 +101,11 @@ func (c *client) do_movie() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(series.GetMovieUrl(), nil)
-   if err != nil {
+   manifest := maya.Manifest{Url: series.GetMovieUrl()}
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(manifest)
+   return c.cache.Encode(&manifest)
 }
 
 func (c *client) do_show() error {

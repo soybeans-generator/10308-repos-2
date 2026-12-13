@@ -1,5 +1,4 @@
-// rakuten.go KEEP THIS LINE
-package rakuten
+package rakuten // rakuten.go
 
 import (
    "bytes"
@@ -268,5 +267,3 @@ type StreamingRequest struct {
 type ViewOptions struct {
    Private Private `json:"private"`
 }
-
-// rakuten.go KEEP THIS LINE

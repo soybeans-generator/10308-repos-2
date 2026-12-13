@@ -43,21 +43,16 @@ type ContentResponse struct {
 }
 
 func GetContent(contentId int) (*ContentResponse, error) {
-   target := &url.URL{
-      Scheme: "https",
-      Host:   "uapi.adrise.tv",
-      Path:   "/cms/content",
-   }
 
-   query := url.Values{}
-   query.Set("content_id", strconv.Itoa(contentId))
-   query.Set("deviceId", "deviceId")
-   query.Set("platform", "web")
-   query.Add("video_resources[]", "dash_playready_psshv0")
-   query.Add("limit_resolutions[]", "h265_1080p")
-   target.RawQuery = query.Encode()
+   target := "https://uapi.adrise.tv/cms/content?" + url.Values{
+      "content_id":          {strconv.Itoa(contentId)},
+      "deviceId":            {"deviceId"},
+      "platform":            {"web"},
+      "limit_resolutions[]": {"h264_1080p"},
+      "video_resources[]":   {"hlsv6_playready_psshv0"},
+   }.Encode()
 
-   req, err := http.NewRequest("GET", target.String(), nil)
+   req, err := http.NewRequest("GET", target, nil)
    if err != nil {
       return nil, err
    }

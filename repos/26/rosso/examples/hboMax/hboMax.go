@@ -111,11 +111,11 @@ func (c *client) do_edit_id() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(playback.GetManifest(), nil)
-   if err != nil {
+   manifest := maya.Manifest{Url: playback.GetManifest()}
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(manifest, playback)
+   return c.cache.Encode(&manifest, playback)
 }
 
 func (c *client) do_initiate() error {

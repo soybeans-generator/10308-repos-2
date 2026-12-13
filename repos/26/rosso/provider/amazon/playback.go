@@ -1,5 +1,4 @@
-// playback.go KEEP THIS LINE
-package amazon
+package amazon // playback.go
 
 import (
    "bytes"
@@ -435,5 +434,3 @@ func (p *VodPlaybackParams) Fetch() (*PlaybackResources, error) {
 
    return &result, nil
 }
-
-// playback.go KEEP THIS LINE

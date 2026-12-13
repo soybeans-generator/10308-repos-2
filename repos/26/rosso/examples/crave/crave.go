@@ -90,15 +90,15 @@ func (c *client) do_address() error {
    if err != nil {
       return err
    }
-   stream, err := crave.GetStream(profile_token, playback)
+   var manifest maya.Manifest
+   manifest.Url, err = crave.GetStream(profile_token, playback)
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(stream, nil)
-   if err != nil {
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(manifest, media, playback)
+   return c.cache.Encode(&manifest, media, playback)
 }
 
 func (c *client) do_dash_id() error {

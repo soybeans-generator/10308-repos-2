@@ -90,15 +90,15 @@ func (c *client) do_address() error {
    if err != nil {
       return err
    }
-   media, err := entitlement.GetDash()
+   var manifest maya.Manifest
+   manifest.Url, err = entitlement.GetDash()
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(media, nil)
-   if err != nil {
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(entitlement, manifest)
+   return c.cache.Encode(entitlement, &manifest)
 }
 
 func (c *client) do_dash_id() error {

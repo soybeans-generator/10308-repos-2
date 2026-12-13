@@ -1,5 +1,4 @@
-// amazon.go KEEP THIS LINE
-package amazon
+package amazon // amazon.go
 
 import (
    "bytes"
@@ -400,5 +399,3 @@ func (t *TokenPair) Refresh() error {
 
    return nil
 }
-
-// amazon.go KEEP THIS LINE

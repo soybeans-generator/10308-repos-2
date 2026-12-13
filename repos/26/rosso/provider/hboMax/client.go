@@ -1,5 +1,4 @@
-// client.go KEEP THIS LINE
-package hboMax
+package hboMax // client.go
 
 import (
    "bytes"
@@ -237,5 +236,3 @@ func (p *Playback) WidevineRequest(body []byte) ([]byte, error) {
    }
    return io.ReadAll(resp.Body)
 }
-
-// client.go KEEP THIS LINE

@@ -191,21 +191,21 @@ func (c *client) do_playback() error {
    if err != nil {
       return fmt.Errorf("failed to get VOD playback resources: %v", err)
    }
-   manifestUrl, err := resources.PlaybackUrl()
-   if err != nil {
-      return err
-   }
    for i, subtitle := range resources.SubtitleUrls() {
       if i >= 1 {
          fmt.Println()
       }
       fmt.Println(&subtitle)
    }
-   manifest, err := maya.DashList(manifestUrl, nil)
+   var manifest maya.Manifest
+   manifest.Url, err = resources.PlaybackUrl()
    if err != nil {
       return err
    }
-   return c.cache.Encode(actor_token, manifest, metadata)
+   if err = manifest.DashList(); err != nil {
+      return err
+   }
+   return c.cache.Encode(actor_token, &manifest, metadata)
 }
 
 func (c *client) do_title_id() error {

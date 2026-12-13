@@ -100,9 +100,9 @@ func (c *client) do_movie() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(stream.URL, nil)
-   if err != nil {
+   manifest := maya.Manifest{Url: stream.URL}
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(manifest, stream)
+   return c.cache.Encode(&manifest, stream)
 }

@@ -130,9 +130,9 @@ func (c *client) do_roku_id() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(playback.Url, nil)
-   if err != nil {
+   manifest := maya.Manifest{Url: playback.Url}
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(account_token, manifest, playback)
+   return c.cache.Encode(account_token, &manifest, playback)
 }

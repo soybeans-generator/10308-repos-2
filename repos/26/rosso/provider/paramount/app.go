@@ -1,5 +1,4 @@
-// app.go KEEP THIS LINE
-package paramount
+package paramount // app.go
 
 import (
    "bytes"
@@ -201,5 +200,3 @@ func (s *Session) Fetch(body []byte) ([]byte, error) {
    }
    return io.ReadAll(resp.Body)
 }
-
-// app.go KEEP THIS LINE
