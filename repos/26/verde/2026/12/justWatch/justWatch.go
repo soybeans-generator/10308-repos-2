@@ -1,5 +1,4 @@
-// justWatch.go KEEP THIS LINE
-package main
+package main // justWatch.go
 
 import (
    _ "embed"
@@ -220,5 +219,3 @@ type Offer struct {
    MonetizationType string
    StandardWebUrl   string
 }
-
-// justWatch.go KEEP THIS LINE

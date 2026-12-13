@@ -1,5 +1,4 @@
-// main.go KEEP THIS LINE
-package main
+package main // main.go
 
 import (
    "bytes"
@@ -299,5 +298,3 @@ func (c *client) do_address() error {
    log.Println("WriteFile", name)
    return os.WriteFile(name, data.Bytes(), os.ModePerm)
 }
-
-// main.go KEEP THIS LINE
