@@ -1,5 +1,4 @@
-// main.go KEEP THIS LINE
-package main
+package main // main.go
 
 import (
    "bytes"
@@ -189,5 +188,3 @@ type songFields struct {
    artist, title, address, image string
    year                          int
 }
-
-// main.go KEEP THIS LINE

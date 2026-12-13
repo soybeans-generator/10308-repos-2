@@ -1,5 +1,4 @@
-// main.go KEEP THIS LINE
-package main
+package main // main.go
 
 import (
    "encoding/json"
@@ -344,5 +343,3 @@ func (r *Record) trackTitle() string {
    }
    return title
 }
-
-// main.go KEEP THIS LINE

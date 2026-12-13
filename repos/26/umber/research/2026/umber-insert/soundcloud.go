@@ -1,5 +1,4 @@
-// soundcloud.go KEEP THIS LINE
-package main
+package main // soundcloud.go
 
 import (
    "encoding/json"
@@ -138,5 +137,3 @@ type scTranscoding struct {
       MimeType string `json:"mime_type"`
    }
 }
-
-// soundcloud.go KEEP THIS LINE

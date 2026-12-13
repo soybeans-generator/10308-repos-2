@@ -1,5 +1,4 @@
-// fetch.go KEEP THIS LINE
-package main
+package main // fetch.go
 
 import (
    "bytes"
@@ -387,5 +386,3 @@ func platformOf(rawURL string) (platform, error) {
    }
    return platformOther, nil
 }
-
-// fetch.go KEEP THIS LINE
