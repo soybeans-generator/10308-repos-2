@@ -2,11 +2,10 @@ package criterion // api.go
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "fmt"
    "io"
    "net/http"
-   "strings"
 )
 
 // APIBase is the Next.js app that serves the catalogue and playback endpoints.
@@ -47,40 +46,34 @@ func (*Session) CachePath() string {
    return "rosso/provider/criterion/Session"
 }
 
-// FetchPlayback returns the signed playback entries for one media id.
+// FetchPlayback returns the signed playback entries for one media id. This is
+// the only authenticated request in the package: the bearer comes straight off
+// Session.Token.
 func (s *Session) FetchPlayback(mediaID string) (*Playback, error) {
-   var playback Playback
-   if err := s.get("/api/playback/"+mediaID, &playback); err != nil {
+   req, err := http.NewRequest("GET", APIBase+"/api/playback/"+mediaID, nil)
+   if err != nil {
       return nil, err
    }
-   return &playback, nil
-}
-
-// authorize attaches the bearer token.
-func (s *Session) authorize(req *http.Request) {
+   req.Header.Set("accept", "application/json")
    if s.Token != "" {
       req.Header.Set("authorization", "Bearer "+s.Token)
    }
-}
 
-// get fetches route and decodes JSON into value.
-func (s *Session) get(route string, value any) error {
-   req, err := http.NewRequest("GET", APIBase+route, nil)
-   if err != nil {
-      return err
-   }
-   req.Header.Set("accept", "application/json")
-   s.authorize(req)
    resp, err := do(req)
    if err != nil {
-      return err
+      return nil, err
    }
    defer resp.Body.Close()
-   if resp.StatusCode != 200 {
-      body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<12))
-      return fmt.Errorf("%v: %v", resp.Status, strings.TrimSpace(string(body)))
+
+   if resp.StatusCode != http.StatusOK {
+      return nil, fmt.Errorf("playback: %v", resp.Status)
    }
-   return json.NewDecoder(resp.Body).Decode(value)
+
+   var result Playback
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
+      return nil, err
+   }
+   return &result, nil
 }
 
 // Source is one playback variant from /api/playback. File is the signed

@@ -3,7 +3,7 @@ package draken
 import (
    "bytes"
    _ "embed"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "io"
    "log"
@@ -42,6 +42,7 @@ func FetchPlayableId(customId string) (string, error) {
       return "", err
    }
    defer resp.Body.Close()
+
    var result struct {
       Data struct {
          Viewer struct {
@@ -53,8 +54,7 @@ func FetchPlayableId(customId string) (string, error) {
          }
       }
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return "", err
    }
    if result.Data.Viewer.ViewableCustomId == nil {
@@ -106,9 +106,9 @@ func FetchEntitlement(loginToken, playableId string) (*Entitlement, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result Entitlement
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if result.Error != nil {
@@ -160,9 +160,9 @@ func FetchLogin(identity, accessKey string) (*Login, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result Login
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if result.Message != "" {
@@ -203,9 +203,9 @@ func FetchPlayback(loginToken, playableId, entitlementId string) (*Playback, err
       return nil, err
    }
    defer resp.Body.Close()
+
    result := &Playback{}
-   err = json.NewDecoder(resp.Body).Decode(result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, result); err != nil {
       return nil, err
    }
    return result, nil

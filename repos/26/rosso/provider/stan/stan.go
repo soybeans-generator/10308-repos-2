@@ -29,8 +29,8 @@ func do(req *http.Request) (*http.Response, error) {
 }
 
 type ActivationCode struct {
-   Code string
-   Url  string
+   Code string `json:"code"`
+   Url  string `json:"url"`
 }
 
 func FetchActivationCode() (*ActivationCode, error) {
@@ -90,7 +90,7 @@ func (a *ActivationCode) String() string {
 }
 
 type ApiError struct {
-   Code string
+   Code string `json:"code"`
 }
 
 type ApiErrors []ApiError
@@ -109,11 +109,11 @@ func (e ApiErrors) Error() string {
 
 // AppSession is the full session response from /login/v1/sessions/app.
 type AppSession struct {
-   JwToken string
-   Renew   int64
-   Now     int64
-   UserId  string
-   Errors  ApiErrors
+   JwToken string    `json:"jwToken"`
+   Renew   int64     `json:"renew"`
+   Now     int64     `json:"now"`
+   UserId  string    `json:"userId"`
+   Errors  ApiErrors `json:"errors,omitempty"`
 }
 
 func (*AppSession) CachePath() string {
@@ -143,8 +143,8 @@ func (a *AppSession) FetchMedia(id int, quality, drm string) (*Media, error) {
    defer resp.Body.Close()
 
    var result struct {
-      Media  Media
-      Errors ApiErrors
+      Media  Media     `json:"media"`
+      Errors ApiErrors `json:"errors,omitempty"`
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
@@ -174,11 +174,11 @@ func (e *DTError) Error() string {
 
 type Media struct {
    Drm *struct {
-      CustomData       string
-      KeyId            string
-      LicenseServerUrl string
-   }
-   VideoUrl string
+      CustomData       string `json:"customData"`
+      KeyId            string `json:"keyId"`
+      LicenseServerUrl string `json:"licenseServerUrl"`
+   } `json:"drm,omitempty"`
+   VideoUrl string `json:"videoUrl"`
 }
 
 // BaseUrl rewrites the video URL onto the given host and returns it.
@@ -235,7 +235,7 @@ func (m *Media) LicenseWidevine(data []byte) ([]byte, error) {
    }
 
    var result struct {
-      License []byte
+      License []byte `json:"license"`
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
@@ -263,7 +263,7 @@ func (q Quality) String() string {
 // WebToken is the intermediate token returned from the activation URL.
 // It is used as the payload for the session request.
 type WebToken struct {
-   JwToken string
+   JwToken string `json:"jwToken"`
 }
 
 func (*WebToken) CachePath() string {

@@ -1,7 +1,7 @@
 package cineMember
 
 import (
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "io"
@@ -130,9 +130,9 @@ func FetchStream(phpSessId *Cookie, id int) (*Stream, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result Stream
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if result.Error != "" {

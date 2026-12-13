@@ -2,7 +2,7 @@ package disney // client.go
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "io"
    "log"
@@ -141,6 +141,7 @@ func (t *Token) FetchPage(entity string) (*Page, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result struct {
       Data struct {
          Errors []Error // 2026-04-11
@@ -148,8 +149,7 @@ func (t *Token) FetchPage(entity string) (*Page, error) {
       }
       Errors []Error // 2026-05-03
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if len(result.Errors) >= 1 {
@@ -210,13 +210,13 @@ func (t *Token) FetchSeason(id string) (*Season, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result struct {
       Data struct {
          Season Season
       }
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result.Data.Season, nil
@@ -272,6 +272,7 @@ func (t *Token) FetchStream(mediaId string) (string, error) {
       return "", err
    }
    defer resp.Body.Close()
+
    var result struct {
       Stream struct {
          Sources []struct {
@@ -281,8 +282,7 @@ func (t *Token) FetchStream(mediaId string) (string, error) {
          }
       }
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return "", err
    }
    return result.Stream.Sources[0].Complete.Url, nil

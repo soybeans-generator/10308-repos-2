@@ -4,7 +4,7 @@ import (
    "bytes"
    _ "embed"
    "encoding/base64"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "io"
@@ -85,7 +85,7 @@ func GetStream(token *ProfileToken, activePlayback *Playback) (string, error) {
       Message  string // 2026-05-01
       Playback string `json:"playback"`
    }
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return "", err
    }
    if result.Message != "" {
@@ -160,7 +160,7 @@ func GetMedia(showId int) (*Media, error) {
          Medias []Media `json:"medias"`
       } `json:"data"`
    }
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 
@@ -252,8 +252,9 @@ func GetPlayback(token *ProfileToken, activeMedia *Media) (*Playback, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result Playback
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if result.Error != "" {

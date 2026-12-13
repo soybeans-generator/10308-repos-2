@@ -3,7 +3,7 @@ package disney // account.go
 import (
    "bytes"
    _ "embed"
-   "encoding/json"
+   "encoding/json/v2"
    "net/http"
    "strings"
 )
@@ -66,6 +66,7 @@ func RegisterDevice() (*Token, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result struct {
       Data struct {
          RegisterDevice struct {
@@ -73,8 +74,7 @@ func RegisterDevice() (*Token, error) {
          }
       }
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result.Data.RegisterDevice.Token, nil
@@ -152,13 +152,13 @@ func (t *Token) AuthenticateWithOtp(email, passcode string) (*AuthenticateWithOt
       return nil, err
    }
    defer resp.Body.Close()
+
    var result struct {
       Data struct {
          AuthenticateWithOtp AuthenticateWithOtp
       }
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result.Data.AuthenticateWithOtp, nil
@@ -196,6 +196,7 @@ func (t *Token) FetchLogin(email, password string) (*Login, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result struct {
       Data struct {
          Login Login
@@ -206,8 +207,7 @@ func (t *Token) FetchLogin(email, password string) (*Login, error) {
          }
       }
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    *t = result.Extensions.Sdk.Token
@@ -245,6 +245,7 @@ func (t *Token) LoginWithActionGrant(actionGrant string) (*LoginWithActionGrant,
       return nil, err
    }
    defer resp.Body.Close()
+
    var result struct {
       Data struct {
          LoginWithActionGrant LoginWithActionGrant
@@ -255,8 +256,7 @@ func (t *Token) LoginWithActionGrant(actionGrant string) (*LoginWithActionGrant,
          }
       }
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    *t = result.Extensions.Sdk.Token
@@ -294,6 +294,7 @@ func (t *Token) Refresh() error {
       return err
    }
    defer resp.Body.Close()
+
    var result struct {
       Extensions struct {
          Sdk struct {
@@ -301,8 +302,7 @@ func (t *Token) Refresh() error {
          }
       }
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return err
    }
    *t = result.Extensions.Sdk.Token
@@ -340,13 +340,13 @@ func (t *Token) RequestOtp(email string) (*RequestOtp, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result struct {
       Data struct {
          RequestOtp RequestOtp
       }
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result.Data.RequestOtp, nil
@@ -384,6 +384,7 @@ func (t *Token) SwitchProfile(profileId string) error {
       return err
    }
    defer resp.Body.Close()
+
    var result struct {
       Extensions struct {
          Sdk struct {
@@ -391,8 +392,7 @@ func (t *Token) SwitchProfile(profileId string) error {
          }
       }
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return err
    }
    *t = result.Extensions.Sdk.Token

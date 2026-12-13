@@ -5,7 +5,7 @@ import (
    "crypto/hmac"
    "crypto/sha256"
    "encoding/base64"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "io"
@@ -180,8 +180,9 @@ func FetchSession(ssoToken string) (*Session, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result Session
-   if err = json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result, nil
@@ -206,11 +207,11 @@ func (s *Session) Episodes(tracking string, season int) ([]Episode, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result struct {
       Assets []Episode
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return result.Assets, nil
@@ -240,9 +241,9 @@ func (s *Session) Player(tracking string) (*Player, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result Player
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result, nil
@@ -268,8 +269,7 @@ func (s *Session) Search(query string) ([]Asset, error) {
       }
       Message string // 2026-05-30
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if result.Message != "" {
@@ -318,9 +318,9 @@ func FetchTicket() (*Ticket, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result Ticket
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result, nil
@@ -354,9 +354,9 @@ func (t *Ticket) Login(username, password string) (*Login, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result Login
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if resp.StatusCode != http.StatusOK {
