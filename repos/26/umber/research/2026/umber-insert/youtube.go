@@ -1,5 +1,4 @@
-// youtube.go KEEP THIS LINE
-package main
+package main // youtube.go
 
 import (
    "bytes"
@@ -243,5 +242,3 @@ func fetchPlayer(videoID, visitorID string) (*playerResponse, error) {
    }
    return &info, nil
 }
-
-// youtube.go KEEP THIS LINE

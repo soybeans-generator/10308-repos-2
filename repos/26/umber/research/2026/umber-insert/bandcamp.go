@@ -1,5 +1,4 @@
-// bandcamp.go KEEP THIS LINE
-package main
+package main // bandcamp.go
 
 import (
    "bytes"
@@ -90,5 +89,3 @@ func fetchTralbum(address string) (*tralbum, error) {
    }
    return &info, nil
 }
-
-// bandcamp.go KEEP THIS LINE
