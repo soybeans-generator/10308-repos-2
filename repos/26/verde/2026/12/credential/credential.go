@@ -12,10 +12,6 @@ import (
    "time"
 )
 
-func marshal(v any) ([]byte, error) {
-   return json.Marshal(v, jsontext.WithIndent(" "))
-}
-
 // getConfigPath determines where to save/load the configuration file
 func getConfigPath() (string, error) {
    configDir, err := os.UserConfigDir()
@@ -66,6 +62,10 @@ func main() {
       fmt.Fprintf(os.Stderr, "Error: %v\n", err)
       os.Exit(1)
    }
+}
+
+func marshal(v any) ([]byte, error) {
+   return json.Marshal(v, jsontext.WithIndent(" "))
 }
 
 // run orchestrates the loading, validating, and searching of credentials

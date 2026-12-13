@@ -29,14 +29,14 @@ func doECardRegister(lastName, street, postal string) error {
    q.Add("method", "register")
    q.Add("eCARDStateResidence", "TX")
    q.Add("eCARDAdult", "true")
-   
+
    q.Add("eCARDAltID", "21098765")
    q.Add("eCARDDOBDay", "1")
    q.Add("eCARDDOBMonth", "1")
    q.Add("eCARDDOBYear", "2000")
    q.Add("eCARDMailingSame", "true")
    q.Add("eCARDNotificationPreference", "EMAIL")
-   
+
    q.Add("eCARDPassword", "1234")
    q.Add("eCARDLastName", lastName)
    q.Add("eCARDStreetResidence", street)
