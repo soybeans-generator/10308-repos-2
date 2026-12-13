@@ -32,11 +32,12 @@ var Apps = []App{
    },
 }
 
+// App is a hard-coded client identity, not a response type.
 type App struct {
-   Id      string
-   Host    string
-   Secret  string
-   Version string
+   Id      string `json:"id"`
+   Host    string `json:"host"`
+   Secret  string `json:"secret"`
+   Version string `json:"version"`
 }
 
 func GetApp(id string) (*App, error) {
@@ -160,8 +161,8 @@ func (a *App) fetch_session(platform, contentId string, cbs_com *Cookie) (*Sessi
 }
 
 type Cookie struct {
-   Name  string
-   Value string
+   Name  string `json:"name"`
+   Value string `json:"value"`
 }
 
 func (*Cookie) CachePath() string {
@@ -173,15 +174,15 @@ func (c *Cookie) String() string {
 }
 
 type LoginResult struct {
-   Message string
-   Success bool
+   Message string `json:"message"`
+   Success bool   `json:"success"`
 }
 
 type Session struct {
    LsSession    string `json:"ls_session"`
-   Message      string
-   StreamingUrl string // MPD
-   Url          string // License Server
+   Message      string `json:"message"`
+   StreamingUrl string `json:"streamingUrl"` // MPD
+   Url          string `json:"url"`          // License Server
 }
 
 func (s *Session) Fetch(body []byte) ([]byte, error) {

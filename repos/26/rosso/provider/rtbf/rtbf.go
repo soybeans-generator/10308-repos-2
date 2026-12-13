@@ -34,20 +34,21 @@ func FetchAssetId(path string) (string, error) {
    if resp.StatusCode != 200 {
       return "", errors.New(resp.Status)
    }
-   var page struct {
+
+   var result struct {
       Data struct {
          Content struct {
-            AssetId string
+            AssetId string `json:"assetId"`
             Media   *struct {
-               AssetId string
-            }
-         }
-      }
+               AssetId string `json:"assetId"`
+            } `json:"media,omitempty"`
+         } `json:"content"`
+      } `json:"data"`
    }
-   if err = json.UnmarshalRead(resp.Body, &page); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return "", err
    }
-   content := page.Data.Content
+   content := result.Data.Content
    if content.AssetId != "" {
       return content.AssetId, nil
    }
@@ -75,8 +76,8 @@ func do(req *http.Request) (*http.Response, error) {
 
 type Account struct {
    SessionInfo struct {
-      CookieValue string
-   }
+      CookieValue string `json:"cookieValue"`
+   } `json:"sessionInfo"`
 }
 
 func FetchAccount(id, password string) (*Account, error) {
@@ -98,6 +99,7 @@ func FetchAccount(id, password string) (*Account, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result Account
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
@@ -135,13 +137,13 @@ func (a *Account) Identity() (*Identity, error) {
 }
 
 type Entitlement struct {
-   AssetId string
+   AssetId string `json:"assetId"`
    Formats []struct {
-      Format       string
-      MediaLocator string // MPD
-   }
-   Message   string
-   PlayToken string
+      Format       string `json:"format"`
+      MediaLocator string `json:"mediaLocator"` // MPD
+   } `json:"formats,omitempty"`
+   Message   string `json:"message"`
+   PlayToken string `json:"playToken"`
 }
 
 func (*Entitlement) CachePath() string {
@@ -168,7 +170,7 @@ func (e *Entitlement) FetchWidevine(body []byte) ([]byte, error) {
    defer resp.Body.Close()
    if resp.StatusCode != 200 {
       var value struct {
-         Message string
+         Message string `json:"message"`
       }
       if err = json.UnmarshalRead(resp.Body, &value); err != nil {
          return nil, err
@@ -180,9 +182,9 @@ func (e *Entitlement) FetchWidevine(body []byte) ([]byte, error) {
 
 // GetDash returns the MPD location of the entitlement's DASH format.
 func (e *Entitlement) GetDash() (string, error) {
-   for _, format := range e.Formats {
-      if format.Format == "DASH" {
-         return format.MediaLocator, nil
+   for _, f := range e.Formats {
+      if f.Format == "DASH" {
+         return f.MediaLocator, nil
       }
    }
    return "", errors.New("DASH format not found")
@@ -224,7 +226,7 @@ func (i *Identity) Session() (*Session, error) {
 }
 
 type Session struct {
-   SessionToken string
+   SessionToken string `json:"sessionToken"`
 }
 
 func (s *Session) Entitlement(assetId string) (*Entitlement, error) {
@@ -243,6 +245,7 @@ func (s *Session) Entitlement(assetId string) (*Entitlement, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result Entitlement
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err

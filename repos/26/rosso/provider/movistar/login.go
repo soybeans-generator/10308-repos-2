@@ -93,7 +93,7 @@ func authHeader(method, rawURL, token, scheme string, form url.Values) (string, 
 // Account is accountInfo's result: the account number that the cdn token URL
 // takes as a path segment. Cached because a cdn refresh can outlive the login.
 type Account struct {
-   Number string `xml:"number"`
+   Number string `xml:"number" json:"number"`
 }
 
 // AccountInfo reads the account number the grant token belongs to. One request.
@@ -136,7 +136,7 @@ func (Account) CachePath() string { return "rosso/provider/movistar/Account" }
 // Device is devices' result: the 32-hex id the grant was not signed with. Only
 // initData's body needs it, so it is not cached.
 type Device struct {
-   ID string
+   ID string `json:"id"`
 }
 
 // RegisterDevice registers this client. One request.
@@ -169,7 +169,7 @@ func RegisterDevice(g *GrantResult) (*Device, error) {
 // GrantResult is the password grant's result. Its token is accepted only by the
 // three delegation calls; the CDN refuses it.
 type GrantResult struct {
-   Token string
+   Token string `json:"token"`
 }
 
 // Login runs the password grant. One request.
@@ -216,7 +216,7 @@ func Login(user, pass string) (*GrantResult, error) {
 // LoginResult is initData's result: the delegated token the cdn token and c-token
 // services accept. Cached because it outlives the grant.
 type LoginResult struct {
-   Token string `xml:"token"`
+   Token string `xml:"token" json:"token"`
 }
 
 // InitData exchanges the grant token for the delegated one. One request.

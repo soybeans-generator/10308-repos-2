@@ -24,8 +24,8 @@ func do(req *http.Request) (*http.Response, error) {
 }
 
 type Film struct {
-   Title string
-   Id    int
+   Title string `json:"title"`
+   Id    int    `json:"id"`
 }
 
 func FetchEpisodes(slug string, season int) ([]*Film, error) {
@@ -41,7 +41,7 @@ func FetchEpisodes(slug string, season int) ([]*Film, error) {
    }
    defer resp.Body.Close()
    var result struct {
-      Episodes []*Film
+      Episodes []*Film `json:"episodes"`
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
@@ -141,10 +141,10 @@ func (l *LinkCode) String() string {
 
 type SecureUrl struct {
    TextTrackUrls []struct {
-      Id  string
-      Url string
+      Id  string `json:"id"`
+      Url string `json:"url"`
    } `json:"text_track_urls"`
-   Url         string // MPD
+   Url         string `json:"url"` // MPD
    UserMessage string `json:"user_message"`
 }
 
@@ -158,10 +158,10 @@ func (s *SecureUrl) GetManifest() string {
 }
 
 type Session struct {
-   Token string
+   Token string `json:"token"`
    User  struct {
-      Id int
-   }
+      Id int `json:"id"`
+   } `json:"user"`
 }
 
 func (*Session) CachePath() string {
@@ -242,7 +242,7 @@ func (s *Session) FetchWidevine(body []byte) ([]byte, error) {
       return nil, errors.New(resp.Status)
    }
    var result struct {
-      License []byte
+      License []byte `json:"license"`
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err

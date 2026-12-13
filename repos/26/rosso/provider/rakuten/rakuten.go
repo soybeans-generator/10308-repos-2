@@ -85,8 +85,8 @@ type Profile struct {
 }
 
 type Start struct {
-   Profile Profile
-   Market  Market
+   Profile Profile `json:"profile"`
+   Market  Market  `json:"market"`
 }
 
 func FetchStart(marketCode string) (*Start, error) {
@@ -160,7 +160,7 @@ type Stream struct {
 
 type StreamInfo struct {
    LicenseUrl string `json:"license_url"`
-   Url        string // MPD
+   Url        string `json:"url"` // MPD
 }
 
 func FetchEpisodeStreaming(contentId string, userClassification Classification, audioLanguage string) (*StreamInfo, error) {
