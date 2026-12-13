@@ -17,11 +17,6 @@ import (
    "github.com/emmansun/gmsm/padding"
 )
 
-const (
-   kWrappingKeyLabel    = "ENCRYPTION"
-   kWrappingKeySizeBits = 128
-)
-
 func DecodePrivateKey(pemData []byte) (*rsa.PrivateKey, error) {
    block, _ := pem.Decode(pemData)
    if block == nil {
@@ -40,6 +35,21 @@ func DecodePrivateKey(pemData []byte) (*rsa.PrivateKey, error) {
       return nil, fmt.Errorf("failed to parse private key: PKCS#8 (%v), PKCS#1 (%v)", err, errPkcs1)
    }
    return rsaKey, nil
+}
+
+// EncodeLicenseRequest wraps already-serialized Widevine PSSH data in a
+// LicenseRequest message. The PSSH protobuf itself is the caller's problem.
+func EncodeLicenseRequest(clientId, psshData []byte) ([]byte, error) {
+   message := protobuf.Message{
+      protobuf.NewBytes(1, clientId),
+      protobuf.NewMessage(2,
+         protobuf.NewMessage(1,
+            protobuf.NewBytes(1, psshData),
+         ),
+      ),
+      protobuf.NewVarint(3, 1), // NEW
+   }
+   return message.Encode()
 }
 
 // EncodeSignedMessage envelopes the request with an RSA signature.
@@ -80,11 +90,17 @@ func signMessage(requestData []byte, privateKey *rsa.PrivateKey) ([]byte, error)
    hash := sha1.New()
    hash.Write(requestData)
    hashed := hash.Sum(nil)
-   opts := &rsa.PSSOptions{
-      SaltLength: rsa.PSSSaltLengthEqualsHash,
-      Hash:       crypto.SHA1,
-   }
-   return rsa.SignPSS(noopReader{}, privateKey, crypto.SHA1, hashed, opts)
+   // PSS only consumes a hash-sized salt, so a fixed zero reader is enough
+   // and keeps signatures reproducible. Use crypto/rand.Reader if you would
+   // rather have a fresh random salt per signature.
+   return rsa.SignPSS(
+      bytes.NewReader(make([]byte, sha1.Size)),
+      privateKey, crypto.SHA1, hashed,
+      &rsa.PSSOptions{
+         SaltLength: rsa.PSSSaltLengthEqualsHash,
+         Hash:       crypto.SHA1,
+      },
+   )
 }
 
 type KeyContainer struct {
@@ -137,14 +153,12 @@ func decodeLicenseFromMessage(message protobuf.Message, requestData []byte, sess
       return nil, fmt.Errorf("failed to create AES cipher for CMAC: %w", err)
    }
 
-   kdfInput := append([]byte{0x01}, []byte(kWrappingKeyLabel)...)
+   kdfInput := append([]byte{0x01}, "ENCRYPTION"...)
    kdfInput = append(kdfInput, 0x00)
    kdfInput = append(kdfInput, requestData...)
-   sizeBytes := make([]byte, 4)
-   binary.BigEndian.PutUint32(sizeBytes, kWrappingKeySizeBits)
-   kdfInput = append(kdfInput, sizeBytes...)
+   kdfInput = binary.BigEndian.AppendUint32(kdfInput, 128)
 
-   derivedKey := cbcmac.NewCMAC(cmacCipher, 16).MAC(kdfInput)
+   derivedKey := cbcmac.NewCMAC(cmacCipher, aes.BlockSize).MAC(kdfInput)
    ckCipher, err := aes.NewCipher(derivedKey)
    if err != nil {
       return nil, fmt.Errorf("failed to create AES cipher for content key: %w", err)
@@ -186,65 +200,4 @@ func decodeLicenseFromMessage(message protobuf.Message, requestData []byte, sess
       keys = append(keys, kc)
    }
    return keys, nil
-}
-
-// PsshData represents the Widevine-specific protobuf message.
-type PsshData struct {
-   KeyIds    [][]byte
-   ContentId []byte
-}
-
-// DecodePsshData parses the protobuf wire format into a PsshData struct.
-func DecodePsshData(data []byte) (*PsshData, error) {
-   message, err := protobuf.Decode(data)
-   if err != nil {
-      return nil, err
-   }
-
-   p := &PsshData{}
-   for _, value := range message.Values(2) {
-      p.KeyIds = append(p.KeyIds, value.Bytes)
-   }
-   if field, ok := message.First(4); ok {
-      p.ContentId = field.Bytes
-   }
-   return p, nil
-}
-
-// Encode serializes the PsshData struct into the protobuf wire format.
-func (p *PsshData) Encode() ([]byte, error) {
-   var message protobuf.Message
-   for _, keyId := range p.KeyIds {
-      if len(keyId) > 0 {
-         message = append(message, protobuf.NewBytes(2, keyId))
-      }
-   }
-   if len(p.ContentId) > 0 {
-      message = append(message, protobuf.NewBytes(4, p.ContentId))
-   }
-   return message.Encode()
-}
-
-// EncodeLicenseRequest creates and serializes a LicenseRequest protobuf message.
-func (p *PsshData) EncodeLicenseRequest(clientId []byte) ([]byte, error) {
-   psshBytes, err := p.Encode()
-   if err != nil {
-      return nil, err
-   }
-   message := protobuf.Message{
-      protobuf.NewBytes(1, clientId),
-      protobuf.NewMessage(2,
-         protobuf.NewMessage(1,
-            protobuf.NewBytes(1, psshBytes),
-         ),
-      ),
-      protobuf.NewVarint(3, 1), // NEW
-   }
-   return message.Encode()
-}
-
-type noopReader struct{}
-
-func (noopReader) Read(p []byte) (n int, err error) {
-   return len(p), nil
 }
