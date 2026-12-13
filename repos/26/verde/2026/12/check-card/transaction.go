@@ -48,7 +48,6 @@ func main() {
    }
 }
 
-// main.go marker preserve
 // matchTarget determines if a transaction should be counted under the given target.
 func matchTarget(txn Transaction, target string) bool {
    // Default matching: check if target is a substring of the description
