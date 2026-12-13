@@ -183,5 +183,3 @@ func syntaxHighlight(source string, typeOffsets map[int]struct{}) (template.HTML
    }
    return template.HTML(buf.String()), nil
 }
-
-// highlight.go KEEP THIS LINE
