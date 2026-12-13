@@ -1,4 +1,3 @@
-// nibblemap.go begin
 //go:build windows
 
 // prkf -3: stage 3/4 of the nibble chain, and the oracle it measures with.
@@ -24,7 +23,7 @@
 //
 // INPUTS   profilePath (census), imgPath, oracleDir/lic_NN.blob
 // OUTPUT   profilePath's map section, keyed by family; mapLogPath
-package main
+package main // nibblemap.go
 
 import (
    "bytes"
@@ -443,5 +442,3 @@ func dmFindConsumer(img []byte, heaps []imgDesc) (*imgDesc, int, bool) {
    }
    return nil, site, false
 }
-
-// nibblemap.go end

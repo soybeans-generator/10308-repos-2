@@ -1,4 +1,3 @@
-// main.go begin
 //go:build windows
 
 // prkf: six steps, one binary, one package.
@@ -18,7 +17,7 @@
 // every path is declared once at the end of this file, and dllPath is the one path outside it.
 //
 // No goroutines, channels or mutexes. main is the only place that calls os.Exit outside wbVEH.
-package main
+package main // main.go
 
 import (
    "bytes"
@@ -466,5 +465,3 @@ func (l *stepLog) Printf(f string, a ...any) {
    l.lines = append(l.lines, s)
    fmt.Println(s)
 }
-
-// main.go end

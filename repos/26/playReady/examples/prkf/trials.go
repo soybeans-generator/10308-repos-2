@@ -1,4 +1,3 @@
-// trials.go begin
 //go:build windows
 
 // The child bodies that drive the DLL, and the parsers on the parent side of each. The
@@ -10,7 +9,7 @@
 //
 // A worker returns no verdict. Every one reports by row and closes with k=end; a fault, a
 // kill or a death inside native code is the absence of that row.
-package main
+package main // trials.go
 
 import (
    "bytes"
@@ -463,5 +462,3 @@ func dmSweepAll(descRVA uint32, fams []int, sets []uint32, logf func(string, ...
    r.fault = ""
    return r
 }
-
-// trials.go end

@@ -1,4 +1,3 @@
-// signing.go begin
 //go:build windows
 
 // prkf -1 and -5: find the signing-key routine's descriptor, then decrypt the signing key
@@ -25,7 +24,7 @@
 //
 // Only ONE value differs between DLL builds: the descriptor RVA in prsubsPath, keyed by the
 // DLL sha256, and -5 refuses a cache that does not match.
-package main
+package main // signing.go
 
 import (
    "bytes"
@@ -574,5 +573,3 @@ func loadPrsubs() (*subRecord, error) {
    }
    return &rec, nil
 }
-
-// signing.go end

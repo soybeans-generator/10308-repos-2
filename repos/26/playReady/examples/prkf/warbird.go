@@ -1,4 +1,3 @@
-// warbird.go begin
 //go:build windows
 
 // The Warbird descriptor format, the PE census that finds descriptors in a DLL on disk, the
@@ -27,7 +26,7 @@
 // segment descriptors must be decrypted per descriptor, not per deduped RVA, or later/larger
 // spans are lost; and the sacrificial page's protection must be restored before the WB call,
 // or the kernel rejects it with 0xc000000d.
-package main
+package main // warbird.go
 
 import (
    "bytes"
@@ -537,5 +536,3 @@ func (p *pfImage) apply(base uintptr) (patched, skipped int) {
    }
    return patched, skipped
 }
-
-// warbird.go end

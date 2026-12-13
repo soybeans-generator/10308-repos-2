@@ -1,4 +1,3 @@
-// derive.go begin
 //go:build windows
 
 // prkf -6: derive the encryption key. Discover the (stage 1, stage 2) pairing for the
@@ -36,7 +35,7 @@
 //
 // key[0x40] % 3 selects one of three routine families, each with its own bijection table AND
 // its own stage routines, so a search records only the family it was run for.
-package main
+package main // derive.go
 
 import (
    "bytes"
@@ -668,5 +667,3 @@ type famTab struct {
    cluster uint32
    perm    [16]int // mapped nibble -> real nibble
 }
-
-// derive.go end
