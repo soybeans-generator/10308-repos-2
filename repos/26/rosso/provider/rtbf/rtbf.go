@@ -2,7 +2,7 @@ package rtbf
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "io"
@@ -44,8 +44,7 @@ func FetchAssetId(path string) (string, error) {
          }
       }
    }
-   err = json.NewDecoder(resp.Body).Decode(&page)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &page); err != nil {
       return "", err
    }
    content := page.Data.Content
@@ -100,8 +99,7 @@ func FetchAccount(id, password string) (*Account, error) {
    }
    defer resp.Body.Close()
    var result Account
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result, nil
@@ -130,8 +128,7 @@ func (a *Account) Identity() (*Identity, error) {
    }
    defer resp.Body.Close()
    var result Identity
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result, nil
@@ -173,8 +170,7 @@ func (e *Entitlement) FetchWidevine(body []byte) ([]byte, error) {
       var value struct {
          Message string
       }
-      err = json.NewDecoder(resp.Body).Decode(&value)
-      if err != nil {
+      if err = json.UnmarshalRead(resp.Body, &value); err != nil {
          return nil, err
       }
       return nil, errors.New(value.Message)
@@ -220,12 +216,11 @@ func (i *Identity) Session() (*Session, error) {
       return nil, err
    }
    defer resp.Body.Close()
-   result := &Session{}
-   err = json.NewDecoder(resp.Body).Decode(result)
-   if err != nil {
+   var result Session
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
-   return result, nil
+   return &result, nil
 }
 
 type Session struct {
@@ -249,8 +244,7 @@ func (s *Session) Entitlement(assetId string) (*Entitlement, error) {
    }
    defer resp.Body.Close()
    var result Entitlement
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if result.Message != "" {

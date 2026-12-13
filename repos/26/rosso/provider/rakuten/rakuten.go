@@ -2,7 +2,7 @@ package rakuten // rakuten.go
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "io"
@@ -130,20 +130,19 @@ func FetchStart(marketCode string) (*Start, error) {
    }
    defer resp.Body.Close()
 
-   var apiResp struct {
+   var result struct {
       Data   Start  `json:"data"`
       Errors Errors `json:"errors"`
    }
-
-   if err := json.NewDecoder(resp.Body).Decode(&apiResp); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 
-   if len(apiResp.Errors) > 0 {
-      return nil, apiResp.Errors
+   if len(result.Errors) > 0 {
+      return nil, result.Errors
    }
 
-   return &apiResp.Data, nil
+   return &result.Data, nil
 }
 
 func (*Start) CachePath() string {
@@ -210,22 +209,21 @@ func fetchStreaming(contentId string, contentType string, userClassification Cla
    }
    defer resp.Body.Close()
 
-   var apiResp struct {
+   var result struct {
       Data struct {
          StreamInfos []StreamInfo `json:"stream_infos"`
       } `json:"data"`
       Errors Errors `json:"errors"`
    }
-
-   if err := json.NewDecoder(resp.Body).Decode(&apiResp); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 
-   if len(apiResp.Errors) > 0 {
-      return nil, apiResp.Errors
+   if len(result.Errors) > 0 {
+      return nil, result.Errors
    }
 
-   for _, info := range apiResp.Data.StreamInfos {
+   for _, info := range result.Data.StreamInfos {
       return &info, nil
    }
 

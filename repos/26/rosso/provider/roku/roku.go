@@ -2,7 +2,7 @@ package roku
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "io"
    "log"
@@ -49,7 +49,7 @@ func CreateAccountActivation(token *AccountToken) (*AccountActivation, error) {
    defer resp.Body.Close()
 
    var activation AccountActivation
-   if err := json.NewDecoder(resp.Body).Decode(&activation); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &activation); err != nil {
       return nil, err
    }
    return &activation, nil
@@ -100,7 +100,7 @@ func GetAccountToken(status *ActivationStatus) (*AccountToken, error) {
    defer resp.Body.Close()
 
    var token AccountToken
-   if err := json.NewDecoder(resp.Body).Decode(&token); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &token); err != nil {
       return nil, err
    }
    return &token, nil
@@ -140,7 +140,7 @@ func GetActivationStatus(token *AccountToken, activation *AccountActivation) (*A
    defer resp.Body.Close()
 
    var status ActivationStatus
-   if err := json.NewDecoder(resp.Body).Decode(&status); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &status); err != nil {
       return nil, err
    }
    return &status, nil
@@ -196,7 +196,7 @@ func GetPlayback(token *AccountToken, rokuId string) (*Playback, error) {
    }
 
    var result Playback
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result, nil
@@ -212,7 +212,6 @@ func (p *Playback) LicenseWidevine(challenge []byte) ([]byte, error) {
       return nil, err
    }
    req.Header.Set("content-type", "application/x-protobuf")
-   req.Header.Set("user-agent", "Go-http-client/2.0")
 
    resp, err := doRequest(req)
    if err != nil {

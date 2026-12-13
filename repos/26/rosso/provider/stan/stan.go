@@ -2,7 +2,7 @@ package stan
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "fmt"
    "io"
    "log"
@@ -48,8 +48,7 @@ func FetchActivationCode() (*ActivationCode, error) {
    }
    defer resp.Body.Close()
    var code ActivationCode
-   err = json.NewDecoder(resp.Body).Decode(&code)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &code); err != nil {
       return nil, err
    }
    return &code, nil
@@ -75,8 +74,7 @@ func (a *ActivationCode) FetchToken() (*WebToken, error) {
    }
 
    var web WebToken
-   err = json.NewDecoder(resp.Body).Decode(&web)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &web); err != nil {
       return nil, err
    }
    return &web, nil
@@ -149,7 +147,7 @@ func (a *AppSession) FetchMedia(id int, quality, drm string) (*Media, error) {
       Media  Media
       Errors ApiErrors
    }
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 
@@ -240,7 +238,7 @@ func (m *Media) LicenseWidevine(data []byte) ([]byte, error) {
    var result struct {
       License []byte
    }
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return result.License, nil
@@ -311,9 +309,8 @@ func (w *WebToken) FetchSession(q Quality) (*AppSession, error) {
    }
    defer resp.Body.Close()
 
-   result := &AppSession{}
-   err = json.NewDecoder(resp.Body).Decode(result)
-   if err != nil {
+   var result AppSession
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 
@@ -321,7 +318,7 @@ func (w *WebToken) FetchSession(q Quality) (*AppSession, error) {
       return nil, result.Errors
    }
 
-   return result, nil
+   return &result, nil
 }
 
 // stan.go

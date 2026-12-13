@@ -2,7 +2,7 @@ package tubi
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "io"
    "log"
@@ -63,7 +63,7 @@ func GetContent(contentId int) (*ContentResponse, error) {
    defer resp.Body.Close()
 
    var content ContentResponse
-   if err := json.NewDecoder(resp.Body).Decode(&content); err != nil {
+   if err := json.UnmarshalRead(resp.Body, &content); err != nil {
       return nil, err
    }
 
