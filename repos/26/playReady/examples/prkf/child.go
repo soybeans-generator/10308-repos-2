@@ -1,4 +1,3 @@
-// child.go begin
 //go:build windows
 
 // The process plumbing every step shares: the child spec, the spawn, and the one grammar.
@@ -16,7 +15,7 @@
 // status: no end row means it died in native code or was killed, and the rows before it say
 // where. The only nonzero exit is main's 2 for a malformed payload - a spawn bug, whose
 // message is on stderr.
-package main
+package main // child.go
 
 import (
    "bufio"
@@ -290,5 +289,3 @@ func runCollect(spec *childSpec, timeout time.Duration, stream func(string)) *pr
 
    return &procOut{stdout: so.Bytes()}
 }
-
-// child.go end

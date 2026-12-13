@@ -1,4 +1,3 @@
-// kernel.go begin
 //go:build windows
 
 // The Warbird kernel interface and the build profile.
@@ -18,7 +17,7 @@
 // and relocated fields, so two decrypted images of one DLL never hash alike. Map and Stages are
 // keyed by routine family via vkey. The format is NOT versioned - after changing its shape,
 // re-run -1 through -3.
-package main
+package main // kernel.go
 
 import (
    "crypto/sha256"
@@ -326,5 +325,3 @@ type profileStages struct {
    K2 int    `json:"s2_key_half"`
    O2 int    `json:"s2_out_buf"`
 }
-
-// kernel.go end
