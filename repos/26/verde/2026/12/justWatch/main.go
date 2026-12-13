@@ -1,12 +1,12 @@
-// main.go KEEP THIS LINE
-package main
+package main // main.go
 
 import (
    "bytes"
    "cmp"
    _ "embed"
    "encoding/base64"
-   "encoding/json"
+   "encoding/json/jsontext"
+   "encoding/json/v2"
    "errors"
    "flag"
    "fmt"
@@ -114,7 +114,7 @@ func getUrlGroupingKey(rawURL string) string {
 }
 
 // graphql posts a query and returns the data field of the reply.
-func graphql(query string, variables map[string]string) (json.RawMessage, error) {
+func graphql(query string, variables map[string]string) (jsontext.Value, error) {
    payload, err := json.Marshal(map[string]any{
       "query":     query,
       "variables": variables,
@@ -126,8 +126,9 @@ func graphql(query string, variables map[string]string) (json.RawMessage, error)
    if err != nil {
       return nil, err
    }
+   // jsontext.Value is v2's spelling of v1's json.RawMessage.
    var envelope struct {
-      Data json.RawMessage
+      Data jsontext.Value `json:"data"`
    }
    if err := json.Unmarshal(body, &envelope); err != nil {
       return nil, err
@@ -176,7 +177,7 @@ func FetchLocales(language string) (Locales, error) {
       return nil, err
    }
    var reply struct {
-      Locales Locales
+      Locales Locales `json:"locales"`
    }
    if err := json.Unmarshal(data, &reply); err != nil {
       return nil, err
@@ -299,5 +300,3 @@ func (c *client) do_address() error {
    log.Println("WriteFile", name)
    return os.WriteFile(name, data.Bytes(), os.ModePerm)
 }
-
-// main.go KEEP THIS LINE

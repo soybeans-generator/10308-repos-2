@@ -1,9 +1,8 @@
-// justWatch.go KEEP THIS LINE
-package main
+package main // justWatch.go
 
 import (
    _ "embed"
-   "encoding/json"
+   "encoding/json/v2"
    "net/url"
 )
 
@@ -173,8 +172,8 @@ type EnrichedOffer struct {
 }
 
 type HrefLangTag struct {
-   Href   string // /ar/pelicula/mulholland-drive
-   Locale string // es_AR
+   Href   string `json:"href"`   // /ar/pelicula/mulholland-drive
+   Locale string `json:"locale"` // es_AR
 }
 
 func (h *HrefLangTag) Offers(locale *Locale) ([]Offer, error) {
@@ -185,12 +184,14 @@ func (h *HrefLangTag) Offers(locale *Locale) ([]Offer, error) {
    if err != nil {
       return nil, err
    }
+   // v2 matches object names exactly, so the GraphQL member names have to be
+   // spelled out; the v1 package matched these case-insensitively.
    var reply struct {
       URL struct {
          Node struct {
-            Offers []Offer
-         }
-      }
+            Offers []Offer `json:"offers"`
+         } `json:"node"`
+      } `json:"url"`
    }
    if err := json.Unmarshal(data, &reply); err != nil {
       return nil, err
@@ -199,9 +200,9 @@ func (h *HrefLangTag) Offers(locale *Locale) ([]Offer, error) {
 }
 
 type Locale struct {
-   FullLocale  string
-   Country     string
-   CountryName string
+   FullLocale  string `json:"fullLocale"`
+   Country     string `json:"country"`
+   CountryName string `json:"countryName"`
 }
 
 type Locales []Locale
@@ -216,9 +217,7 @@ func (l Locales) Locale(tag *HrefLangTag) (*Locale, bool) {
 }
 
 type Offer struct {
-   ElementCount     int
-   MonetizationType string
-   StandardWebUrl   string
+   ElementCount     int    `json:"elementCount"`
+   MonetizationType string `json:"monetizationType"`
+   StandardWebUrl   string `json:"standardWebUrl"`
 }
-
-// justWatch.go KEEP THIS LINE

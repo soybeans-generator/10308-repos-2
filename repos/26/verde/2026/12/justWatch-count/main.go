@@ -1,7 +1,7 @@
-package main
+package main // main.go
 
 import (
-   "encoding/json"
+   "encoding/json/v2"
    "flag"
    "fmt"
    "log"
