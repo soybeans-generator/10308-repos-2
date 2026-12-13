@@ -3,7 +3,7 @@ package itv
 import (
    "bytes"
    _ "embed"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "io"
@@ -117,7 +117,7 @@ func fetchPlaylist(address, drmSystem, maxSupported string) (*Playlist, error) {
    defer resp.Body.Close()
 
    var result Playlist
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if result.Error != "" {
@@ -180,9 +180,7 @@ func FetchTitles(legacyId string) ([]Title, error) {
          Titles []Title
       }
    }
-
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 

@@ -2,7 +2,7 @@ package hboMax // request.go
 
 import (
    "cmp"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "net/http"
@@ -227,8 +227,7 @@ func InitiateRequest(st *Cookie, market string) (*Initiate, error) {
          Attributes Initiate
       }
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result.Data.Attributes, nil
@@ -273,7 +272,7 @@ func LoginRequest(st *Cookie) (*Login, error) {
          Attributes Login `json:"attributes"`
       } `json:"data"`
    }
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if len(result.Errors) > 0 {

@@ -15,7 +15,6 @@ import (
 // Australia
 const x_forwarded_for = "202.0.0.0"
 
-// session.go
 var BaseUrl = []string{
    "aws.stan.video",
    "gec.stan.video",
@@ -320,5 +319,3 @@ func (w *WebToken) FetchSession(q Quality) (*AppSession, error) {
 
    return &result, nil
 }
-
-// stan.go

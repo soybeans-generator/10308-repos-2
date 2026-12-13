@@ -2,7 +2,7 @@ package hulu // device.go
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "log"
    "net/http"
@@ -91,11 +91,11 @@ func FetchDevice(email, password string) (*Device, error) {
       return nil, errors.New(resp.Status)
    }
    defer resp.Body.Close()
+
    var result struct {
       Data Device
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result.Data, nil
@@ -120,9 +120,9 @@ func (d *Device) DeepLink(id string) (*DeepLink, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result DeepLink
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if result.EabId == "" {
@@ -143,11 +143,11 @@ func (d *Device) GetDetails(movie string) (*Details, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result struct {
       Details Details
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result.Details, nil
@@ -168,9 +168,9 @@ func (d *Device) TokenRefresh() error {
       return err
    }
    defer resp.Body.Close()
+
    var result Device
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return err
    }
    if result.Message != "" {

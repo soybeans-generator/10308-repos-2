@@ -364,5 +364,3 @@ func (t *Ticket) Login(username, password string) (*Login, error) {
    }
    return &result, nil
 }
-
-// login.go

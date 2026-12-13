@@ -2,7 +2,7 @@ package kanopy
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "io"
@@ -83,12 +83,12 @@ func LoginUser(email string, password string) (*Login, error) {
    }
    defer resp.Body.Close()
 
-   var loginData Login
-   if err := json.NewDecoder(resp.Body).Decode(&loginData); err != nil {
+   var result Login
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 
-   return &loginData, nil
+   return &result, nil
 }
 
 func (*Login) CachePath() string {
@@ -142,7 +142,7 @@ func GetMemberships(loginData *Login) ([]Membership, error) {
    var result struct {
       List []Membership `json:"list"`
    }
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return result.List, nil
@@ -190,17 +190,17 @@ func CreatePlay(loginData *Login, membershipData *Membership, videoData *Video) 
    }
    defer resp.Body.Close()
 
-   var play PlayResponse
-   if err := json.NewDecoder(resp.Body).Decode(&play); err != nil {
+   var result PlayResponse
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 
    // 2026-08-17: check error response from API
-   if play.HttpCode != 0 {
-      return nil, &play
+   if result.HttpCode != 0 {
+      return nil, &result
    }
 
-   return &play, nil
+   return &result, nil
 }
 
 func (p *PlayResponse) Error() string {
@@ -246,7 +246,7 @@ func GetVideo(loginData *Login, alias string) (*Video, error) {
    var result struct {
       Video Video `json:"video"`
    }
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result.Video, nil

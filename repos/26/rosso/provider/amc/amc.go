@@ -1,9 +1,9 @@
-package amc // amc.go
+package amc
 
 import (
    "bytes"
    "encoding/base64"
-   "encoding/json"
+   "encoding/json/v2"
    "fmt"
    "io"
    "log"
@@ -97,20 +97,14 @@ func Login(email, password string) (*AuthData, error) {
    }
    defer resp.Body.Close()
    if resp.StatusCode != http.StatusCreated {
-      // {"status":401,"code":"UNAUTHORIZED","messages":[...],"requestId":...}
-      var e struct {
-         Code     string   `json:"code"`
-         Messages []string `json:"messages"`
-      }
-      json.NewDecoder(resp.Body).Decode(&e)
-      return nil, fmt.Errorf("login failed with status: %d %s %s",
-         resp.StatusCode, e.Code, strings.Join(e.Messages, "; "))
+      return nil, fmt.Errorf("login failed with status: %d", resp.StatusCode)
    }
-   var data AuthData
-   if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+
+   var result AuthData
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
-   return &data, nil
+   return &result, nil
 }
 
 func (*AuthData) CachePath() string { return "rosso/provider/amc/AuthData" }
@@ -179,16 +173,17 @@ func GetStream(a *AuthData, playbackURL string) (*Stream, error) {
    if resp.StatusCode != 200 {
       return nil, fmt.Errorf("playback callback failed with status: %d", resp.StatusCode)
    }
-   var callback struct {
+
+   var result struct {
       Dash []Stream `json:"dash"`
    }
-   if err := json.NewDecoder(resp.Body).Decode(&callback); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
-   if len(callback.Dash) == 0 {
+   if len(result.Dash) == 0 {
       return nil, fmt.Errorf("no DASH entry in playback callback")
    }
-   stream := callback.Dash[0]
+   stream := result.Dash[0]
    if stream.DRM == nil || stream.DRM.JWTToken == "" {
       return nil, fmt.Errorf("DASH entry has no DRM token")
    }
@@ -218,14 +213,15 @@ func GetVod(a *AuthData, videoID int) (*Vod, error) {
    if resp.StatusCode != 200 {
       return nil, fmt.Errorf("vod failed with status: %d", resp.StatusCode)
    }
-   var vod Vod
-   if err := json.NewDecoder(resp.Body).Decode(&vod); err != nil {
+
+   var result Vod
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
-   if vod.PlayerURLCallback == "" {
+   if result.PlayerURLCallback == "" {
       return nil, fmt.Errorf("no playerUrlCallback for %d", videoID)
    }
-   return &vod, nil
+   return &result, nil
 }
 
 func (*Vod) CachePath() string { return "rosso/provider/amc/Vod" }
