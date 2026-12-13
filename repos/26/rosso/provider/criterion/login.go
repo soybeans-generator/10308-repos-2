@@ -1,5 +1,4 @@
-// login.go KEEP THIS LINE
-package criterion
+package criterion // login.go
 
 import (
    "encoding/json"
@@ -13,7 +12,6 @@ import (
    "time"
 )
 
-// token.go marker preserve
 const (
    // LoginBaseURL is the Auth0 tenant that runs the device flow.
    LoginBaseURL = "https://login.criterion.com"
@@ -236,5 +234,3 @@ func (*TokenSet) CachePath() string {
 func (t *TokenSet) Expiry() time.Time {
    return time.Now().Add(time.Duration(t.ExpiresIn) * time.Second)
 }
-
-// login.go KEEP THIS LINE

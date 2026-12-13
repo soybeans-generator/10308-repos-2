@@ -1,5 +1,4 @@
-// device.go KEEP THIS LINE
-package hulu
+package hulu // device.go
 
 import (
    "bytes"
@@ -179,5 +178,3 @@ func (d *Device) TokenRefresh() error {
    }
    return nil
 }
-
-// device.go KEEP THIS LINE

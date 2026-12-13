@@ -1,5 +1,4 @@
-// client.go KEEP THIS LINE
-package disney
+package disney // client.go
 
 import (
    "bytes"
@@ -331,5 +330,3 @@ func (t *Token) assert(expected string) error {
    }
    return nil
 }
-
-// client.go KEEP THIS LINE

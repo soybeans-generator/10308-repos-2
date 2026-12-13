@@ -1,5 +1,4 @@
-// api.go KEEP THIS LINE
-package criterion
+package criterion // api.go
 
 import (
    "bytes"
@@ -123,5 +122,3 @@ func (s *Source) FetchWidevine(body []byte) ([]byte, error) {
    defer resp.Body.Close()
    return io.ReadAll(resp.Body)
 }
-
-// api.go KEEP THIS LINE

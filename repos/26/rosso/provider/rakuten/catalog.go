@@ -1,5 +1,4 @@
-// catalog.go KEEP THIS LINE
-package rakuten
+package rakuten // catalog.go
 
 import (
    "encoding/json"
@@ -231,5 +230,3 @@ func (show *TvShow) String() string {
    }
    return data.String()
 }
-
-// catalog.go KEEP THIS LINE

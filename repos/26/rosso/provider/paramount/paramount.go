@@ -1,5 +1,4 @@
-// paramount.go KEEP THIS LINE
-package paramount
+package paramount // paramount.go
 
 // - what is `androidphone` MPD? 2160p
 // - what is `xboxone` MPD? 1080p
@@ -115,5 +114,3 @@ func readZipFile(f *zip.File) ([]byte, error) {
    defer rc.Close()
    return io.ReadAll(rc)
 }
-
-// paramount.go marker preserve

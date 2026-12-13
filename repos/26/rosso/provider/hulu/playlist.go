@@ -1,5 +1,4 @@
-// playlist.go KEEP THIS LINE
-package hulu
+package hulu // playlist.go
 
 import (
    "encoding/json"
@@ -202,5 +201,3 @@ func (d *Device) Playlist(eabId string) (*Playlist, error) {
    }
    return &result, nil
 }
-
-// playlist.go KEEP THIS LINE
