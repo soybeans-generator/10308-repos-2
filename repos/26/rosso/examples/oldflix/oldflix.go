@@ -68,11 +68,11 @@ func (c *client) do_browse() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.HlsList(watch.Playlist[0].File, nil)
-   if err != nil {
+   manifest := maya.Manifest{Url: watch.Playlist[0].File}
+   if err = manifest.HlsList(); err != nil {
       return err
    }
-   return c.cache.Encode(manifest)
+   return c.cache.Encode(&manifest)
 }
 
 func (c *client) do_hls_id() error {

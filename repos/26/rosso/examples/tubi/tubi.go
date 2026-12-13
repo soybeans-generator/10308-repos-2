@@ -19,7 +19,7 @@ type client struct {
    PlayReady  maya.FlagString
    cache      maya.Cache
    content_id maya.FlagInt
-   dash_id    maya.FlagString
+   hls_id     maya.FlagInt
 }
 
 func (*client) CachePath() string {
@@ -38,7 +38,7 @@ func (c *client) do() error {
    flags := maya.FlagSet{
       {Name: "playReady-folder", Value: &c.PlayReady},
       {Name: "content-id", Value: &c.content_id},
-      {Name: "dash-id", Value: &c.dash_id},
+      {Name: "hls-id", Value: &c.hls_id},
    }
    if err := flags.Parse(os.Args[1:]); err != nil {
       return err
@@ -49,8 +49,8 @@ func (c *client) do() error {
    if c.content_id >= 1 {
       return c.do_content_id()
    }
-   if c.dash_id != "" {
-      return c.do_dash_id()
+   if flags.IsSet(&c.hls_id) {
+      return c.do_hls_id()
    }
    return flags.Usage(os.Stderr, "tubi")
 }
@@ -62,13 +62,13 @@ func (c *client) do_content_id() error {
    }
    video := content.VideoResources[0]
    manifest := maya.Manifest{Url: video.Manifest.Url}
-   if err = manifest.DashList(); err != nil {
+   if err = manifest.HlsList(); err != nil {
       return err
    }
    return c.cache.Encode(&manifest, &video.LicenseServer)
 }
 
-func (c *client) do_dash_id() error {
+func (c *client) do_hls_id() error {
    var (
       manifest maya.Manifest
       server   tubi.LicenseServer
@@ -80,7 +80,7 @@ func (c *client) do_dash_id() error {
    license := func(body []byte) ([]byte, error) {
       return tubi.AcquireLicense(&server, body)
    }
-   return manifest.DashDownload(string(c.dash_id), &maya.Options{
+   return manifest.HlsDownload(int(c.hls_id), &maya.Options{
       Device:  string(c.PlayReady),
       Drm:     maya.DrmPlayReady,
       License: license,

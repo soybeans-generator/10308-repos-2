@@ -18,9 +18,8 @@ func main() {
 type client struct {
    Widevine maya.FlagString
    address  maya.FlagString
+   cache    maya.Cache
    dash_id  maya.FlagString
-
-   cache maya.Cache
 }
 
 func (*client) CachePath() string {
@@ -76,11 +75,11 @@ func (c *client) do_address() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(media.GetManifest(user), nil)
-   if err != nil {
+   manifest := maya.Manifest{Url: media.GetManifest(user)}
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(manifest, media, user)
+   return c.cache.Encode(&manifest, media, user)
 }
 
 func (c *client) do_dash_id() error {

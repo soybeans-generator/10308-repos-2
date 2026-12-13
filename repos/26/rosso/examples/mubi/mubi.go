@@ -141,11 +141,11 @@ func (c *client) do_mubi() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(secure_url.GetManifest(), nil)
-   if err != nil {
+   manifest := maya.Manifest{Url: secure_url.GetManifest()}
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(manifest)
+   return c.cache.Encode(&manifest)
 }
 
 func (c *client) do_session() error {

@@ -118,11 +118,11 @@ func (c *client) do_audio() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(stream_info.Url, nil)
-   if err != nil {
+   manifest := maya.Manifest{Url: stream_info.Url}
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(manifest, stream_info)
+   return c.cache.Encode(&manifest, stream_info)
 }
 
 func (c *client) do_dash_id() error {

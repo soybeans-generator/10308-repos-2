@@ -127,11 +127,11 @@ func (c *client) do_media_id() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(source.File, nil)
-   if err != nil {
+   manifest := maya.Manifest{Url: source.File}
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(source, manifest)
+   return c.cache.Encode(&manifest, source)
 }
 
 // do_token is step two: one POST with the cached device code, once the request

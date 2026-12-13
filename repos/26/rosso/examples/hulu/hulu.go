@@ -84,11 +84,11 @@ func (c *client) do_address() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(playlist.StreamUrl, nil)
-   if err != nil {
+   manifest := maya.Manifest{Url: playlist.StreamUrl}
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(manifest, playlist)
+   return c.cache.Encode(&manifest, playlist)
 }
 
 func (c *client) do_dash_id() error {

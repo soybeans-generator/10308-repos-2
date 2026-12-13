@@ -118,15 +118,15 @@ func (c *client) do_program_id() error {
    if err != nil {
       return err
    }
-   address, err := media.BaseUrl(stan.BaseUrl[0])
+   var manifest maya.Manifest
+   manifest.Url, err = media.BaseUrl(stan.BaseUrl[0])
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(address, nil)
-   if err != nil {
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(manifest, media)
+   return c.cache.Encode(&manifest, media)
 }
 
 func (c *client) do_token() error {

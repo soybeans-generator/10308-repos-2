@@ -191,11 +191,11 @@ func (c *client) do_tracking() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(player.Url, nil)
-   if err != nil {
+   manifest := maya.Manifest{Url: player.Url}
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(manifest, player)
+   return c.cache.Encode(&manifest, player)
 }
 
 func (c *client) do_tracking_season() error {

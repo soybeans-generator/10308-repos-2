@@ -102,9 +102,9 @@ func (c *client) do_playlist() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(media_file.Href, nil)
-   if err != nil {
+   manifest := maya.Manifest{Url: media_file.Href}
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(manifest, media_file)
+   return c.cache.Encode(&manifest, media_file)
 }

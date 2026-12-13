@@ -64,24 +64,24 @@ func (c *client) do_address() error {
    if err != nil {
       return err
    }
-   manifest, err := stream.GetDash()
+   var manifest maya.Manifest
+   manifest.Url, err = stream.GetDash()
    if err != nil {
       return err
    }
-   maya_manifest, err := maya.DashList(manifest, nil)
-   if err != nil {
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(maya_manifest)
+   return c.cache.Encode(&manifest)
 }
 
 func (c *client) do_dash_id() error {
-   var maya_manifest maya.Manifest
-   err := c.cache.Decode(&maya_manifest)
+   var manifest maya.Manifest
+   err := c.cache.Decode(&manifest)
    if err != nil {
       return err
    }
-   return maya_manifest.DashDownload(string(c.dash_id), nil)
+   return manifest.DashDownload(string(c.dash_id), nil)
 }
 
 func (c *client) do_email_password() error {

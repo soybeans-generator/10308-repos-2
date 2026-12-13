@@ -85,11 +85,11 @@ func (c *client) do_asset_id() error {
    if err != nil {
       return err
    }
-   manifest, err := maya.DashList(asset.Stream.URL, nil)
-   if err != nil {
+   manifest := maya.Manifest{Url: asset.Stream.URL}
+   if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(asset, manifest)
+   return c.cache.Encode(asset, &manifest)
 }
 
 func (c *client) do_dash_id() error {
