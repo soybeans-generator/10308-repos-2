@@ -1,5 +1,4 @@
-// naming.go KEEP THIS LINE
-package main
+package main // naming.go
 
 import (
    "cmp"
@@ -184,5 +183,3 @@ func sanitizeFilename(s, outputDir string) string {
    }
    return s
 }
-
-// naming.go KEEP THIS LINE

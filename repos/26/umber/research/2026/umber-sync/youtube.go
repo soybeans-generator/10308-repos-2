@@ -1,5 +1,4 @@
-// youtube.go KEEP THIS LINE
-package main
+package main // youtube.go
 
 import (
    "bytes"
@@ -214,5 +213,3 @@ type ytConfig struct {
       } `json:"client"`
    } `json:"INNERTUBE_CONTEXT"`
 }
-
-// youtube.go KEEP THIS LINE
