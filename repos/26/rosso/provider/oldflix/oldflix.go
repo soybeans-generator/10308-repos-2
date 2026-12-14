@@ -1,10 +1,9 @@
 package oldflix
 
 import (
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
-   "io"
    "log"
    "net/http"
    "net/url"
@@ -20,11 +19,11 @@ func do(req *http.Request) (*http.Response, error) {
 }
 
 type Browse struct {
-   Id    string
+   Id    string `json:"id"`
    Movie struct {
-      Id     string
-      Tracks []Track
-   }
+      Id     string  `json:"id"`
+      Tracks []Track `json:"tracks"`
+   } `json:"movie"`
 }
 
 func (b *Browse) FetchWatch(trackId, token string) (*Watch, error) {
@@ -56,7 +55,7 @@ func (b *Browse) FetchWatch(trackId, token string) (*Watch, error) {
    }
 
    var result Watch
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, fmt.Errorf("failed to decode watch play response: %w", err)
    }
    if result.Message != "" {
@@ -75,8 +74,8 @@ func (b *Browse) GetOriginal() (*Track, error) {
 }
 
 type Login struct {
-   Status int
-   Token  string
+   Status int    `json:"status"`
+   Token  string `json:"token"`
 }
 
 func FetchLogin(username, password string) (*Login, error) {
@@ -84,12 +83,7 @@ func FetchLogin(username, password string) (*Login, error) {
       "password": {password},
       "username": {username},
    }.Encode()
-
-   req, err := http.NewRequest(
-      "POST",
-      baseURL+"/api/token",
-      strings.NewReader(body),
-   )
+   req, err := http.NewRequest("POST", baseURL+"/api/token", strings.NewReader(body))
    if err != nil {
       return nil, err
    }
@@ -100,17 +94,12 @@ func FetchLogin(username, password string) (*Login, error) {
       return nil, err
    }
    defer resp.Body.Close()
-
-   data, err := io.ReadAll(resp.Body)
-   if err != nil {
-      return nil, err
-   }
    if resp.StatusCode != http.StatusOK {
-      return nil, errors.New(string(data))
+      return nil, errors.New(resp.Status)
    }
 
    result := &Login{}
-   if err := json.Unmarshal(data, result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, result); err != nil {
       return nil, fmt.Errorf("failed to decode login response: %w", err)
    }
    return result, nil
@@ -125,9 +114,7 @@ func (l *Login) FetchBrowse(id string) (*Browse, error) {
    body := url.Values{"id": {id}}.Encode()
 
    req, err := http.NewRequest(
-      "POST",
-      baseURL+"/api/browse/play",
-      strings.NewReader(body),
+      "POST", baseURL+"/api/browse/play", strings.NewReader(body),
    )
    if err != nil {
       return nil, err
@@ -140,27 +127,26 @@ func (l *Login) FetchBrowse(id string) (*Browse, error) {
       return nil, err
    }
    defer resp.Body.Close()
-
    if resp.StatusCode != http.StatusOK {
       return nil, errors.New(resp.Status)
    }
 
    result := &Browse{}
-   if err := json.NewDecoder(resp.Body).Decode(result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, result); err != nil {
       return nil, fmt.Errorf("failed to decode browse play response: %w", err)
    }
    return result, nil
 }
 
 type Track struct {
-   Id   string
-   Lang string
-   Lnk  string
+   Id   string `json:"id"`
+   Lang string `json:"lang"`
+   Lnk  string `json:"lnk"`
 }
 
 type Watch struct {
-   Message  string
+   Message  string `json:"message"`
    Playlist []struct {
-      File string
-   }
+      File string `json:"file"`
+   } `json:"playlist"`
 }

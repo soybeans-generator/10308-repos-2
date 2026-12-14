@@ -1,7 +1,7 @@
 package hulu // playlist.go
 
 import (
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "io"
    "net/http"
@@ -81,7 +81,7 @@ func (p *Playlist) FetchPlayReady(body []byte) ([]byte, error) {
    }
    if resp.StatusCode != http.StatusOK {
       var result struct {
-         Message string
+         Message string `json:"message"`
       }
       err = json.Unmarshal(body, &result)
       if err != nil {
@@ -194,9 +194,9 @@ func (d *Device) Playlist(eabId string) (*Playlist, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result Playlist
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result, nil

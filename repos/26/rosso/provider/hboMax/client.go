@@ -2,7 +2,7 @@ package hboMax // client.go
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "io"
@@ -56,8 +56,7 @@ func entity_request(token string, endpoint *url.URL) ([]*Entity, error) {
       Errors   APIErrors `json:"errors"`
       Included []*Entity `json:"included"`
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if len(result.Errors) > 0 {
@@ -140,8 +139,7 @@ func playback_request(token, edit_id, drm string) (*Playback, error) {
    defer resp.Body.Close()
 
    var result Playback
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if len(result.Errors) > 0 {
@@ -177,8 +175,8 @@ func (e APIErrors) Error() string {
 }
 
 type Cookie struct {
-   Name  string
-   Value string
+   Name  string `json:"name"`
+   Value string `json:"value"`
 }
 
 func (*Cookie) CachePath() string {

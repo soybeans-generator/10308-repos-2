@@ -3,7 +3,7 @@ package mubi
 import (
    "bytes"
    "encoding/base64"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "log"
@@ -24,8 +24,8 @@ func do(req *http.Request) (*http.Response, error) {
 }
 
 type Film struct {
-   Title string
-   Id    int
+   Title string `json:"title"`
+   Id    int    `json:"id"`
 }
 
 func FetchEpisodes(slug string, season int) ([]*Film, error) {
@@ -41,10 +41,9 @@ func FetchEpisodes(slug string, season int) ([]*Film, error) {
    }
    defer resp.Body.Close()
    var result struct {
-      Episodes []*Film
+      Episodes []*Film `json:"episodes"`
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return result.Episodes, nil
@@ -63,8 +62,7 @@ func FetchFilm(slug string) (*Film, error) {
    }
    defer resp.Body.Close()
    result := &Film{}
-   err = json.NewDecoder(resp.Body).Decode(result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, result); err != nil {
       return nil, err
    }
    return result, nil
@@ -97,8 +95,7 @@ func FetchLinkCode() (*LinkCode, error) {
    }
    defer resp.Body.Close()
    result := &LinkCode{}
-   err = json.NewDecoder(resp.Body).Decode(result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, result); err != nil {
       return nil, err
    }
    return result, nil
@@ -126,8 +123,7 @@ func (l *LinkCode) FetchSession() (*Session, error) {
    }
    defer resp.Body.Close()
    result := &Session{}
-   err = json.NewDecoder(resp.Body).Decode(result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, result); err != nil {
       return nil, err
    }
    return result, nil
@@ -145,10 +141,10 @@ func (l *LinkCode) String() string {
 
 type SecureUrl struct {
    TextTrackUrls []struct {
-      Id  string
-      Url string
+      Id  string `json:"id"`
+      Url string `json:"url"`
    } `json:"text_track_urls"`
-   Url         string // MPD
+   Url         string `json:"url"` // MPD
    UserMessage string `json:"user_message"`
 }
 
@@ -162,10 +158,10 @@ func (s *SecureUrl) GetManifest() string {
 }
 
 type Session struct {
-   Token string
+   Token string `json:"token"`
    User  struct {
-      Id int
-   }
+      Id int `json:"id"`
+   } `json:"user"`
 }
 
 func (*Session) CachePath() string {
@@ -187,8 +183,7 @@ func (s *Session) FetchSecureUrl(id int) (*SecureUrl, error) {
    }
    defer resp.Body.Close()
    var result SecureUrl
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if result.UserMessage != "" {
@@ -215,8 +210,7 @@ func (s *Session) FetchViewing(id int) error {
    var result struct {
       UserMessage string `json:"user_message"`
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return err
    }
    if result.UserMessage != "" {
@@ -248,10 +242,9 @@ func (s *Session) FetchWidevine(body []byte) ([]byte, error) {
       return nil, errors.New(resp.Status)
    }
    var result struct {
-      License []byte
+      License []byte `json:"license"`
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return result.License, nil

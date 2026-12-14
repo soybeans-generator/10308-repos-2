@@ -1,7 +1,7 @@
 package cineMember
 
 import (
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "io"
@@ -72,8 +72,8 @@ func do(req *http.Request) (*http.Response, error) {
 }
 
 type Cookie struct {
-   Name  string
-   Value string
+   Name  string `json:"name"`
+   Value string `json:"value"`
 }
 
 func GetPhpSessId() (*Cookie, error) {
@@ -105,12 +105,12 @@ func (c *Cookie) String() string {
 }
 
 type Stream struct {
-   Error string
+   Error string `json:"error"`
    Links []struct {
-      MimeType string
-      Url      string
-   }
-   NoAccess bool
+      MimeType string `json:"mimeType"`
+      Url      string `json:"url"`
+   } `json:"links"`
+   NoAccess bool `json:"noAccess"`
 }
 
 // must run login first
@@ -130,9 +130,9 @@ func FetchStream(phpSessId *Cookie, id int) (*Stream, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result Stream
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if result.Error != "" {

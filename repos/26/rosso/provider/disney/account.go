@@ -3,7 +3,7 @@ package disney // account.go
 import (
    "bytes"
    _ "embed"
-   "encoding/json"
+   "encoding/json/v2"
    "net/http"
    "strings"
 )
@@ -66,39 +66,39 @@ func RegisterDevice() (*Token, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result struct {
       Data struct {
          RegisterDevice struct {
-            Token Token
-         }
-      }
+            Token Token `json:"token"`
+         } `json:"registerDevice"`
+      } `json:"data"`
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result.Data.RegisterDevice.Token, nil
 }
 
 type AuthenticateWithOtp struct {
-   ActionGrant string
+   ActionGrant string `json:"actionGrant"`
 }
 
 type Login struct {
    Account struct {
-      Profiles []Profile
-   }
+      Profiles []Profile `json:"profiles"`
+   } `json:"account"`
 }
 
 type LoginWithActionGrant struct {
    Account struct {
-      Profiles []Profile
-   }
+      Profiles []Profile `json:"profiles"`
+   } `json:"account"`
 }
 
 type Profile struct {
-   Name string
-   Id   string
+   Name string `json:"name"`
+   Id   string `json:"id"`
 }
 
 func (p *Profile) String() string {
@@ -111,7 +111,7 @@ func (p *Profile) String() string {
 }
 
 type RequestOtp struct {
-   Accepted bool
+   Accepted bool `json:"accepted"`
 }
 
 func (r *RequestOtp) String() string {
@@ -152,13 +152,13 @@ func (t *Token) AuthenticateWithOtp(email, passcode string) (*AuthenticateWithOt
       return nil, err
    }
    defer resp.Body.Close()
+
    var result struct {
       Data struct {
-         AuthenticateWithOtp AuthenticateWithOtp
-      }
+         AuthenticateWithOtp AuthenticateWithOtp `json:"authenticateWithOtp"`
+      } `json:"data"`
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result.Data.AuthenticateWithOtp, nil
@@ -196,18 +196,18 @@ func (t *Token) FetchLogin(email, password string) (*Login, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result struct {
       Data struct {
-         Login Login
-      }
+         Login Login `json:"login"`
+      } `json:"data"`
       Extensions struct {
          Sdk struct {
-            Token Token
-         }
-      }
+            Token Token `json:"token"`
+         } `json:"sdk"`
+      } `json:"extensions"`
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    *t = result.Extensions.Sdk.Token
@@ -245,18 +245,18 @@ func (t *Token) LoginWithActionGrant(actionGrant string) (*LoginWithActionGrant,
       return nil, err
    }
    defer resp.Body.Close()
+
    var result struct {
       Data struct {
-         LoginWithActionGrant LoginWithActionGrant
-      }
+         LoginWithActionGrant LoginWithActionGrant `json:"loginWithActionGrant"`
+      } `json:"data"`
       Extensions struct {
          Sdk struct {
-            Token Token
-         }
-      }
+            Token Token `json:"token"`
+         } `json:"sdk"`
+      } `json:"extensions"`
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    *t = result.Extensions.Sdk.Token
@@ -294,15 +294,15 @@ func (t *Token) Refresh() error {
       return err
    }
    defer resp.Body.Close()
+
    var result struct {
       Extensions struct {
          Sdk struct {
-            Token Token
-         }
-      }
+            Token Token `json:"token"`
+         } `json:"sdk"`
+      } `json:"extensions"`
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return err
    }
    *t = result.Extensions.Sdk.Token
@@ -340,13 +340,13 @@ func (t *Token) RequestOtp(email string) (*RequestOtp, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result struct {
       Data struct {
-         RequestOtp RequestOtp
-      }
+         RequestOtp RequestOtp `json:"requestOtp"`
+      } `json:"data"`
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result.Data.RequestOtp, nil
@@ -384,15 +384,15 @@ func (t *Token) SwitchProfile(profileId string) error {
       return err
    }
    defer resp.Body.Close()
+
    var result struct {
       Extensions struct {
          Sdk struct {
-            Token Token
-         }
-      }
+            Token Token `json:"token"`
+         } `json:"sdk"`
+      } `json:"extensions"`
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return err
    }
    *t = result.Extensions.Sdk.Token

@@ -1,7 +1,7 @@
 package rakuten // catalog.go
 
 import (
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "net/http"
    "net/url"
@@ -122,15 +122,13 @@ func FetchMovie(movieId string, userClassification Classification, targetMarket 
    }
    defer resp.Body.Close()
 
-   var apiResp struct {
+   var result struct {
       Data Movie `json:"data"`
    }
-
-   if err := json.NewDecoder(resp.Body).Decode(&apiResp); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
-
-   return &apiResp.Data, nil
+   return &result.Data, nil
 }
 
 func (targetMovie *Movie) String() string {
@@ -167,15 +165,14 @@ func FetchSeason(id string, userClassification Classification, targetMarket Mark
    }
    defer resp.Body.Close()
 
-   var apiResp struct {
+   var result struct {
       Data Season `json:"data"`
    }
-
-   if err := json.NewDecoder(resp.Body).Decode(&apiResp); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 
-   return &apiResp.Data, nil
+   return &result.Data, nil
 }
 
 type TvShow struct {
@@ -208,15 +205,14 @@ func FetchTvShow(tvShowId string, userClassification Classification, targetMarke
    }
    defer resp.Body.Close()
 
-   var apiResp struct {
+   var result struct {
       Data TvShow `json:"data"`
    }
-
-   if err := json.NewDecoder(resp.Body).Decode(&apiResp); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 
-   return &apiResp.Data, nil
+   return &result.Data, nil
 }
 
 func (show *TvShow) String() string {

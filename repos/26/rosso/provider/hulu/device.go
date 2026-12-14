@@ -2,7 +2,7 @@ package hulu // device.go
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "log"
    "net/http"
@@ -51,7 +51,7 @@ func doPost(rawUrl string, headers map[string]string, body []byte) (*http.Respon
 
 type DeepLink struct {
    EabId   string `json:"eab_id"`
-   Message string
+   Message string `json:"message"`
 }
 
 type Details struct {
@@ -60,15 +60,15 @@ type Details struct {
          Entity struct {
             Bundle struct {
                EabId string `json:"eab_id"`
-            }
-         }
-      }
+            } `json:"bundle"`
+         } `json:"entity"`
+      } `json:"focus"`
    } `json:"vod_items"`
 }
 
 type Device struct {
    DeviceToken string `json:"device_token"`
-   Message     string // 2026-05-02
+   Message     string `json:"message"` // 2026-05-02
    UserToken   string `json:"user_token"`
 }
 
@@ -91,11 +91,11 @@ func FetchDevice(email, password string) (*Device, error) {
       return nil, errors.New(resp.Status)
    }
    defer resp.Body.Close()
+
    var result struct {
-      Data Device
+      Data Device `json:"data"`
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result.Data, nil
@@ -120,9 +120,9 @@ func (d *Device) DeepLink(id string) (*DeepLink, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result DeepLink
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if result.EabId == "" {
@@ -143,11 +143,11 @@ func (d *Device) GetDetails(movie string) (*Details, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result struct {
-      Details Details
+      Details Details `json:"details"`
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result.Details, nil
@@ -168,9 +168,9 @@ func (d *Device) TokenRefresh() error {
       return err
    }
    defer resp.Body.Close()
+
    var result Device
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return err
    }
    if result.Message != "" {

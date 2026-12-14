@@ -2,7 +2,7 @@ package crave
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "net/http"
    "net/url"
    "strings"
@@ -38,12 +38,12 @@ func PerformLogin(username string, password string) (*AccountToken, error) {
    }
    defer resp.Body.Close()
 
-   account := &AccountToken{}
-   if err := json.NewDecoder(resp.Body).Decode(account); err != nil {
+   result := &AccountToken{}
+   if err = json.UnmarshalRead(resp.Body, result); err != nil {
       return nil, err
    }
 
-   return account, nil
+   return result, nil
 }
 
 func (*AccountToken) CachePath() string {
@@ -79,12 +79,12 @@ func GetProfiles(account *AccountToken) ([]Profile, error) {
    }
    defer resp.Body.Close()
 
-   var activeProfiles []Profile
-   if err := json.NewDecoder(resp.Body).Decode(&activeProfiles); err != nil {
+   var result []Profile
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 
-   return activeProfiles, nil
+   return result, nil
 }
 
 func (p *Profile) String() string {
@@ -139,12 +139,12 @@ func SwitchProfile(account *AccountToken, profileId string) (*ProfileToken, erro
    }
    defer resp.Body.Close()
 
-   token := &ProfileToken{}
-   if err := json.NewDecoder(resp.Body).Decode(token); err != nil {
+   result := &ProfileToken{}
+   if err = json.UnmarshalRead(resp.Body, result); err != nil {
       return nil, err
    }
 
-   return token, nil
+   return result, nil
 }
 
 func (*ProfileToken) CachePath() string {
@@ -173,14 +173,14 @@ func GetSubscriptions(token *ProfileToken) ([]Subscription, error) {
    }
    defer resp.Body.Close()
 
-   var wrapper struct {
+   var result struct {
       Subscriptions []Subscription `json:"subscriptions"`
    }
-   if err := json.NewDecoder(resp.Body).Decode(&wrapper); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 
-   return wrapper.Subscriptions, nil
+   return result.Subscriptions, nil
 }
 
 func (s *Subscription) String() string {

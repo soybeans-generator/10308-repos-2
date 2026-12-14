@@ -1,4 +1,4 @@
-package peacock // provider/peacock/playout.go
+package peacock // playout.go
 
 import (
    "bytes"
@@ -6,7 +6,7 @@ import (
    "crypto/tls"
    _ "embed"
    "encoding/hex"
-   "encoding/json"
+   "encoding/json/v2"
    "fmt"
    "log"
    "net/http"
@@ -121,14 +121,14 @@ func PlayoutVod(
    }
    defer resp.Body.Close()
 
-   var out PlayoutVodResponse
-   if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+   var result PlayoutVodResponse
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, fmt.Errorf("playout vod: decode: %w", err)
    }
-   if out.ErrorCode != "" {
-      return nil, &out
+   if result.ErrorCode != "" {
+      return nil, &result
    }
-   return &out, nil
+   return &result, nil
 }
 
 // Error implements the error interface.

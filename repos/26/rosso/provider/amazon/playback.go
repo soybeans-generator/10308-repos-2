@@ -2,7 +2,7 @@ package amazon // playback.go
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "fmt"
    "io"
    "net/http"
@@ -217,9 +217,9 @@ type Resource struct {
       OfferCards []struct {
          OfferCardDecoration struct {
             TransactionDetail []struct {
-               Text string
-            }
-         }
+               Text string `json:"text"`
+            } `json:"transactionDetail"`
+         } `json:"offerCardDecoration"`
       } `json:"offerCards"`
    } `json:"primaryActions"`
    EntitlementMessaging EntitlementMessaging `json:"entitlementMessaging"`
@@ -271,7 +271,7 @@ func GetItemDetails(token *ActorToken, itemId, deviceTypeID string) (*Resource, 
    var result struct {
       Resource Resource `json:"resource"`
    }
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result.Resource, nil
@@ -394,7 +394,7 @@ func (p *VodPlaybackParams) Fetch() (*PlaybackResources, error) {
          "deviceCapabilityFamily": "LivingRoomPlayer",
       },
    }
-   body, err := json.MarshalIndent(payload, "", " ")
+   body, err := json.Marshal(payload)
    if err != nil {
       return nil, err
    }
@@ -420,7 +420,7 @@ func (p *VodPlaybackParams) Fetch() (*PlaybackResources, error) {
    }
 
    var result PlaybackResources
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 

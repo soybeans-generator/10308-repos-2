@@ -3,7 +3,7 @@ package draken
 import (
    "bytes"
    _ "embed"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "io"
    "log"
@@ -42,19 +42,19 @@ func FetchPlayableId(customId string) (string, error) {
       return "", err
    }
    defer resp.Body.Close()
+
    var result struct {
       Data struct {
          Viewer struct {
             ViewableCustomId *struct {
                DefaultPlayable struct {
-                  Id string
-               }
-            }
-         }
-      }
+                  Id string `json:"id"`
+               } `json:"defaultPlayable"`
+            } `json:"viewableCustomId"`
+         } `json:"viewer"`
+      } `json:"data"`
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return "", err
    }
    if result.Data.Viewer.ViewableCustomId == nil {
@@ -87,8 +87,8 @@ func setPlaybackHeaders(header http.Header) {
 }
 
 type Entitlement struct {
-   Error *Error
-   Token string
+   Error *Error `json:"error,omitempty"`
+   Token string `json:"token"`
 }
 
 func FetchEntitlement(loginToken, playableId string) (*Entitlement, error) {
@@ -106,9 +106,9 @@ func FetchEntitlement(loginToken, playableId string) (*Entitlement, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result Entitlement
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if result.Error != nil {
@@ -118,7 +118,7 @@ func FetchEntitlement(loginToken, playableId string) (*Entitlement, error) {
 }
 
 type Error struct {
-   Message     string
+   Message     string `json:"message"`
    UserMessage string `json:"user_message"`
 }
 
@@ -132,8 +132,8 @@ func (e *Error) Error() string {
 }
 
 type Login struct {
-   Message string
-   Token   string
+   Message string `json:"message"`
+   Token   string `json:"token"`
 }
 
 func FetchLogin(identity, accessKey string) (*Login, error) {
@@ -160,9 +160,9 @@ func FetchLogin(identity, accessKey string) (*Login, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result Login
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if result.Message != "" {
@@ -179,8 +179,8 @@ type Playback struct {
    Headers struct {
       MaginePlayEntitlementId string `json:"Magine-Play-EntitlementId"`
       MaginePlaySession       string `json:"Magine-Play-Session"`
-   }
-   Playlist string // MPD
+   } `json:"headers"`
+   Playlist string `json:"playlist"` // MPD
 }
 
 func FetchPlayback(loginToken, playableId, entitlementId string) (*Playback, error) {
@@ -203,9 +203,9 @@ func FetchPlayback(loginToken, playableId, entitlementId string) (*Playback, err
       return nil, err
    }
    defer resp.Body.Close()
+
    result := &Playback{}
-   err = json.NewDecoder(resp.Body).Decode(result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, result); err != nil {
       return nil, err
    }
    return result, nil

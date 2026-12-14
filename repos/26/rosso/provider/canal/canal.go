@@ -5,7 +5,7 @@ import (
    "crypto/hmac"
    "crypto/sha256"
    "encoding/base64"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "io"
@@ -85,13 +85,13 @@ func get_client(target string, body []byte) (string, error) {
 }
 
 type Asset struct {
-   Title  string
+   Title  string `json:"title"`
    Images []struct {
-      Size string
-      Type string
-      Url  string
-   }
-   Id string
+      Size string `json:"size"`
+      Type string `json:"type"`
+      Url  string `json:"url"`
+   } `json:"images"`
+   Id string `json:"id"`
 }
 
 func (a *Asset) String() string {
@@ -112,12 +112,12 @@ func (a *Asset) String() string {
 }
 
 type Episode struct {
-   Desc   string
-   Id     string
+   Desc   string `json:"desc"`
+   Id     string `json:"id"`
    Params struct {
-      SeriesEpisode int
-   }
-   Title string
+      SeriesEpisode int `json:"seriesEpisode"`
+   } `json:"params"`
+   Title string `json:"title"`
 }
 
 func (e *Episode) String() string {
@@ -130,17 +130,17 @@ func (e *Episode) String() string {
 }
 
 type Login struct {
-   SsoToken string // this last one day
+   SsoToken string `json:"ssoToken"` // this last one day
 }
 
 type Player struct {
    Drm struct {
-      LicenseUrl string
-   }
+      LicenseUrl string `json:"licenseUrl"`
+   } `json:"drm"`
    Subtitles []struct {
-      Url string
-   }
-   Url string // MPD
+      Url string `json:"url"`
+   } `json:"subtitles"`
+   Url string `json:"url"` // MPD
 }
 
 func (*Player) CachePath() string {
@@ -157,8 +157,8 @@ func (p *Player) FetchWidevine(body []byte) ([]byte, error) {
 }
 
 type Session struct {
-   SsoToken string
-   Token    string // this last one hour
+   SsoToken string `json:"ssoToken"`
+   Token    string `json:"token"` // this last one hour
 }
 
 func FetchSession(ssoToken string) (*Session, error) {
@@ -180,8 +180,9 @@ func FetchSession(ssoToken string) (*Session, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result Session
-   if err = json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result, nil
@@ -206,11 +207,11 @@ func (s *Session) Episodes(tracking string, season int) ([]Episode, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result struct {
-      Assets []Episode
+      Assets []Episode `json:"assets"`
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return result.Assets, nil
@@ -240,9 +241,9 @@ func (s *Session) Player(tracking string) (*Player, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result Player
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result, nil
@@ -263,13 +264,12 @@ func (s *Session) Search(query string) ([]Asset, error) {
 
    var result struct {
       Collection []struct {
-         Assets []Asset
-         Label  string
-      }
-      Message string // 2026-05-30
+         Assets []Asset `json:"assets"`
+         Label  string  `json:"label"`
+      } `json:"collection"`
+      Message string `json:"message"` // 2026-05-30
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if result.Message != "" {
@@ -284,7 +284,7 @@ func (s *Session) Search(query string) ([]Asset, error) {
 }
 
 type Ticket struct {
-   Ticket string
+   Ticket string `json:"ticket"`
 }
 
 func FetchTicket() (*Ticket, error) {
@@ -318,9 +318,9 @@ func FetchTicket() (*Ticket, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result Ticket
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result, nil
@@ -354,9 +354,9 @@ func (t *Ticket) Login(username, password string) (*Login, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result Login
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if resp.StatusCode != http.StatusOK {
@@ -364,5 +364,3 @@ func (t *Ticket) Login(username, password string) (*Login, error) {
    }
    return &result, nil
 }
-
-// login.go

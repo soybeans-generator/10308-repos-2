@@ -2,7 +2,7 @@ package disney // client.go
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "io"
    "log"
@@ -33,8 +33,8 @@ func do(req *http.Request) (*http.Response, error) {
 }
 
 type Error struct {
-   Code        string // 2026-04-05
-   Description string // 2026-04-05
+   Code        string `json:"code"`        // 2026-04-05
+   Description string `json:"description"` // 2026-04-05
 }
 
 func (e *Error) Error() string {
@@ -48,21 +48,21 @@ func (e *Error) Error() string {
 
 type Page struct {
    Actions []struct {
-      InternalTitle string // movie
-   }
+      InternalTitle string `json:"internalTitle"` // movie
+   } `json:"actions"`
    Containers []struct {
       Seasons []struct { // series
          Visuals struct {
-            Name string
-         }
-         Id string
-      }
-   }
+            Name string `json:"name"`
+         } `json:"visuals"`
+         Id string `json:"id"`
+      } `json:"seasons"`
+   } `json:"containers"`
    Visuals struct {
       Restriction struct {
-         Message string // 2026-08-16
-      }
-   }
+         Message string `json:"message"` // 2026-08-16
+      } `json:"restriction"`
+   } `json:"visuals"`
 }
 
 func (p *Page) String() string {
@@ -89,9 +89,9 @@ func (p *Page) String() string {
 type Season struct {
    Items []struct {
       Actions []struct {
-         InternalTitle string
-      }
-   }
+         InternalTitle string `json:"internalTitle"`
+      } `json:"actions"`
+   } `json:"items"`
 }
 
 func (s Season) String() string {
@@ -113,9 +113,9 @@ func (s Season) String() string {
 }
 
 type Token struct {
-   AccessTokenType string
-   AccessToken     string
-   RefreshToken    string
+   AccessTokenType string `json:"accessTokenType"`
+   AccessToken     string `json:"accessToken"`
+   RefreshToken    string `json:"refreshToken"`
 }
 
 func (*Token) CachePath() string {
@@ -141,15 +141,15 @@ func (t *Token) FetchPage(entity string) (*Page, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result struct {
       Data struct {
-         Errors []Error // 2026-04-11
-         Page   Page
-      }
-      Errors []Error // 2026-05-03
+         Errors []Error `json:"errors"` // 2026-04-11
+         Page   Page    `json:"page"`
+      } `json:"data"`
+      Errors []Error `json:"errors"` // 2026-05-03
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if len(result.Errors) >= 1 {
@@ -210,13 +210,13 @@ func (t *Token) FetchSeason(id string) (*Season, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result struct {
       Data struct {
-         Season Season
-      }
+         Season Season `json:"season"`
+      } `json:"data"`
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result.Data.Season, nil
@@ -272,17 +272,17 @@ func (t *Token) FetchStream(mediaId string) (string, error) {
       return "", err
    }
    defer resp.Body.Close()
+
    var result struct {
       Stream struct {
          Sources []struct {
             Complete struct {
-               Url string
-            }
-         }
-      }
+               Url string `json:"url"`
+            } `json:"complete"`
+         } `json:"sources"`
+      } `json:"stream"`
    }
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return "", err
    }
    return result.Stream.Sources[0].Complete.Url, nil

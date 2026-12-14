@@ -1,7 +1,7 @@
 package criterion // login.go
 
 import (
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "io"
@@ -104,15 +104,14 @@ func RequestDeviceCode() (*DeviceCode, error) {
    defer resp.Body.Close()
 
    if resp.StatusCode != http.StatusOK {
-      body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<12))
-      return nil, fmt.Errorf("device/code: unexpected status %d: %s", resp.StatusCode, body)
+      return nil, fmt.Errorf("device/code: %v", resp.Status)
    }
 
-   var out DeviceCode
-   if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+   var result DeviceCode
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, fmt.Errorf("device/code: decode: %w", err)
    }
-   return &out, nil
+   return &result, nil
 }
 
 // CachePath reports where the pending device code is cached between the two
@@ -209,18 +208,18 @@ func postToken(form url.Values) (*TokenSet, error) {
       return nil, err
    }
 
-   var out TokenSet
-   if err := json.Unmarshal(body, &out); err != nil {
+   var result TokenSet
+   if err := json.Unmarshal(body, &result); err != nil {
       return nil, fmt.Errorf("token: status %d, decode: %w", resp.StatusCode, err)
    }
 
-   if out.Error != "" {
-      return nil, oauthError(&out)
+   if result.Error != "" {
+      return nil, oauthError(&result)
    }
    if resp.StatusCode != http.StatusOK {
-      return nil, fmt.Errorf("token: unexpected status %d: %s", resp.StatusCode, body)
+      return nil, fmt.Errorf("token: %v", resp.Status)
    }
-   return &out, nil
+   return &result, nil
 }
 
 // CachePath reports where the token set is cached. Unchanged from the

@@ -2,7 +2,7 @@ package pluto
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "io"
@@ -12,24 +12,12 @@ import (
    "strings"
 )
 
-// Define constants for the hardcoded URL parts
-const (
-   stitcherScheme = "https"
-   stitcherHost   = "cfd-v4-service-stitcher-dash-use1-1.prd.pluto.tv"
-)
-
-var (
-   app_name         = "androidtv"
-   drm_capabilities = "widevine:L1"
-)
-
 func FetchWidevine(body []byte) ([]byte, error) {
-   target := &url.URL{
-      Scheme: "https",
-      Host:   "service-concierge.clusters.pluto.tv",
-      Path:   "/v1/wv/alt",
-   }
-   req, err := http.NewRequest("POST", target.String(), bytes.NewReader(body))
+   req, err := http.NewRequest(
+      "POST",
+      "https://service-concierge.clusters.pluto.tv/v1/wv/alt",
+      bytes.NewReader(body),
+   )
    if err != nil {
       return nil, err
    }
@@ -45,9 +33,9 @@ func FetchWidevine(body []byte) ([]byte, error) {
 
 func build_stitcher(session_token, path string) string {
    stitcher := &url.URL{
-      Host:   stitcherHost,
+      Scheme: "https",
+      Host:   "cfd-v4-service-stitcher-dash-use1-1.prd.pluto.tv",
       Path:   "/v2" + path,
-      Scheme: stitcherScheme,
    }
    values := url.Values{}
    values.Set("jwt", session_token)
@@ -61,22 +49,22 @@ func do(req *http.Request) (*http.Response, error) {
 }
 
 type Series struct {
-   SessionToken string
-   Vod          []Vod
+   SessionToken string `json:"sessionToken"`
+   Vod          []Vod  `json:"vod"`
 }
 
 // pluto.tv/on-demand/movies/64946365c5ae350013623630
 // pluto.tv/on-demand/movies/disobedience-ca-2018-1-1
 func FetchSeries(movieShow string) (*Series, error) {
    data := url.Values{}
-   data.Set("appName", app_name)
+   data.Set("appName", "androidtv")
    data.Set("appVersion", "9")
    data.Set("clientID", "9")
    data.Set("clientModelNumber", "9")
    data.Set("deviceMake", "9")
    data.Set("deviceModel", "9")
    data.Set("deviceVersion", "9")
-   data.Set("drmCapabilities", drm_capabilities)
+   data.Set("drmCapabilities", "widevine:L1")
    if strings.Contains(movieShow, "-") {
       data.Set("episodeSlugs", movieShow)
    } else {
@@ -99,10 +87,10 @@ func FetchSeries(movieShow string) (*Series, error) {
    }
    defer resp.Body.Close()
    var result Series
-   err = json.NewDecoder(resp.Body).Decode(&result)
-   if err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
+
    if strings.Contains(movieShow, "-") {
       if result.Vod[0].Slug != movieShow {
          return nil, errors.New("slug mismatch")
@@ -140,23 +128,23 @@ func (s *Series) GetMovieUrl() string {
 
 type Stitched struct {
    Paths []struct {
-      Path string
-   }
+      Path string `json:"path"`
+   } `json:"paths"`
 }
 
 type Vod struct {
-   Id      string
+   Id      string `json:"id"`
    Seasons []struct {
       Episodes []struct {
-         Id       string `json:"_id"`
-         Name     string
-         Number   int
-         Stitched Stitched
-      }
-      Number int
-   }
-   Slug     string
-   Stitched *Stitched
+         Id       string   `json:"_id"`
+         Name     string   `json:"name"`
+         Number   int      `json:"number"`
+         Stitched Stitched `json:"stitched"`
+      } `json:"episodes"`
+      Number int `json:"number"`
+   } `json:"seasons"`
+   Slug     string    `json:"slug"`
+   Stitched *Stitched `json:"stitched"`
 }
 
 func (v *Vod) String() string {

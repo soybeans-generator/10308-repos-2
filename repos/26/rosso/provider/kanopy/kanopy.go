@@ -2,7 +2,7 @@ package kanopy
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "io"
@@ -12,7 +12,10 @@ import (
    "path"
    "strconv"
    "strings"
+   "sync/atomic"
 )
+
+var errQuotaExceeded = errors.New("http: request quota exceeded")
 
 func CreateLicense(loginData *Login, manifestData *Manifest, challenge []byte) ([]byte, error) {
    endpoint := &url.URL{
@@ -47,8 +50,8 @@ type Caption struct {
 }
 
 type File struct {
-   Type string
-   Url  string
+   Type string `json:"type"`
+   Url  string `json:"url"`
 }
 
 type Login struct {
@@ -83,12 +86,12 @@ func LoginUser(email string, password string) (*Login, error) {
    }
    defer resp.Body.Close()
 
-   var loginData Login
-   if err := json.NewDecoder(resp.Body).Decode(&loginData); err != nil {
+   var result Login
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 
-   return &loginData, nil
+   return &result, nil
 }
 
 func (*Login) CachePath() string {
@@ -96,7 +99,7 @@ func (*Login) CachePath() string {
 }
 
 type Manifest struct {
-   Url            string
+   Url            string `json:"url"`
    ManifestType   string `json:"manifestType"`
    DrmType        string `json:"drmType"`
    StorageService string `json:"storageService"`
@@ -142,7 +145,7 @@ func GetMemberships(loginData *Login) ([]Membership, error) {
    var result struct {
       List []Membership `json:"list"`
    }
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return result.List, nil
@@ -159,9 +162,9 @@ type PlayRequest struct {
 }
 
 type PlayResponse struct {
-   Captions  []Caption
-   Manifests []Manifest
-   PlayId    string
+   Captions  []Caption  `json:"captions"`
+   Manifests []Manifest `json:"manifests"`
+   PlayId    string     `json:"playId"`
 
    HttpCode     int    `json:"httpCode"`       // 2026-08-17: error status code from API
    ErrorMsgLong string `json:"error_msg_long"` // 2026-08-17: error description from API
@@ -190,17 +193,17 @@ func CreatePlay(loginData *Login, membershipData *Membership, videoData *Video) 
    }
    defer resp.Body.Close()
 
-   var play PlayResponse
-   if err := json.NewDecoder(resp.Body).Decode(&play); err != nil {
+   var result PlayResponse
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 
    // 2026-08-17: check error response from API
-   if play.HttpCode != 0 {
-      return nil, &play
+   if result.HttpCode != 0 {
+      return nil, &result
    }
 
-   return &play, nil
+   return &result, nil
 }
 
 func (p *PlayResponse) Error() string {
@@ -215,6 +218,22 @@ func (p *PlayResponse) GetDash() (*Manifest, error) {
       }
    }
    return nil, errors.New("dash manifest not found")
+}
+
+// Transport fails every chunk request after the first 100.
+// Base must be set by the caller; use it as a pointer, never copy it (atomic.Int64).
+type Transport struct {
+   Base http.RoundTripper
+   n    atomic.Int64
+}
+
+func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
+   if strings.HasPrefix(req.URL.Path, "/chunk-guard/") {
+      if t.n.Add(1) > 100 {
+         return nil, errQuotaExceeded
+      }
+   }
+   return t.Base.RoundTrip(req)
 }
 
 type Video struct {
@@ -246,7 +265,7 @@ func GetVideo(loginData *Login, alias string) (*Video, error) {
    var result struct {
       Video Video `json:"video"`
    }
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    return &result.Video, nil

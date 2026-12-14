@@ -1,4 +1,3 @@
-// der2pem.go
 package main
 
 import (

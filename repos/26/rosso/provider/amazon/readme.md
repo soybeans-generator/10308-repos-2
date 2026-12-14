@@ -11,6 +11,9 @@ Make sure to get **4K UHD**
 
 ### G2G
 
+DO NOT BUY FROM:
+HellenWong
+
 https://g2g.com/categories/amazon-accounts
 
 ### Z2U
@@ -18,7 +21,7 @@ https://g2g.com/categories/amazon-accounts
 - https://z2u.com/amazon-prime-video/accounts-5-11070
 - https://z2u.com/amazon-prime-video/subscriptions-12-11070
 
-**DO NOT BUY FROM:**
+DO NOT BUY FROM:
 - HMG premium
 - UZINOX
 

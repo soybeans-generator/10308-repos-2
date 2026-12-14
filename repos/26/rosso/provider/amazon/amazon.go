@@ -2,7 +2,7 @@ package amazon // amazon.go
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "log"
@@ -114,8 +114,7 @@ func GetActorToken(tokens *TokenPair, profile *Profile, deviceTypeID string) (*A
          ActorAccessToken ActorToken `json:"actor_access_token"`
       } `json:"device_tokens"`
    }
-
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 
@@ -150,7 +149,7 @@ func CreateCodePair(deviceTypeID string) (*CodePair, error) {
          "domain":        "Device",
       },
    }
-   body, err := json.MarshalIndent(payload, "", " ")
+   body, err := json.Marshal(payload)
    if err != nil {
       return nil, err
    }
@@ -174,7 +173,7 @@ func CreateCodePair(deviceTypeID string) (*CodePair, error) {
 
    // Decode directly into our new struct type
    var result CodePair
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 
@@ -241,8 +240,7 @@ func GetPrimaryProfile(tokens *TokenPair, deviceTypeID string) (*Profile, error)
          } `json:"body"`
       } `json:"message"`
    }
-
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, fmt.Errorf("failed to decode response (status %d): %w", resp.StatusCode, err)
    }
 
@@ -312,6 +310,7 @@ func PollRegister(codes *CodePair, deviceTypeID string) (*TokenPair, error) {
       return nil, err
    }
    defer resp.Body.Close()
+
    var result struct {
       Response struct {
          Success struct {
@@ -325,7 +324,7 @@ func PollRegister(codes *CodePair, deviceTypeID string) (*TokenPair, error) {
          } `json:"error"`
       } `json:"response"`
    }
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
    if result.Response.Error.Code != "" {
@@ -380,8 +379,7 @@ func (t *TokenPair) Refresh() error {
       Error       string `json:"error"`
       ErrorDesc   string `json:"error_description"`
    }
-
-   if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return err
    }
 

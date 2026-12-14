@@ -2,7 +2,7 @@ package molotov
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "fmt"
    "io"
    "log"
@@ -11,7 +11,6 @@ import (
    "strings"
 )
 
-// search.go
 // DeviceID is the centralized value used for the x-device-id header across all requests.
 const DeviceID = "x-device-id"
 
@@ -67,12 +66,12 @@ func GetAsset(assetID string, signinResp *SigninResponse) (*AssetResponse, error
    }
 
    // Decode response
-   var assetResp AssetResponse
-   if err := json.NewDecoder(resp.Body).Decode(&assetResp); err != nil {
+   var result AssetResponse
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 
-   return &assetResp, nil
+   return &result, nil
 }
 
 func (*AssetResponse) CachePath() string {
@@ -135,7 +134,7 @@ func Search(query string, signinResp *SigninResponse) ([]SearchComponent, error)
    }
    defer resp.Body.Close()
 
-   var envelope struct {
+   var result struct {
       Error struct {
          Code      string `json:"code"`
          Message   string `json:"message"`
@@ -154,24 +153,23 @@ func Search(query string, signinResp *SigninResponse) ([]SearchComponent, error)
          } `json:"sections"`
       } `json:"content"`
    }
-
-   if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 
-   if envelope.Error.Code != "" {
+   if result.Error.Code != "" {
       return nil, fmt.Errorf("code: %s, message: %s, lc_message: %s",
-         envelope.Error.Code, envelope.Error.Message, envelope.Error.LcMessage)
+         result.Error.Code, result.Error.Message, result.Error.LcMessage)
    }
 
-   if len(envelope.Content.Sections) == 0 {
+   if len(result.Content.Sections) == 0 {
       return nil, fmt.Errorf("no sections found in response")
    }
 
    // Extract and flatten the slice of SearchComponent items
    var results []SearchComponent
 
-   for _, section := range envelope.Content.Sections {
+   for _, section := range result.Content.Sections {
       for _, comp := range section.Components {
          for _, action := range comp.Body.Actions.OnClick {
             // Only append the item if it actually contains the Movie tracking data
@@ -230,15 +228,14 @@ func Signin(username, password string) (*SigninResponse, error) {
       return nil, fmt.Errorf("signin failed with status: %d", resp.StatusCode)
    }
 
-   // Unwrap the "payload" envelope layer
-   var envelope struct {
+   var result struct {
       Payload SigninResponse `json:"payload"`
    }
-   if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
 
-   return &envelope.Payload, nil
+   return &result.Payload, nil
 }
 
 func (*SigninResponse) CachePath() string {
@@ -271,11 +268,5 @@ func (s *SigninResponse) Refresh() error {
 
    // Unlike the /signin endpoint, /refresh returns the tokens directly at the root.
    // Decoding directly into `s` clobbers the existing token values.
-   if err := json.NewDecoder(resp.Body).Decode(s); err != nil {
-      return err
-   }
-
-   return nil
+   return json.UnmarshalRead(resp.Body, s)
 }
-
-// molotov.go
