@@ -2,7 +2,7 @@ package main
 
 import (
    "41.neocities.org/claire"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "flag"
    "log"
@@ -24,12 +24,14 @@ func main() {
    }
 }
 
+// The tags are the format: v2 matches object names exactly, so every field
+// needs the same snake_case spelling import_path already used.
 type command struct {
    ImportPath string `json:"import_path"`
-   Input      string
-   Output     string
-   Repository string
-   Version    string
+   Input      string `json:"input"`
+   Output     string `json:"output"`
+   Repository string `json:"repository"`
+   Version    string `json:"version"`
 }
 
 func (c *command) do(name string) error {
