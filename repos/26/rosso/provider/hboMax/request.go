@@ -288,8 +288,8 @@ func (*Login) CachePath() string {
 type Playback struct {
    Drm struct {
       Schemes struct {
-         PlayReady *Scheme `json:"playready,case:ignore"`
-         Widevine  *Scheme `json:"widevine,case:ignore"`
+         PlayReady *Scheme `json:"playready"`
+         Widevine  *Scheme `json:"widevine"`
       } `json:"schemes"`
    } `json:"drm"`
    Errors   APIErrors `json:"errors"`

@@ -85,13 +85,13 @@ func get_client(target string, body []byte) (string, error) {
 }
 
 type Asset struct {
-   Title  string
+   Title  string `json:"title"`
    Images []struct {
-      Size string
-      Type string
-      Url  string
-   }
-   Id string
+      Size string `json:"size"`
+      Type string `json:"type"`
+      Url  string `json:"url"`
+   } `json:"images"`
+   Id string `json:"id"`
 }
 
 func (a *Asset) String() string {
@@ -112,12 +112,12 @@ func (a *Asset) String() string {
 }
 
 type Episode struct {
-   Desc   string
-   Id     string
+   Desc   string `json:"desc"`
+   Id     string `json:"id"`
    Params struct {
-      SeriesEpisode int
-   }
-   Title string
+      SeriesEpisode int `json:"seriesEpisode"`
+   } `json:"params"`
+   Title string `json:"title"`
 }
 
 func (e *Episode) String() string {
@@ -130,17 +130,17 @@ func (e *Episode) String() string {
 }
 
 type Login struct {
-   SsoToken string // this last one day
+   SsoToken string `json:"ssoToken"` // this last one day
 }
 
 type Player struct {
    Drm struct {
-      LicenseUrl string
-   }
+      LicenseUrl string `json:"licenseUrl"`
+   } `json:"drm"`
    Subtitles []struct {
-      Url string
-   }
-   Url string // MPD
+      Url string `json:"url"`
+   } `json:"subtitles"`
+   Url string `json:"url"` // MPD
 }
 
 func (*Player) CachePath() string {
@@ -157,8 +157,8 @@ func (p *Player) FetchWidevine(body []byte) ([]byte, error) {
 }
 
 type Session struct {
-   SsoToken string
-   Token    string // this last one hour
+   SsoToken string `json:"ssoToken"`
+   Token    string `json:"token"` // this last one hour
 }
 
 func FetchSession(ssoToken string) (*Session, error) {
@@ -209,7 +209,7 @@ func (s *Session) Episodes(tracking string, season int) ([]Episode, error) {
    defer resp.Body.Close()
 
    var result struct {
-      Assets []Episode
+      Assets []Episode `json:"assets"`
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
@@ -264,10 +264,10 @@ func (s *Session) Search(query string) ([]Asset, error) {
 
    var result struct {
       Collection []struct {
-         Assets []Asset
-         Label  string
-      }
-      Message string // 2026-05-30
+         Assets []Asset `json:"assets"`
+         Label  string  `json:"label"`
+      } `json:"collection"`
+      Message string `json:"message"` // 2026-05-30
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
@@ -284,7 +284,7 @@ func (s *Session) Search(query string) ([]Asset, error) {
 }
 
 type Ticket struct {
-   Ticket string
+   Ticket string `json:"ticket"`
 }
 
 func FetchTicket() (*Ticket, error) {

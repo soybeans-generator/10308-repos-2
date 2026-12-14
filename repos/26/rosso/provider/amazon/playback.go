@@ -217,9 +217,9 @@ type Resource struct {
       OfferCards []struct {
          OfferCardDecoration struct {
             TransactionDetail []struct {
-               Text string
-            }
-         }
+               Text string `json:"text"`
+            } `json:"transactionDetail"`
+         } `json:"offerCardDecoration"`
       } `json:"offerCards"`
    } `json:"primaryActions"`
    EntitlementMessaging EntitlementMessaging `json:"entitlementMessaging"`

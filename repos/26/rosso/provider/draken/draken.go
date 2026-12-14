@@ -177,8 +177,8 @@ func (*Login) CachePath() string {
 
 type Playback struct {
    Headers struct {
-      MaginePlayEntitlementId string `json:"Magine-Play-EntitlementId,case:ignore"`
-      MaginePlaySession       string `json:"Magine-Play-Session,case:ignore"`
+      MaginePlayEntitlementId string `json:"Magine-Play-EntitlementId"`
+      MaginePlaySession       string `json:"Magine-Play-Session"`
    } `json:"headers"`
    Playlist string `json:"playlist"` // MPD
 }

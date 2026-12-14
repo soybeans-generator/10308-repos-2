@@ -72,8 +72,8 @@ func do(req *http.Request) (*http.Response, error) {
 }
 
 type Cookie struct {
-   Name  string
-   Value string
+   Name  string `json:"name"`
+   Value string `json:"value"`
 }
 
 func GetPhpSessId() (*Cookie, error) {
@@ -105,12 +105,12 @@ func (c *Cookie) String() string {
 }
 
 type Stream struct {
-   Error string
+   Error string `json:"error"`
    Links []struct {
-      MimeType string
-      Url      string
-   }
-   NoAccess bool
+      MimeType string `json:"mimeType"`
+      Url      string `json:"url"`
+   } `json:"links"`
+   NoAccess bool `json:"noAccess"`
 }
 
 // must run login first
