@@ -68,11 +68,11 @@ func (c *client) do_content_id() error {
    if err != nil {
       return err
    }
-   content, err := device.GetContent(token, int(c.content_id))
+   content, err := token.GetContent(int(c.content_id))
    if err != nil {
       return err
    }
-   video := content.VideoResources[0]
+   video := content.PlayReady()
    manifest := maya.Manifest{Url: video.Manifest.Url}
    if err = manifest.HlsList(); err != nil {
       return err

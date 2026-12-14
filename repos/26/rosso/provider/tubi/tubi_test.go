@@ -10,6 +10,11 @@ var tests = []struct {
    {
       url:        "https://tubitv.com/movies/714654",
       resolution: "1080p",
+      drm:        true,
+   },
+   {
+      url:        "https://tubitv.com/movies/611324",
+      resolution: "720p",
       drm:        false,
    },
    {
