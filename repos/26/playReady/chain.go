@@ -1,4 +1,4 @@
-package playReady
+package playReady // chain.go
 
 import (
    "bytes"
@@ -274,5 +274,3 @@ func (c *Chain) GenerateLeaf(modelKey, signingKey, encryptKey *ecdsa.PrivateKey)
    c.Certificates = slices.Insert(c.Certificates, 0, unsignedCert)
    return nil
 }
-
-// chain.go

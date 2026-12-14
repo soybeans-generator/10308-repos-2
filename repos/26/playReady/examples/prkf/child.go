@@ -21,7 +21,7 @@ import (
    "bufio"
    "bytes"
    "encoding/hex"
-   "encoding/json"
+   "encoding/json/v2"
    "fmt"
    "io"
    "os"
@@ -31,11 +31,6 @@ import (
 
 // childEnv is the one variable a child is identified by: its value is a JSON childSpec.
 const childEnv = "PRKF_CHILD"
-
-// childEnc is the one writer. Encode appends the newline, and an *os.File write is a
-// syscall, so a row is out of the child before the next statement - including when the next
-// statement is the call that never returns.
-var childEnc = json.NewEncoder(os.Stdout)
 
 // selfPath and selfErr are resolved once at init: four drivers spawn children of themselves.
 var selfPath, selfErr = os.Executable()
@@ -118,9 +113,20 @@ func childMode() (ok bool, err error) {
    return true, nil
 }
 
-// emit prints one row. The only error Encode can return here is a write to a closed pipe,
-// which the parent already reports as a missing end row.
-func emit(r childRow) { _ = childEnc.Encode(r) }
+// emit prints one row: one Marshal, one unbuffered *os.File write. The write is a syscall, so
+// the row is out of the child before the next statement runs - including when the next
+// statement is the call that never returns. The newline is explicit because v2 has no Encoder
+// to append it.
+//
+// The only error either step can report is a write to a closed pipe, which the parent already
+// sees as a missing end row.
+func emit(r childRow) {
+   b, err := json.Marshal(r)
+   if err != nil {
+      return
+   }
+   _, _ = os.Stdout.Write(append(b, '\n'))
+}
 
 // ended reports whether the child got to its own last statement. It reads the parsed rows and
 // not stdout a second time: readRows has already dropped an unterminated final line, so a child
@@ -154,6 +160,10 @@ func isHex32(s string) bool { return len(s) == 0x40 && isHex(s) }
 //                      candidate, so it aborts the batch instead of being skipped
 //   k=loadfail  any    e why the module could not be patched
 //   k=end       any    last row; its absence means the child died in native code
+//
+// omitempty is kept, but note that v2's omitempty no longer omits a zero NUMBER: a row now
+// always carries "d":0/"f":0/"i":0/"h":0 where v1 left them out. Every reader treats an
+// absent field as zero, so the protocol is unchanged; use omitzero for the old sparse lines.
 type childRow struct {
    Kind string   `json:"k"`
    Desc uint32   `json:"d,omitempty"`

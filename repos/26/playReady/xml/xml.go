@@ -1,4 +1,4 @@
-package xml
+package xml // xml/xml.go
 
 import (
    "encoding/base64"
@@ -171,5 +171,3 @@ type WrmHeaderData struct {
    CustomAttributes *CustomAttributes `xml:"CUSTOMATTRIBUTES"` // 9c9media.com
    Kid              Bytes             `xml:"KID"`              // microsoft.com
 }
-
-// xml/xml.go

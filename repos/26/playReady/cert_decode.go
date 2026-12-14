@@ -1,4 +1,4 @@
-package playReady
+package playReady // cert_decode.go
 
 import (
    "bytes"
@@ -165,5 +165,3 @@ func (c *Certificate) verify(pubKey []byte) bool {
 
    return ecdsa.Verify(publicKey, signatureDigest[:], r, s)
 }
-
-// cert_decode.go

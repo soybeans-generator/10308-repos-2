@@ -1,4 +1,4 @@
-package playReady
+package playReady // cert_encode.go
 
 import "encoding/binary"
 
@@ -103,5 +103,3 @@ func (c *Certificate) encode() []byte {
 
    return append(data, raw...)
 }
-
-// cert_encode.go

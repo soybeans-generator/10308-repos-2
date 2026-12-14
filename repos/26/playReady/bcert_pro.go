@@ -1,4 +1,4 @@
-package playReady
+package playReady // bcert_pro.go
 
 import (
    "41.neocities.org/playReady/xml"
@@ -229,5 +229,3 @@ type UnknownRecord struct {
    Flags uint16
    Value []byte
 }
-
-// bcert_pro.go
