@@ -70,9 +70,9 @@ func RegisterDevice() (*Token, error) {
    var result struct {
       Data struct {
          RegisterDevice struct {
-            Token Token
-         }
-      }
+            Token Token `json:"token"`
+         } `json:"registerDevice"`
+      } `json:"data"`
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
@@ -81,24 +81,24 @@ func RegisterDevice() (*Token, error) {
 }
 
 type AuthenticateWithOtp struct {
-   ActionGrant string
+   ActionGrant string `json:"actionGrant"`
 }
 
 type Login struct {
    Account struct {
-      Profiles []Profile
-   }
+      Profiles []Profile `json:"profiles"`
+   } `json:"account"`
 }
 
 type LoginWithActionGrant struct {
    Account struct {
-      Profiles []Profile
-   }
+      Profiles []Profile `json:"profiles"`
+   } `json:"account"`
 }
 
 type Profile struct {
-   Name string
-   Id   string
+   Name string `json:"name"`
+   Id   string `json:"id"`
 }
 
 func (p *Profile) String() string {
@@ -111,7 +111,7 @@ func (p *Profile) String() string {
 }
 
 type RequestOtp struct {
-   Accepted bool
+   Accepted bool `json:"accepted"`
 }
 
 func (r *RequestOtp) String() string {
@@ -155,8 +155,8 @@ func (t *Token) AuthenticateWithOtp(email, passcode string) (*AuthenticateWithOt
 
    var result struct {
       Data struct {
-         AuthenticateWithOtp AuthenticateWithOtp
-      }
+         AuthenticateWithOtp AuthenticateWithOtp `json:"authenticateWithOtp"`
+      } `json:"data"`
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
@@ -199,13 +199,13 @@ func (t *Token) FetchLogin(email, password string) (*Login, error) {
 
    var result struct {
       Data struct {
-         Login Login
-      }
+         Login Login `json:"login"`
+      } `json:"data"`
       Extensions struct {
          Sdk struct {
-            Token Token
-         }
-      }
+            Token Token `json:"token"`
+         } `json:"sdk"`
+      } `json:"extensions"`
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
@@ -248,13 +248,13 @@ func (t *Token) LoginWithActionGrant(actionGrant string) (*LoginWithActionGrant,
 
    var result struct {
       Data struct {
-         LoginWithActionGrant LoginWithActionGrant
-      }
+         LoginWithActionGrant LoginWithActionGrant `json:"loginWithActionGrant"`
+      } `json:"data"`
       Extensions struct {
          Sdk struct {
-            Token Token
-         }
-      }
+            Token Token `json:"token"`
+         } `json:"sdk"`
+      } `json:"extensions"`
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
@@ -298,9 +298,9 @@ func (t *Token) Refresh() error {
    var result struct {
       Extensions struct {
          Sdk struct {
-            Token Token
-         }
-      }
+            Token Token `json:"token"`
+         } `json:"sdk"`
+      } `json:"extensions"`
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return err
@@ -343,8 +343,8 @@ func (t *Token) RequestOtp(email string) (*RequestOtp, error) {
 
    var result struct {
       Data struct {
-         RequestOtp RequestOtp
-      }
+         RequestOtp RequestOtp `json:"requestOtp"`
+      } `json:"data"`
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
@@ -388,9 +388,9 @@ func (t *Token) SwitchProfile(profileId string) error {
    var result struct {
       Extensions struct {
          Sdk struct {
-            Token Token
-         }
-      }
+            Token Token `json:"token"`
+         } `json:"sdk"`
+      } `json:"extensions"`
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return err

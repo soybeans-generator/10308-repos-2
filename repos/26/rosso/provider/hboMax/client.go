@@ -175,8 +175,8 @@ func (e APIErrors) Error() string {
 }
 
 type Cookie struct {
-   Name  string
-   Value string
+   Name  string `json:"name"`
+   Value string `json:"value"`
 }
 
 func (*Cookie) CachePath() string {

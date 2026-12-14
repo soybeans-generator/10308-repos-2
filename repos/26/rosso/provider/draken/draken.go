@@ -48,11 +48,11 @@ func FetchPlayableId(customId string) (string, error) {
          Viewer struct {
             ViewableCustomId *struct {
                DefaultPlayable struct {
-                  Id string
-               }
-            }
-         }
-      }
+                  Id string `json:"id"`
+               } `json:"defaultPlayable"`
+            } `json:"viewableCustomId"`
+         } `json:"viewer"`
+      } `json:"data"`
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return "", err
@@ -87,8 +87,8 @@ func setPlaybackHeaders(header http.Header) {
 }
 
 type Entitlement struct {
-   Error *Error
-   Token string
+   Error *Error `json:"error,omitempty"`
+   Token string `json:"token"`
 }
 
 func FetchEntitlement(loginToken, playableId string) (*Entitlement, error) {
@@ -118,7 +118,7 @@ func FetchEntitlement(loginToken, playableId string) (*Entitlement, error) {
 }
 
 type Error struct {
-   Message     string
+   Message     string `json:"message"`
    UserMessage string `json:"user_message"`
 }
 
@@ -132,8 +132,8 @@ func (e *Error) Error() string {
 }
 
 type Login struct {
-   Message string
-   Token   string
+   Message string `json:"message"`
+   Token   string `json:"token"`
 }
 
 func FetchLogin(identity, accessKey string) (*Login, error) {
@@ -177,10 +177,10 @@ func (*Login) CachePath() string {
 
 type Playback struct {
    Headers struct {
-      MaginePlayEntitlementId string `json:"Magine-Play-EntitlementId"`
-      MaginePlaySession       string `json:"Magine-Play-Session"`
-   }
-   Playlist string // MPD
+      MaginePlayEntitlementId string `json:"Magine-Play-EntitlementId,case:ignore"`
+      MaginePlaySession       string `json:"Magine-Play-Session,case:ignore"`
+   } `json:"headers"`
+   Playlist string `json:"playlist"` // MPD
 }
 
 func FetchPlayback(loginToken, playableId, entitlementId string) (*Playback, error) {

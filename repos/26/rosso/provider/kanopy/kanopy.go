@@ -50,8 +50,8 @@ type Caption struct {
 }
 
 type File struct {
-   Type string
-   Url  string
+   Type string `json:"type"`
+   Url  string `json:"url"`
 }
 
 type Login struct {
@@ -99,7 +99,7 @@ func (*Login) CachePath() string {
 }
 
 type Manifest struct {
-   Url            string
+   Url            string `json:"url"`
    ManifestType   string `json:"manifestType"`
    DrmType        string `json:"drmType"`
    StorageService string `json:"storageService"`
@@ -162,9 +162,9 @@ type PlayRequest struct {
 }
 
 type PlayResponse struct {
-   Captions  []Caption
-   Manifests []Manifest
-   PlayId    string
+   Captions  []Caption  `json:"captions"`
+   Manifests []Manifest `json:"manifests"`
+   PlayId    string     `json:"playId"`
 
    HttpCode     int    `json:"httpCode"`       // 2026-08-17: error status code from API
    ErrorMsgLong string `json:"error_msg_long"` // 2026-08-17: error description from API

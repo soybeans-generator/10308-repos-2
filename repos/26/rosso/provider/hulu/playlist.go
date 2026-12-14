@@ -81,7 +81,7 @@ func (p *Playlist) FetchPlayReady(body []byte) ([]byte, error) {
    }
    if resp.StatusCode != http.StatusOK {
       var result struct {
-         Message string
+         Message string `json:"message"`
       }
       err = json.Unmarshal(body, &result)
       if err != nil {

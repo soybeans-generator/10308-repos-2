@@ -51,7 +51,7 @@ func doPost(rawUrl string, headers map[string]string, body []byte) (*http.Respon
 
 type DeepLink struct {
    EabId   string `json:"eab_id"`
-   Message string
+   Message string `json:"message"`
 }
 
 type Details struct {
@@ -60,15 +60,15 @@ type Details struct {
          Entity struct {
             Bundle struct {
                EabId string `json:"eab_id"`
-            }
-         }
-      }
+            } `json:"bundle"`
+         } `json:"entity"`
+      } `json:"focus"`
    } `json:"vod_items"`
 }
 
 type Device struct {
    DeviceToken string `json:"device_token"`
-   Message     string // 2026-05-02
+   Message     string `json:"message"` // 2026-05-02
    UserToken   string `json:"user_token"`
 }
 
@@ -93,7 +93,7 @@ func FetchDevice(email, password string) (*Device, error) {
    defer resp.Body.Close()
 
    var result struct {
-      Data Device
+      Data Device `json:"data"`
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
@@ -145,7 +145,7 @@ func (d *Device) GetDetails(movie string) (*Details, error) {
    defer resp.Body.Close()
 
    var result struct {
-      Details Details
+      Details Details `json:"details"`
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err

@@ -37,9 +37,9 @@ func graphql_compact(data string) string {
 }
 
 type MediaFile struct {
-   Href          string // MPD
-   KeyServiceUrl string // DRM
-   Resolution    string
+   Href          string `json:"href"`          // MPD
+   KeyServiceUrl string `json:"keyServiceUrl"` // DRM
+   Resolution    string `json:"resolution"`
 }
 
 func (*MediaFile) CachePath() string {
@@ -61,12 +61,12 @@ func (m *MediaFile) FetchKeyService(body []byte) ([]byte, error) {
 }
 
 type Playlist struct {
-   Error    string
+   Error    string `json:"error"`
    Playlist struct {
       Video struct {
-         MediaFiles []MediaFile
-      }
-   }
+         MediaFiles []MediaFile `json:"mediaFiles"`
+      } `json:"video"`
+   } `json:"playlist"`
 }
 
 // FetchPlayReady fetches a playlist with PlayReady DRM requirements
@@ -137,13 +137,13 @@ func (p *Playlist) Get1080() (*MediaFile, error) {
 
 type Title struct {
    LatestAvailableVersion struct {
-      PlaylistUrl string
-   }
+      PlaylistUrl string `json:"playlistUrl"`
+   } `json:"latestAvailableVersion"`
    Series *struct {
-      SeriesNumber int
-   }
-   EpisodeNumber int
-   Title         string
+      SeriesNumber int `json:"seriesNumber"`
+   } `json:"series,omitempty"`
+   EpisodeNumber int    `json:"episodeNumber"`
+   Title         string `json:"title"`
 }
 
 func FetchTitles(legacyId string) ([]Title, error) {
@@ -177,8 +177,8 @@ func FetchTitles(legacyId string) ([]Title, error) {
 
    var result struct {
       Data struct {
-         Titles []Title
-      }
+         Titles []Title `json:"titles"`
+      } `json:"data"`
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err

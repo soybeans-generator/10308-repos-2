@@ -93,7 +93,7 @@ func authHeader(method, rawURL, token, scheme string, form url.Values) (string, 
 // Account is accountInfo's result: the account number that the cdn token URL
 // takes as a path segment. Cached because a cdn refresh can outlive the login.
 type Account struct {
-   Number string `xml:"number" json:"number"`
+   Number string `json:"number"`
 }
 
 // AccountInfo reads the account number the grant token belongs to. One request.
@@ -216,7 +216,7 @@ func Login(user, pass string) (*GrantResult, error) {
 // LoginResult is initData's result: the delegated token the cdn token and c-token
 // services accept. Cached because it outlives the grant.
 type LoginResult struct {
-   Token string `xml:"token" json:"token"`
+   Token string `json:"token"`
 }
 
 // InitData exchanges the grant token for the delegated one. One request.

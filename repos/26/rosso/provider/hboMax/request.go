@@ -41,32 +41,32 @@ func StRequest() (*Cookie, error) {
 // Entity represents a single unified node in the Max API response
 type Entity struct {
    Attributes struct {
-      Name          string
-      Alias         string
-      ShowType      string
-      VideoType     string
-      MaterialType  string
-      Description   string
-      SeasonNumber  int
-      EpisodeNumber int
-      AirDate       string
-   }
-   Id            string
+      Name          string `json:"name"`
+      Alias         string `json:"alias"`
+      ShowType      string `json:"showType"`
+      VideoType     string `json:"videoType"`
+      MaterialType  string `json:"materialType"`
+      Description   string `json:"description"`
+      SeasonNumber  int    `json:"seasonNumber"`
+      EpisodeNumber int    `json:"episodeNumber"`
+      AirDate       string `json:"airDate"`
+   } `json:"attributes"`
+   Id            string `json:"id"`
    Relationships struct {
       Edit struct {
-         Data Resource
-      }
+         Data Resource `json:"data"`
+      } `json:"edit"`
       Items struct {
-         Data []Resource
-      }
+         Data []Resource `json:"data"`
+      } `json:"items"`
       Show struct {
-         Data Resource
-      }
+         Data Resource `json:"data"`
+      } `json:"show"`
       Video struct {
-         Data Resource
-      }
-   }
-   Type string
+         Data Resource `json:"data"`
+      } `json:"video"`
+   } `json:"relationships"`
+   Type string `json:"type"`
 }
 
 func MovieRequest(token, movieId string) ([]*Entity, error) {
@@ -192,8 +192,8 @@ func (e *Entity) String() string {
 }
 
 type Initiate struct {
-   LinkingCode string
-   TargetUrl   string
+   LinkingCode string `json:"linkingCode"`
+   TargetUrl   string `json:"targetUrl"`
 }
 
 func InitiateRequest(st *Cookie, market string) (*Initiate, error) {
@@ -224,8 +224,8 @@ func InitiateRequest(st *Cookie, market string) (*Initiate, error) {
 
    var result struct {
       Data struct {
-         Attributes Initiate
-      }
+         Attributes Initiate `json:"attributes"`
+      } `json:"data"`
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
@@ -243,7 +243,7 @@ func (i *Initiate) String() string {
 }
 
 type Login struct {
-   Token string
+   Token string `json:"token"`
 }
 
 // you must
@@ -288,27 +288,27 @@ func (*Login) CachePath() string {
 type Playback struct {
    Drm struct {
       Schemes struct {
-         PlayReady *Scheme
-         Widevine  *Scheme
-      }
-   }
+         PlayReady *Scheme `json:"playready,case:ignore"`
+         Widevine  *Scheme `json:"widevine,case:ignore"`
+      } `json:"schemes"`
+   } `json:"drm"`
    Errors   APIErrors `json:"errors"`
    Fallback struct {
       Manifest struct {
-         Url string // _fallback.mpd:1080p, .mpd:4K
-      }
-   }
+         Url string `json:"url"` // _fallback.mpd:1080p, .mpd:4K
+      } `json:"manifest"`
+   } `json:"fallback"`
    Manifest struct {
-      Url string // 1080p
-   }
+      Url string `json:"url"` // 1080p
+   } `json:"manifest"`
 }
 
 // Resource represents a relationship pointer in the JSON:API graph
 type Resource struct {
-   Id   string
-   Type string
+   Id   string `json:"id"`
+   Type string `json:"type"`
 }
 
 type Scheme struct {
-   LicenseUrl string
+   LicenseUrl string `json:"licenseUrl"`
 }
