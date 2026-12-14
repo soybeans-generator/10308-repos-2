@@ -2,7 +2,7 @@ package main // youtube.go
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "io"
@@ -73,11 +73,12 @@ func fetchVisitorID() (string, error) {
    if !ok {
       return "", errors.New("ytcfg block not found")
    }
-   var cfg ytConfig
-   if err := json.NewDecoder(bytes.NewReader(rest)).Decode(&cfg); err != nil {
+
+   var result ytConfig
+   if err = json.Unmarshal(rest, &result); err != nil {
       return "", fmt.Errorf("decode ytcfg: %w", err)
    }
-   raw := cfg.Context.Client.VisitorData
+   raw := result.Context.Client.VisitorData
    if raw == "" {
       return "", errors.New("no visitor data in ytcfg")
    }

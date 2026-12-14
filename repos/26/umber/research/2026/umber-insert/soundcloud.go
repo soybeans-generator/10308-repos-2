@@ -1,7 +1,7 @@
 package main // soundcloud.go
 
 import (
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "net/http"
@@ -83,19 +83,21 @@ func checkStream(item *scTrack) error {
    return errors.New("no progressive mp3 transcoding")
 }
 
+// Every field is tagged: v2 matches JSON names case-sensitively, so an
+// untagged Kind would look for "Kind" and never see "kind".
 type scTrack struct {
    ArtworkURL  string    `json:"artwork_url"`
    DisplayDate time.Time `json:"display_date"`
-   Kind        string
-   Policy      string
-   Title       string
+   Kind        string    `json:"kind"`
+   Policy      string    `json:"policy"`
+   Title       string    `json:"title"`
    User        struct {
       AvatarURL string `json:"avatar_url"`
-      Username  string
-   }
+      Username  string `json:"username"`
+   } `json:"user"`
    Media struct {
       Transcodings []scTranscoding `json:"transcodings"`
-   }
+   } `json:"media"`
 }
 
 func resolveTrack(address string) (*scTrack, error) {
@@ -114,20 +116,16 @@ func resolveTrack(address string) (*scTrack, error) {
       return nil, err
    }
    defer resp.Body.Close()
-
-   switch resp.StatusCode {
-   case http.StatusOK:
-   case http.StatusUnauthorized, http.StatusForbidden:
-      return nil, fmt.Errorf("resolve: %s (client_id rejected; SoundCloud probably rotated it)", resp.Status)
-   default:
+   
+   if resp.StatusCode != http.StatusOK {
       return nil, fmt.Errorf("resolve: %s", resp.Status)
    }
-
-   var item scTrack
-   if err := json.NewDecoder(resp.Body).Decode(&item); err != nil {
+   
+   var result scTrack
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, fmt.Errorf("decode resolve answer: %w", err)
    }
-   return &item, nil
+   return &result, nil
 }
 
 type scTranscoding struct {
@@ -135,5 +133,5 @@ type scTranscoding struct {
    Format  struct {
       Protocol string `json:"protocol"`
       MimeType string `json:"mime_type"`
-   }
+   } `json:"format"`
 }

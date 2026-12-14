@@ -1,7 +1,7 @@
 package main // main.go
 
 import (
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "flag"
    "fmt"
@@ -224,7 +224,7 @@ func run(inputFile, outputDir string, threads int, maxETA time.Duration) error {
 }
 
 func saveConfig(path string, cfg *Config) error {
-   data, err := json.MarshalIndent(cfg, "", "  ")
+   data, err := json.Marshal(cfg)
    if err != nil {
       return fmt.Errorf("encode config: %w", err)
    }
@@ -264,7 +264,7 @@ type Record struct {
    URL     string
    Artwork string
    Added   int64
-   Year    int
+   Year    int64
 }
 
 func loadRecords(path string) ([]Record, error) {
@@ -279,26 +279,20 @@ func loadRecords(path string) ([]Record, error) {
    return records, nil
 }
 
+// UnmarshalJSON relies on v2's exact-length rule for Go arrays, so a
+// malformed A is reported as a SemanticError pointing at "/A".
 func (r *Record) UnmarshalJSON(data []byte) error {
    var raw struct {
-      A []json.RawMessage `json:"A"`
-      B []string          `json:"B"`
+      A [2]int64 `json:"A"`
+      B []string `json:"B"`
    }
    if err := json.Unmarshal(data, &raw); err != nil {
       return err
    }
-   if len(raw.A) != 2 {
-      return fmt.Errorf("field A: got %d values, want 2", len(raw.A))
-   }
    if len(raw.B) < 3 {
       return fmt.Errorf("field B: got %d values, want at least 3", len(raw.B))
    }
-   if err := json.Unmarshal(raw.A[0], &r.Added); err != nil {
-      return fmt.Errorf("field A[0]: %w", err)
-   }
-   if err := json.Unmarshal(raw.A[1], &r.Year); err != nil {
-      return fmt.Errorf("field A[1]: %w", err)
-   }
+   r.Added, r.Year = raw.A[0], raw.A[1]
    r.Author, r.Title, r.URL = raw.B[0], raw.B[1], raw.B[2]
    if len(raw.B) > 3 {
       r.Artwork = raw.B[3]

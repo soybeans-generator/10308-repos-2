@@ -2,7 +2,7 @@ package main // youtube.go
 
 import (
    "bytes"
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "io"
@@ -112,7 +112,7 @@ func fetchVisitorID() (string, error) {
       Context struct {
          Client struct {
             VisitorData string `json:"visitorData"`
-         }
+         } `json:"client"`
       } `json:"INNERTUBE_CONTEXT"`
    }
    if err := json.Unmarshal(payload, &cfg); err != nil {
@@ -184,21 +184,23 @@ func objectAfter(data, marker []byte) ([]byte, error) {
    return nil, errors.New("no closing brace for the object")
 }
 
+// The player response uses camelCase names; v2 matches names exactly, so
+// leaving these fields untagged would silently decode into zero values.
 type playerResponse struct {
    Microformat struct {
       PlayerMicroformatRenderer struct {
-         PublishDate time.Time
-      }
-   }
+         PublishDate time.Time `json:"publishDate"`
+      } `json:"playerMicroformatRenderer"`
+   } `json:"microformat"`
    PlayabilityStatus struct {
-      Status string
-      Reason string
-   }
+      Status string `json:"status"`
+      Reason string `json:"reason"`
+   } `json:"playabilityStatus"`
    VideoDetails struct {
-      Author           string
-      ShortDescription string
-      Title            string
-   }
+      Author           string `json:"author"`
+      ShortDescription string `json:"shortDescription"`
+      Title            string `json:"title"`
+   } `json:"videoDetails"`
 }
 
 func fetchPlayer(videoID, visitorID string) (*playerResponse, error) {
@@ -232,13 +234,13 @@ func fetchPlayer(videoID, visitorID string) (*playerResponse, error) {
       return nil, fmt.Errorf("player request: %s", resp.Status)
    }
 
-   var info playerResponse
-   if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
+   var result playerResponse
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, fmt.Errorf("decode player response: %w", err)
    }
-   if st := info.PlayabilityStatus; st.Status == "LOGIN_REQUIRED" &&
+   if st := result.PlayabilityStatus; st.Status == "LOGIN_REQUIRED" &&
       strings.Contains(st.Reason, "not a bot") {
       return nil, fmt.Errorf("%w (%s: %s)", errVisitorExpired, st.Status, st.Reason)
    }
-   return &info, nil
+   return &result, nil
 }

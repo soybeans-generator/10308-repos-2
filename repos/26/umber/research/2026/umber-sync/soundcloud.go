@@ -1,7 +1,7 @@
 package main // soundcloud.go
 
 import (
-   "encoding/json"
+   "encoding/json/v2"
    "errors"
    "fmt"
    "net/http"
@@ -56,16 +56,16 @@ func transcodingURL(endpoint string) (string, error) {
       return "", fmt.Errorf("transcoding endpoint: %s", resp.Status)
    }
 
-   var out struct {
+   var result struct {
       URL string `json:"url"`
    }
-   if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return "", err
    }
-   if out.URL == "" {
+   if result.URL == "" {
       return "", errors.New("no stream URL from transcoding endpoint")
    }
-   return out.URL, nil
+   return result.URL, nil
 }
 
 type soundcloudTrack struct {
@@ -98,11 +98,11 @@ func resolveTrack(address string) (*soundcloudTrack, error) {
       return nil, fmt.Errorf("resolve: %s", resp.Status)
    }
 
-   var track soundcloudTrack
-   if err := json.NewDecoder(resp.Body).Decode(&track); err != nil {
+   var result soundcloudTrack
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
-   return &track, nil
+   return &result, nil
 }
 
 type soundcloudTranscoding struct {
