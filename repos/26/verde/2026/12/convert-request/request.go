@@ -3,14 +3,22 @@ package main
 import (
    "bufio"
    "bytes"
+   _ "embed"
    "encoding/json/jsontext"
+   "flag"
    "fmt"
+   "go/format"
    "io"
+   "log"
    "net/url"
    "os"
    "strconv"
    "strings"
+   "text/template"
 )
+
+//go:embed request.tmpl
+var goCodeTemplate string
 
 // containsControl reports whether s contains any byte that is unsafe to
 // embed verbatim in a Go raw string literal. Newlines and tabs are allowed
@@ -29,6 +37,25 @@ func containsControl(s string) bool {
    return false
 }
 
+func generateGoFile(data *RequestData, outputPath string) error {
+   tmpl, err := template.New("request.tmpl").Parse(goCodeTemplate)
+   if err != nil {
+      return err
+   }
+
+   var buf bytes.Buffer
+   if err = tmpl.Execute(&buf, data); err != nil {
+      return err
+   }
+
+   formattedCode, err := format.Source(buf.Bytes())
+   if err != nil {
+      formattedCode = buf.Bytes()
+   }
+
+   return os.WriteFile(outputPath, formattedCode, 0644)
+}
+
 // goStringLiteral returns a Go string literal for s.
 // It prefers a raw string literal (backticks) for readability when s
 // contains no backticks and no problematic control characters; otherwise
@@ -38,6 +65,31 @@ func goStringLiteral(s string) string {
       return "`" + s + "`"
    }
    return strconv.Quote(s)
+}
+
+func main() {
+   inputFile := flag.String("in", "", "Input HTTP request text file (required)")
+   indentJSON := flag.Bool("indent", false, "Pretty-print/indent the JSON body")
+   forceForm := flag.Bool("form", false, "Force treating the body as a form-encoded query string (key=value&...)")
+
+   flag.Parse()
+
+   if *inputFile == "" {
+      flag.Usage()
+      os.Exit(1)
+   }
+
+   reqData, err := parseRawRequest(*inputFile, *indentJSON, *forceForm)
+   if err != nil {
+      log.Fatalf("Error parsing request: %v", err)
+   }
+
+   outputFile := *inputFile + ".go"
+   if err = generateGoFile(reqData, outputFile); err != nil {
+      log.Fatalf("Error generating file: %v", err)
+   }
+
+   log.Printf("Success: Generated Go code written to %s\n", outputFile)
 }
 
 type Cookie struct {
@@ -194,9 +246,10 @@ func parseRawRequest(filename string, indentBody, forceForm bool) (*RequestData,
       bodyStr := bodyBytes.String()
       if indentBody {
          body := jsontext.Value(bodyBytes.Bytes())
-         if err := body.Indent(jsontext.WithIndent("\t")); err == nil {
-            bodyStr = string(body)
+         if err := body.Indent(jsontext.WithIndent(" ")); err != nil {
+            return nil, fmt.Errorf("failed to indent JSON body: %w", err)
          }
+         bodyStr = string(body)
       }
       reqData.Body = goStringLiteral(bodyStr)
    }

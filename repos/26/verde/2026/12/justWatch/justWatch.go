@@ -3,6 +3,7 @@ package main // justWatch.go
 import (
    _ "embed"
    "encoding/json/v2"
+   "fmt"
    "net/url"
 )
 
@@ -156,19 +157,24 @@ type Content struct {
    HrefLangTags []HrefLangTag `json:"href_lang_tags"`
 }
 
-func (c *Content) Fetch(path string) error {
+// FetchContent returns the href-lang tags the API knows for path.
+func FetchContent(path string) (*Content, error) {
    query := url.Values{}
    query.Set("path", path)
    body, err := get("/content/urls", query)
    if err != nil {
-      return err
+      return nil, fmt.Errorf("content/urls %s: %w", path, err)
    }
-   return json.Unmarshal(body, c)
+   var content Content
+   if err := json.Unmarshal(body, &content); err != nil {
+      return nil, fmt.Errorf("decode content/urls %s: %w", path, err)
+   }
+   return &content, nil
 }
 
 type EnrichedOffer struct {
-   Locale *Locale
-   Offer  *Offer
+   Locale *Locale `json:"locale"`
+   Offer  *Offer  `json:"offer"`
 }
 
 type HrefLangTag struct {
@@ -177,23 +183,11 @@ type HrefLangTag struct {
 }
 
 func (h *HrefLangTag) Offers(locale *Locale) ([]Offer, error) {
-   data, err := graphql(getUrlTitleDetails, map[string]string{
+   reply, err := graphql[titleDetailsReply](getUrlTitleDetails, map[string]string{
       "country":  locale.Country,
       "fullPath": h.Href,
    })
    if err != nil {
-      return nil, err
-   }
-   // v2 matches object names exactly, so the GraphQL member names have to be
-   // spelled out; the v1 package matched these case-insensitively.
-   var reply struct {
-      URL struct {
-         Node struct {
-            Offers []Offer `json:"offers"`
-         } `json:"node"`
-      } `json:"url"`
-   }
-   if err := json.Unmarshal(data, &reply); err != nil {
       return nil, err
    }
    return reply.URL.Node.Offers, nil
@@ -220,4 +214,15 @@ type Offer struct {
    ElementCount     int    `json:"elementCount"`
    MonetizationType string `json:"monetizationType"`
    StandardWebUrl   string `json:"standardWebUrl"`
+}
+
+// titleDetailsReply mirrors the shape of the GetUrlTitleDetails query. v2
+// matches member names exactly, so the GraphQL names have to be spelled out;
+// the v1 package matched them case-insensitively.
+type titleDetailsReply struct {
+   URL struct {
+      Node struct {
+         Offers []Offer `json:"offers"`
+      } `json:"node"`
+   } `json:"url"`
 }
