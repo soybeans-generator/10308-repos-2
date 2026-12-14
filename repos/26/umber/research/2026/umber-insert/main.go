@@ -1,9 +1,9 @@
 package main // main.go
 
 import (
-   "bytes"
    "cmp"
-   "encoding/json"
+   "encoding/json/jsontext"
+   "encoding/json/v2"
    "errors"
    "flag"
    "fmt"
@@ -106,7 +106,7 @@ func saveConfig(path string, cfg *config) error {
    if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
       return fmt.Errorf("create config dir: %w", err)
    }
-   raw, err := json.MarshalIndent(cfg, "", "  ")
+   raw, err := json.Marshal(cfg)
    if err != nil {
       return err
    }
@@ -114,15 +114,12 @@ func saveConfig(path string, cfg *config) error {
 }
 
 func saveSongs(path string, songs []*song) error {
-   var buf bytes.Buffer
-   enc := json.NewEncoder(&buf)
-   enc.SetEscapeHTML(false)
-   enc.SetIndent("", " ")
-   if err := enc.Encode(songs); err != nil {
+   raw, err := json.Marshal(songs, jsontext.WithIndent(" "))
+   if err != nil {
       return err
    }
    log.Printf("writing %s", path)
-   return os.WriteFile(path, buf.Bytes(), 0o644)
+   return os.WriteFile(path, raw, 0o644)
 }
 
 func sortNewestFirst(songs []*song) {
