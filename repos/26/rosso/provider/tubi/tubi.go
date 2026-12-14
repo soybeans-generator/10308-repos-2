@@ -9,7 +9,6 @@ import (
    "encoding/hex"
    "encoding/json/v2"
    "errors"
-   "fmt"
    "io"
    "log"
    "net/http"
@@ -17,6 +16,8 @@ import (
    "strconv"
    "time"
 )
+
+const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
 
 func AcquireLicense(server *LicenseServer, body []byte) ([]byte, error) {
    req, err := http.NewRequest("POST", server.Url, bytes.NewReader(body))
@@ -43,49 +44,13 @@ func AcquireLicense(server *LicenseServer, body []byte) ([]byte, error) {
    return data, nil
 }
 
-// deviceToken exchanges the signing key for an anonymous access token.
-func deviceToken(deviceId, verifier, id string, key []byte) (string, error) {
-   body, err := json.Marshal(map[string]string{
-      "verifier":  verifier,
-      "id":        id,
-      "platform":  "web",
-      "device_id": deviceId,
-   })
-   if err != nil {
+// NewVerifier returns the client nonce that ties the two handshake requests together.
+func NewVerifier() (string, error) {
+   var v [16]byte
+   if _, err := rand.Read(v[:]); err != nil {
       return "", err
    }
-
-   req, err := http.NewRequest("POST", signedTokenUrl(key, body, time.Now()), bytes.NewReader(body))
-   if err != nil {
-      return "", err
-   }
-   req.Header.Set("Content-Type", "application/json")
-   req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0")
-
-   resp, err := do(req)
-   if err != nil {
-      return "", err
-   }
-   defer resp.Body.Close()
-
-   data, err := io.ReadAll(resp.Body)
-   if err != nil {
-      return "", err
-   }
-   if resp.StatusCode < 200 || resp.StatusCode > 299 {
-      return "", errors.New(resp.Status + ": " + string(data))
-   }
-
-   var out struct {
-      AccessToken string `json:"access_token"`
-   }
-   if err := json.Unmarshal(data, &out); err != nil {
-      return "", err
-   }
-   if out.AccessToken == "" {
-      return "", errors.New("tubi: empty access token")
-   }
-   return out.AccessToken, nil
+   return hex.EncodeToString(v[:]), nil
 }
 
 func do(req *http.Request) (*http.Response, error) {
@@ -123,84 +88,12 @@ func signedTokenUrl(key, body []byte, now time.Time) string {
    return "https://account.production-public.tubi.io" + path + "?" + q.Encode()
 }
 
-// signingKey registers the anonymous device and returns the key id and the
-// base64 HMAC key.
-func signingKey(deviceId, challenge string) (string, string, error) {
-   body, err := json.Marshal(map[string]string{
-      "challenge": challenge,
-      "version":   "1.0.0",
-      "platform":  "web",
-      "device_id": deviceId,
-   })
-   if err != nil {
-      return "", "", err
-   }
-
-   req, err := http.NewRequest("POST", "https://account.production-public.tubi.io/device/anonymous/signing_key", bytes.NewReader(body))
-   if err != nil {
-      return "", "", err
-   }
-   req.Header.Set("Content-Type", "application/json")
-   req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0")
-
-   resp, err := do(req)
-   if err != nil {
-      return "", "", err
-   }
-   defer resp.Body.Close()
-
-   data, err := io.ReadAll(resp.Body)
-   if err != nil {
-      return "", "", err
-   }
-   if resp.StatusCode < 200 || resp.StatusCode > 299 {
-      return "", "", errors.New(resp.Status + ": " + string(data))
-   }
-
-   var out struct {
-      Id  string `json:"id"`
-      Key string `json:"key"`
-   }
-   if err := json.Unmarshal(data, &out); err != nil {
-      return "", "", err
-   }
-   return out.Id, out.Key, nil
-}
-
 type ContentResponse struct {
    VideoResources []VideoResource `json:"video_resources"`
 }
 
-func GetContent(contentId int) (*ContentResponse, error) {
-   var u [16]byte
-   if _, err := rand.Read(u[:]); err != nil {
-      return nil, err
-   }
-   u[6] = u[6]&0x0f | 0x40
-   u[8] = u[8]&0x3f | 0x80
-   deviceId := fmt.Sprintf("%x-%x-%x-%x-%x", u[0:4], u[4:6], u[6:8], u[8:10], u[10:16])
-
-   var v [16]byte
-   if _, err := rand.Read(v[:]); err != nil {
-      return nil, err
-   }
-   verifier := hex.EncodeToString(v[:])
-   sum := sha256.Sum256([]byte(verifier))
-   challenge := base64.URLEncoding.EncodeToString(sum[:])
-
-   id, keyBase64, err := signingKey(deviceId, challenge)
-   if err != nil {
-      return nil, err
-   }
-   key, err := base64.StdEncoding.DecodeString(keyBase64)
-   if err != nil {
-      return nil, err
-   }
-   token, err := deviceToken(deviceId, verifier, id, key)
-   if err != nil {
-      return nil, err
-   }
-
+// GetContent fetches the content record. One GET.
+func GetContent(tok *Token, deviceId string, contentId int) (*ContentResponse, error) {
    target := "https://content-cdn.production-public.tubi.io/api/v3/content?" + url.Values{
       "app_id":                    {"tubitv"},
       "platform":                  {"web"},
@@ -222,10 +115,10 @@ func GetContent(contentId int) (*ContentResponse, error) {
    if err != nil {
       return nil, err
    }
-   req.Header.Set("Authorization", "Bearer "+token)
+   req.Header.Set("Authorization", "Bearer "+tok.AccessToken)
    req.Header.Set("Accept-Version", "~5.0.0")
    req.Header.Set("X-Capability", `{"content_types":["se"]}`)
-   req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0")
+   req.Header.Set("User-Agent", userAgent)
 
    resp, err := do(req)
    if err != nil {
@@ -264,6 +157,106 @@ func (*LicenseServer) CachePath() string {
 
 type Manifest struct {
    Url string `json:"url"`
+}
+
+type SigningKey struct {
+   Id  string `json:"id"`
+   Key string `json:"key"`
+}
+
+// RequestSigningKey registers the anonymous device. One POST.
+func RequestSigningKey(deviceId, verifier string) (*SigningKey, error) {
+   sum := sha256.Sum256([]byte(verifier))
+   challenge := base64.URLEncoding.EncodeToString(sum[:])
+
+   body, err := json.Marshal(map[string]string{
+      "challenge": challenge,
+      "version":   "1.0.0",
+      "platform":  "web",
+      "device_id": deviceId,
+   })
+   if err != nil {
+      return nil, err
+   }
+
+   req, err := http.NewRequest("POST", "https://account.production-public.tubi.io/device/anonymous/signing_key", bytes.NewReader(body))
+   if err != nil {
+      return nil, err
+   }
+   req.Header.Set("Content-Type", "application/json")
+   req.Header.Set("User-Agent", userAgent)
+
+   resp, err := do(req)
+   if err != nil {
+      return nil, err
+   }
+   defer resp.Body.Close()
+
+   data, err := io.ReadAll(resp.Body)
+   if err != nil {
+      return nil, err
+   }
+   if resp.StatusCode < 200 || resp.StatusCode > 299 {
+      return nil, errors.New(resp.Status + ": " + string(data))
+   }
+
+   var out SigningKey
+   if err := json.Unmarshal(data, &out); err != nil {
+      return nil, err
+   }
+   return &out, nil
+}
+
+type Token struct {
+   AccessToken string `json:"access_token"`
+}
+
+// RequestToken exchanges the signing key for an access token. One POST.
+func RequestToken(sk *SigningKey, deviceId, verifier string) (*Token, error) {
+   body, err := json.Marshal(map[string]string{
+      "verifier":  verifier,
+      "id":        sk.Id,
+      "platform":  "web",
+      "device_id": deviceId,
+   })
+   if err != nil {
+      return nil, err
+   }
+
+   key, err := base64.StdEncoding.DecodeString(sk.Key)
+   if err != nil {
+      return nil, err
+   }
+
+   req, err := http.NewRequest("POST", signedTokenUrl(key, body, time.Now()), bytes.NewReader(body))
+   if err != nil {
+      return nil, err
+   }
+   req.Header.Set("Content-Type", "application/json")
+   req.Header.Set("User-Agent", userAgent)
+
+   resp, err := do(req)
+   if err != nil {
+      return nil, err
+   }
+   defer resp.Body.Close()
+
+   data, err := io.ReadAll(resp.Body)
+   if err != nil {
+      return nil, err
+   }
+   if resp.StatusCode < 200 || resp.StatusCode > 299 {
+      return nil, errors.New(resp.Status + ": " + string(data))
+   }
+
+   var out Token
+   if err := json.Unmarshal(data, &out); err != nil {
+      return nil, err
+   }
+   if out.AccessToken == "" {
+      return nil, errors.New("tubi: empty access token")
+   }
+   return &out, nil
 }
 
 type VideoResource struct {
