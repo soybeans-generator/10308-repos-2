@@ -35,6 +35,22 @@ func downloadHls(playlist *hls.MasterPlaylist, streamId int, headers map[string]
       return err
    }
 
+   job := &downloadJob{
+      outputFileNameBase: strconv.Itoa(streamId),
+      info:               info,
+      fetchKey:           fetchKey,
+   }
+
+   // Byte-range HLS names one resource for every segment, so the whole stream
+   // is a single request, the same way DASH SegmentBase is.
+   if single := singleHlsSource(media); single != nil && info.IsFmp4 {
+      job.single = &segment{url: single, headers: headers}
+      job.fetchInit = func() ([]byte, error) {
+         return fetchHlsInit(media, headers)
+      }
+      return orchestrateDownload(job)
+   }
+
    segments := make([]segment, len(media.Segments))
    for i, entry := range media.Segments {
       segments[i] = segment{url: entry.Uri, headers: headers}
@@ -42,19 +58,29 @@ func downloadHls(playlist *hls.MasterPlaylist, streamId int, headers map[string]
 
    var initData []byte
    if info.IsFmp4 && media.Map != nil {
-      initData, _, err = fetchData(media.Map, headers, true)
+      initData, err = fetchHlsInit(media, headers)
       if err != nil {
          return fmt.Errorf("fetch HLS initialization segment: %w", err)
       }
    }
 
-   return orchestrateDownload(&downloadJob{
-      outputFileNameBase: strconv.Itoa(streamId),
-      info:               info,
-      allRequests:        segments,
-      initSegmentData:    initData,
-      fetchKey:           fetchKey,
-   })
+   job.initSegmentData = initData
+   job.allRequests = segments
+   return orchestrateDownload(job)
+}
+
+// fetchHlsInit fetches the initialization segment when it is its own resource.
+// A map at the segment URL is already part of the stream, so there is nothing
+// separate to fetch.
+func fetchHlsInit(media *hls.MediaPlaylist, headers map[string]string) ([]byte, error) {
+   if media.Map == nil || len(media.Segments) == 0 {
+      return nil, nil
+   }
+   if media.Map.String() == media.Segments[0].Uri.String() {
+      return nil, nil
+   }
+   data, _, err := fetchData(media.Map, headers, true)
+   return data, err
 }
 
 // hlsStreamUrl returns the URI of the variant or rendition with streamId.
@@ -88,6 +114,28 @@ func listStreamsHls(playlist *hls.MasterPlaylist) error {
    }
    printStreams(streams)
    return nil
+}
+
+// singleHlsSource returns the one URL every segment shares, or nil when they
+// are separate resources. A map elsewhere means the stream is not
+// self-contained, so it does not qualify.
+func singleHlsSource(media *hls.MediaPlaylist) *url.URL {
+   if len(media.Segments) == 0 {
+      return nil
+   }
+   first := media.Segments[0].Uri
+   if first == nil {
+      return nil
+   }
+   if media.Map != nil && media.Map.String() != first.String() {
+      return nil
+   }
+   for _, segment := range media.Segments[1:] {
+      if segment.Uri == nil || segment.Uri.String() != first.String() {
+         return nil
+      }
+   }
+   return first
 }
 
 // detectHlsType derives the extension and container type from the first

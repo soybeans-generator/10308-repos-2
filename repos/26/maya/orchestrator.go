@@ -8,6 +8,7 @@ import (
    "log"
    "net/url"
    "os"
+   "strings"
 
    "41.neocities.org/playReady"
    "41.neocities.org/sofia"
@@ -32,7 +33,7 @@ func orchestrateDownload(job *downloadJob) error {
       log.Println("press q (then Enter) to stop the download cleanly and save resume state")
    }
 
-   outputName := job.outputFileNameBase + job.info.Extension
+   outputName := outputFileName(job.outputFileNameBase, job.info.Extension)
    file, state, err := openOutput(outputName)
    if err != nil {
       return err
@@ -159,6 +160,14 @@ func orchestrateDownload(job *downloadJob) error {
       return nil
    }
    return fmt.Errorf("%w; resume state saved, run again to resume", runErr)
+}
+
+// outputFileName builds the output file name in the working directory. A
+// stream ID taken from a manifest may contain slashes; they become
+// underscores, so the download can neither create a directory nor write
+// outside the working directory.
+func outputFileName(base, extension string) string {
+   return strings.ReplaceAll(base, "/", "_") + extension
 }
 
 // readStoppedMoov reads the moov that a stop appended after the media data
