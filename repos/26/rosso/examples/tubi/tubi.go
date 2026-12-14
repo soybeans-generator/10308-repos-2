@@ -56,7 +56,19 @@ func (c *client) do() error {
 }
 
 func (c *client) do_content_id() error {
-   content, err := tubi.GetContent(int(c.content_id))
+   device, err := tubi.NewDevice()
+   if err != nil {
+      return err
+   }
+   signingKey, err := device.RequestSigningKey()
+   if err != nil {
+      return err
+   }
+   token, err := device.RequestToken(signingKey)
+   if err != nil {
+      return err
+   }
+   content, err := device.GetContent(token, int(c.content_id))
    if err != nil {
       return err
    }
@@ -77,12 +89,9 @@ func (c *client) do_hls_id() error {
    if err != nil {
       return err
    }
-   license := func(body []byte) ([]byte, error) {
-      return tubi.AcquireLicense(&server, body)
-   }
    return manifest.HlsDownload(int(c.hls_id), &maya.Options{
       Device:  string(c.PlayReady),
       Drm:     maya.DrmPlayReady,
-      License: license,
+      License: server.AcquireLicense,
    })
 }

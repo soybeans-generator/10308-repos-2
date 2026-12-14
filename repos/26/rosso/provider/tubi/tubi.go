@@ -9,6 +9,7 @@ import (
    "encoding/hex"
    "encoding/json/v2"
    "errors"
+   "fmt"
    "io"
    "log"
    "net/http"
@@ -18,40 +19,6 @@ import (
 )
 
 const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
-
-func AcquireLicense(server *LicenseServer, body []byte) ([]byte, error) {
-   req, err := http.NewRequest("POST", server.Url, bytes.NewReader(body))
-   if err != nil {
-      return nil, err
-   }
-   if server.AuthHeaderKey != "" {
-      req.Header.Set(server.AuthHeaderKey, server.AuthHeaderValue)
-   }
-
-   resp, err := do(req)
-   if err != nil {
-      return nil, err
-   }
-   defer resp.Body.Close()
-
-   data, err := io.ReadAll(resp.Body)
-   if err != nil {
-      return nil, err
-   }
-   if resp.StatusCode < 200 || resp.StatusCode > 299 {
-      return nil, errors.New(resp.Status + ": " + string(data))
-   }
-   return data, nil
-}
-
-// NewVerifier returns the client nonce that ties the two handshake requests together.
-func NewVerifier() (string, error) {
-   var v [16]byte
-   if _, err := rand.Read(v[:]); err != nil {
-      return "", err
-   }
-   return hex.EncodeToString(v[:]), nil
-}
 
 func do(req *http.Request) (*http.Response, error) {
    log.Println(req.Method, req.URL)
@@ -92,13 +59,39 @@ type ContentResponse struct {
    VideoResources []VideoResource `json:"video_resources"`
 }
 
+type Device struct {
+   Id       string
+   Verifier string
+}
+
+// NewDevice generates the anonymous device id the web client stores in its
+// deviceId cookie, plus the verifier used for the signing-key challenge.
+func NewDevice() (*Device, error) {
+   var u [16]byte
+   if _, err := rand.Read(u[:]); err != nil {
+      return nil, err
+   }
+   u[6] = u[6]&0x0f | 0x40
+   u[8] = u[8]&0x3f | 0x80
+
+   var v [16]byte
+   if _, err := rand.Read(v[:]); err != nil {
+      return nil, err
+   }
+
+   return &Device{
+      Id:       fmt.Sprintf("%x-%x-%x-%x-%x", u[0:4], u[4:6], u[6:8], u[8:10], u[10:16]),
+      Verifier: hex.EncodeToString(v[:]),
+   }, nil
+}
+
 // GetContent fetches the content record. One GET.
-func GetContent(tok *Token, deviceId string, contentId int) (*ContentResponse, error) {
+func (d *Device) GetContent(tok *Token, contentId int) (*ContentResponse, error) {
    target := "https://content-cdn.production-public.tubi.io/api/v3/content?" + url.Values{
       "app_id":                    {"tubitv"},
       "platform":                  {"web"},
       "content_id":                {strconv.Itoa(contentId)},
-      "device_id":                 {deviceId},
+      "device_id":                 {d.Id},
       "include_available_sibling": {"true"},
       "include_channels":          {"true"},
       "limit_resolutions[]":       {"h264_1080p"},
@@ -126,16 +119,12 @@ func GetContent(tok *Token, deviceId string, contentId int) (*ContentResponse, e
    }
    defer resp.Body.Close()
 
-   data, err := io.ReadAll(resp.Body)
-   if err != nil {
-      return nil, err
-   }
    if resp.StatusCode < 200 || resp.StatusCode > 299 {
-      return nil, errors.New(resp.Status + ": " + string(data))
+      return nil, errors.New(resp.Status)
    }
 
    var content ContentResponse
-   if err := json.Unmarshal(data, &content); err != nil {
+   if err := json.UnmarshalRead(resp.Body, &content); err != nil {
       return nil, err
    }
    if len(content.VideoResources) == 0 {
@@ -144,36 +133,16 @@ func GetContent(tok *Token, deviceId string, contentId int) (*ContentResponse, e
    return &content, nil
 }
 
-type LicenseServer struct {
-   Url             string `json:"url"`
-   HdcpVersion     string `json:"hdcp_version"`
-   AuthHeaderKey   string `json:"auth_header_key"`
-   AuthHeaderValue string `json:"auth_header_value"`
-}
-
-func (*LicenseServer) CachePath() string {
-   return "rosso/provider/tubi/LicenseServer"
-}
-
-type Manifest struct {
-   Url string `json:"url"`
-}
-
-type SigningKey struct {
-   Id  string `json:"id"`
-   Key string `json:"key"`
-}
-
 // RequestSigningKey registers the anonymous device. One POST.
-func RequestSigningKey(deviceId, verifier string) (*SigningKey, error) {
-   sum := sha256.Sum256([]byte(verifier))
+func (d *Device) RequestSigningKey() (*SigningKey, error) {
+   sum := sha256.Sum256([]byte(d.Verifier))
    challenge := base64.URLEncoding.EncodeToString(sum[:])
 
    body, err := json.Marshal(map[string]string{
       "challenge": challenge,
       "version":   "1.0.0",
       "platform":  "web",
-      "device_id": deviceId,
+      "device_id": d.Id,
    })
    if err != nil {
       return nil, err
@@ -192,32 +161,24 @@ func RequestSigningKey(deviceId, verifier string) (*SigningKey, error) {
    }
    defer resp.Body.Close()
 
-   data, err := io.ReadAll(resp.Body)
-   if err != nil {
-      return nil, err
-   }
    if resp.StatusCode < 200 || resp.StatusCode > 299 {
-      return nil, errors.New(resp.Status + ": " + string(data))
+      return nil, errors.New(resp.Status)
    }
 
    var out SigningKey
-   if err := json.Unmarshal(data, &out); err != nil {
+   if err := json.UnmarshalRead(resp.Body, &out); err != nil {
       return nil, err
    }
    return &out, nil
 }
 
-type Token struct {
-   AccessToken string `json:"access_token"`
-}
-
 // RequestToken exchanges the signing key for an access token. One POST.
-func RequestToken(sk *SigningKey, deviceId, verifier string) (*Token, error) {
+func (d *Device) RequestToken(sk *SigningKey) (*Token, error) {
    body, err := json.Marshal(map[string]string{
-      "verifier":  verifier,
+      "verifier":  d.Verifier,
       "id":        sk.Id,
       "platform":  "web",
-      "device_id": deviceId,
+      "device_id": d.Id,
    })
    if err != nil {
       return nil, err
@@ -241,22 +202,64 @@ func RequestToken(sk *SigningKey, deviceId, verifier string) (*Token, error) {
    }
    defer resp.Body.Close()
 
-   data, err := io.ReadAll(resp.Body)
-   if err != nil {
-      return nil, err
-   }
    if resp.StatusCode < 200 || resp.StatusCode > 299 {
-      return nil, errors.New(resp.Status + ": " + string(data))
+      return nil, errors.New(resp.Status)
    }
 
    var out Token
-   if err := json.Unmarshal(data, &out); err != nil {
+   if err := json.UnmarshalRead(resp.Body, &out); err != nil {
       return nil, err
    }
    if out.AccessToken == "" {
       return nil, errors.New("tubi: empty access token")
    }
    return &out, nil
+}
+
+type LicenseServer struct {
+   Url             string `json:"url"`
+   HdcpVersion     string `json:"hdcp_version"`
+   AuthHeaderKey   string `json:"auth_header_key"`
+   AuthHeaderValue string `json:"auth_header_value"`
+}
+
+// AcquireLicense posts the challenge to the license server. One POST.
+func (l *LicenseServer) AcquireLicense(body []byte) ([]byte, error) {
+   req, err := http.NewRequest("POST", l.Url, bytes.NewReader(body))
+   if err != nil {
+      return nil, err
+   }
+   if l.AuthHeaderKey != "" {
+      req.Header.Set(l.AuthHeaderKey, l.AuthHeaderValue)
+   }
+
+   resp, err := do(req)
+   if err != nil {
+      return nil, err
+   }
+   defer resp.Body.Close()
+
+   if resp.StatusCode < 200 || resp.StatusCode > 299 {
+      return nil, errors.New(resp.Status)
+   }
+   return io.ReadAll(resp.Body)
+}
+
+func (*LicenseServer) CachePath() string {
+   return "rosso/provider/tubi/LicenseServer"
+}
+
+type Manifest struct {
+   Url string `json:"url"`
+}
+
+type SigningKey struct {
+   Id  string `json:"id"`
+   Key string `json:"key"`
+}
+
+type Token struct {
+   AccessToken string `json:"access_token"`
 }
 
 type VideoResource struct {
