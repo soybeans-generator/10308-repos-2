@@ -5,7 +5,6 @@ import (
    "cmp"
    _ "embed"
    "encoding/base64"
-   "encoding/json/jsontext"
    "encoding/json/v2"
    "errors"
    "flag"
@@ -78,7 +77,7 @@ func GroupAndSortByUrl(offers []*EnrichedOffer) ([]string, map[string][]*Enriche
          return cmp.Compare(a.Locale.Country, b.Locale.Country)
       })
    }
-   // This works for Go 1.21 and older.
+   // Shortest key first.
    keys := slices.SortedFunc(maps.Keys(groups), func(a, b string) int {
       return cmp.Compare(len(a), len(b))
    })
@@ -113,25 +112,25 @@ func getUrlGroupingKey(rawURL string) string {
    return u.String()
 }
 
-// graphql posts a query and returns the data field of the reply.
-func graphql(query string, variables map[string]string) (jsontext.Value, error) {
+// graphql posts a query and decodes the data member of the reply into T.
+func graphql[T any](query string, variables map[string]string) (T, error) {
+   var data T
    payload, err := json.Marshal(map[string]any{
       "query":     query,
       "variables": variables,
    })
    if err != nil {
-      return nil, err
+      return data, err
    }
    body, err := send(http.MethodPost, apiBase+"/graphql", payload)
    if err != nil {
-      return nil, err
+      return data, err
    }
-   // jsontext.Value is v2's spelling of v1's json.RawMessage.
    var envelope struct {
-      Data jsontext.Value `json:"data"`
+      Data T `json:"data"`
    }
    if err := json.Unmarshal(body, &envelope); err != nil {
-      return nil, err
+      return data, err
    }
    return envelope.Data, nil
 }
@@ -170,16 +169,10 @@ func send(method, target string, payload []byte) ([]byte, error) {
 }
 
 func FetchLocales(language string) (Locales, error) {
-   data, err := graphql(backendConstantsFetcherQuery, map[string]string{
+   reply, err := graphql[localesReply](backendConstantsFetcherQuery, map[string]string{
       "language": language,
    })
    if err != nil {
-      return nil, err
-   }
-   var reply struct {
-      Locales Locales `json:"locales"`
-   }
-   if err := json.Unmarshal(data, &reply); err != nil {
       return nil, err
    }
    return reply.Locales, nil
@@ -247,15 +240,18 @@ func (c *client) do_address() error {
    if err != nil {
       return err
    }
-   var content Content
-   if err := content.Fetch(urlPath); err != nil {
+   content, err := FetchContent(urlPath)
+   if err != nil {
       return err
+   }
+   if len(content.HrefLangTags) == 0 {
+      return fmt.Errorf("no href_lang_tags for %s", urlPath)
    }
    var all []*EnrichedOffer
    for _, tag := range content.HrefLangTags {
       locale, ok := EnUs.Locale(&tag)
       if !ok {
-         return errors.New("Locale")
+         return fmt.Errorf("no locale for href_lang_tag %q (%s)", tag.Locale, tag.Href)
       }
       log.Print(locale)
       offers, err := tag.Offers(locale)
@@ -298,5 +294,9 @@ func (c *client) do_address() error {
    }
    name := path.Base(urlPath) + ".md"
    log.Println("WriteFile", name)
-   return os.WriteFile(name, data.Bytes(), os.ModePerm)
+   return os.WriteFile(name, data.Bytes(), 0o644)
+}
+
+type localesReply struct {
+   Locales Locales `json:"locales"`
 }
