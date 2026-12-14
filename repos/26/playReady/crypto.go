@@ -1,4 +1,4 @@
-package playReady
+package playReady // crypto.go
 
 import (
    "41.neocities.org/playReady/xml"
@@ -244,5 +244,3 @@ func (x *xmlKey) initialize() error {
    copy(x.X[:], pubBytes[1:33])
    return nil
 }
-
-// crypto.go

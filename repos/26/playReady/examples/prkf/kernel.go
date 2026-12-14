@@ -23,7 +23,7 @@ import (
    "crypto/sha256"
    "encoding/binary"
    "encoding/hex"
-   "encoding/json"
+   "encoding/json/v2"
    "fmt"
    "os"
    "runtime"
@@ -78,11 +78,11 @@ func pfDLL() ([]byte, string, error) {
 // pfSave writes the profile indented: it is small, and "which build is cached, and how far did
 // it get" is worth being able to read.
 func pfSave(p *dllProfile) error {
-   blob, err := json.MarshalIndent(p, "", "  ")
+   blob, err := json.Marshal(p)
    if err != nil {
       return err
    }
-   return os.WriteFile(profilePath, append(blob, '\n'), 0o644)
+   return os.WriteFile(profilePath, blob, 0o644)
 }
 
 // pfValidate is the check the BLA-phase steps cannot start without: the profile must belong to
