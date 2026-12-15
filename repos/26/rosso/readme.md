@@ -11,31 +11,31 @@ streaming API authentication, metadata, and DRM playback
 
 | Titles | Country | Provider |
 |---|---|---|
-| 7644 | US | [Tubi TV] |
-| 6631 | US | [Kanopy] |
-| 5410 | US | [Plex] |
-| 5370 | UK | [Rakuten TV] |
-| 5045 | US | [Amazon Prime Video] |
-| 3690 | US | [The Roku Channel] |
-| 2027 | CA | [Crave] |
+| 7645 | US | [Tubi TV] |
+| 6629 | US | [Kanopy] |
+| 5427 | US | [Plex] |
+| 5371 | UK | [Rakuten TV] |
+| 5069 | US | [Amazon Prime Video] |
+| 3710 | US | [The Roku Channel] |
+| 1963 | CA | [Crave] |
 | 1763 | US | [Pluto TV] |
-| 1353 | US | [HBO Max] |
-| 1291 | FR | [Molotov TV] |
-| 1157 | ES | [Movistar Plus+] |
+| 1350 | US | [HBO Max] |
+| 1315 | FR | [Molotov TV] |
+| 1159 | ES | [Movistar Plus+] |
 | 1138 | US | [Criterion Channel] |
-| 1109 | AU | [Stan] |
-| 939 | US | [Hulu] |
-| 879 | SE | [Draken Film] |
-| 818 | NL | [CineMember] |
-| 658 | US | [Paramount Plus Premium] |
-| 601 | US | [Disney Plus] |
-| 533 | US | [Peacock Premium] |
+| 1108 | AU | [Stan] |
+| 932 | US | [Hulu] |
+| 883 | SE | [Draken Film] |
+| 817 | NL | [CineMember] |
+| 656 | US | [Paramount Plus Premium] |
+| 600 | US | [Disney Plus] |
+| 542 | US | [Peacock Premium] |
 | 392 | BR | [Oldflix] |
-| 389 | CZ | [Canal+] |
+| 390 | CZ | [Canal+] |
 | 373 | UK | [ITVX] |
-| 344 | US | [AMC+] |
+| 346 | US | [AMC+] |
 | 309 | US | [MUBI] |
-| 303 | BE | [RTBF Auvio] |
+| 305 | BE | [RTBF Auvio] |
 | 10 | US | [NBC] |
 
 [Movistar Plus+]:https://justwatch.com/es/proveedor/movistar-plus-eu9-99?tomatoMeter=50

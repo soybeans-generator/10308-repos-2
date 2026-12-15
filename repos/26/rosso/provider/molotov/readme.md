@@ -12,7 +12,7 @@
 2. molotov.tv
 3. create an account
 4. e-mail
-   - mail.tm
+   - 2timemail.com
 5. password
 6. MM
 7. DD
@@ -46,8 +46,7 @@ data.pathPattern = /.*
 data.scheme = https
 ~~~
 
-- <https://app.molotov.tv/p/program-details/program/VOD_314017>
-- <https://molotov.tv/deeplink?channel_id=374&id=233268&type=program>
+then:
 
 ~~~
 adb shell am start -a android.intent.action.VIEW `
