@@ -3,13 +3,11 @@ package tubi
 import (
    "bytes"
    "crypto/hmac"
-   "crypto/rand"
    "crypto/sha256"
    "encoding/base64"
    "encoding/hex"
    "encoding/json/v2"
    "errors"
-   "fmt"
    "io"
    "log"
    "net/http"
@@ -59,30 +57,89 @@ func (c *ContentResponse) PlayReady() VideoResource {
    return c.VideoResources[0]
 }
 
-type Device struct {
-   Id       string
-   Verifier string
+type LicenseServer struct {
+   Url             string `json:"url"`
+   HdcpVersion     string `json:"hdcp_version"`
+   AuthHeaderKey   string `json:"auth_header_key"`
+   AuthHeaderValue string `json:"auth_header_value"`
 }
 
-// NewDevice generates the anonymous device id the web client stores in its
-// deviceId cookie, plus the verifier used for the signing-key challenge.
-func NewDevice() (*Device, error) {
-   var u [16]byte
-   if _, err := rand.Read(u[:]); err != nil {
+// AcquireLicense posts the challenge to the license server. One POST.
+func (l *LicenseServer) AcquireLicense(body []byte) ([]byte, error) {
+   req, err := http.NewRequest("POST", l.Url, bytes.NewReader(body))
+   if err != nil {
       return nil, err
    }
-   u[6] = u[6]&0x0f | 0x40
-   u[8] = u[8]&0x3f | 0x80
-
-   var v [16]byte
-   if _, err := rand.Read(v[:]); err != nil {
+   resp, err := do(req)
+   if err != nil {
       return nil, err
    }
+   defer resp.Body.Close()
 
-   return &Device{
-      Id:       fmt.Sprintf("%x-%x-%x-%x-%x", u[0:4], u[4:6], u[6:8], u[8:10], u[10:16]),
-      Verifier: hex.EncodeToString(v[:]),
-   }, nil
+   if resp.StatusCode < 200 || resp.StatusCode > 299 {
+      return nil, errors.New(resp.Status)
+   }
+   return io.ReadAll(resp.Body)
+}
+
+func (*LicenseServer) CachePath() string {
+   return "rosso/provider/tubi/LicenseServer"
+}
+
+type Manifest struct {
+   Url string `json:"url"`
+}
+
+type SigningKey struct {
+   Id  string `json:"id"`
+   Key string `json:"key"`
+}
+
+type Token struct {
+   AccessToken string `json:"access_token"`
+}
+
+// GetContent fetches the content record. One GET.
+func (t *Token) GetContent(contentId int) (*ContentResponse, error) {
+   target := "https://content-cdn.production-public.tubi.io/api/v3/content?" + url.Values{
+      "content_id":          {strconv.Itoa(contentId)},
+      "limit_resolutions[]": {"h265_1080p"},
+      "video_resources[]": {
+         "hlsv6",
+         "hlsv6_playready_psshv0",
+      },
+   }.Encode()
+
+   req, err := http.NewRequest("GET", target, nil)
+   if err != nil {
+      return nil, err
+   }
+   req.Header.Set("Authorization", "Bearer "+t.AccessToken)
+
+   resp, err := do(req)
+   if err != nil {
+      return nil, err
+   }
+   defer resp.Body.Close()
+
+   if resp.StatusCode < 200 || resp.StatusCode > 299 {
+      return nil, errors.New(resp.Status)
+   }
+
+   var content ContentResponse
+   if err := json.UnmarshalRead(resp.Body, &content); err != nil {
+      return nil, err
+   }
+   if len(content.VideoResources) == 0 {
+      return nil, errors.New("no video resources found for this content")
+   }
+   return &content, nil
+}
+
+type VideoResource struct {
+   Type          string        `json:"type"`
+   Manifest      Manifest      `json:"manifest"`
+   LicenseServer LicenseServer `json:"license_server"`
 }
 
 // RequestSigningKey registers the anonymous device. One POST.
@@ -172,89 +229,4 @@ func (d *Device) RequestToken(sk *SigningKey) (*Token, error) {
       return nil, errors.New("tubi: empty access token")
    }
    return &out, nil
-}
-
-type LicenseServer struct {
-   Url             string `json:"url"`
-   HdcpVersion     string `json:"hdcp_version"`
-   AuthHeaderKey   string `json:"auth_header_key"`
-   AuthHeaderValue string `json:"auth_header_value"`
-}
-
-// AcquireLicense posts the challenge to the license server. One POST.
-func (l *LicenseServer) AcquireLicense(body []byte) ([]byte, error) {
-   req, err := http.NewRequest("POST", l.Url, bytes.NewReader(body))
-   if err != nil {
-      return nil, err
-   }
-   resp, err := do(req)
-   if err != nil {
-      return nil, err
-   }
-   defer resp.Body.Close()
-
-   if resp.StatusCode < 200 || resp.StatusCode > 299 {
-      return nil, errors.New(resp.Status)
-   }
-   return io.ReadAll(resp.Body)
-}
-
-func (*LicenseServer) CachePath() string {
-   return "rosso/provider/tubi/LicenseServer"
-}
-
-type Manifest struct {
-   Url string `json:"url"`
-}
-
-type SigningKey struct {
-   Id  string `json:"id"`
-   Key string `json:"key"`
-}
-
-type Token struct {
-   AccessToken string `json:"access_token"`
-}
-
-// GetContent fetches the content record. One GET.
-func (t *Token) GetContent(contentId int) (*ContentResponse, error) {
-   target := "https://content-cdn.production-public.tubi.io/api/v3/content?" + url.Values{
-      "content_id":          {strconv.Itoa(contentId)},
-      "limit_resolutions[]": {"h265_1080p"},
-      "video_resources[]": {
-         "hlsv6",
-         "hlsv6_playready_psshv0",
-      },
-   }.Encode()
-
-   req, err := http.NewRequest("GET", target, nil)
-   if err != nil {
-      return nil, err
-   }
-   req.Header.Set("Authorization", "Bearer "+t.AccessToken)
-
-   resp, err := do(req)
-   if err != nil {
-      return nil, err
-   }
-   defer resp.Body.Close()
-
-   if resp.StatusCode < 200 || resp.StatusCode > 299 {
-      return nil, errors.New(resp.Status)
-   }
-
-   var content ContentResponse
-   if err := json.UnmarshalRead(resp.Body, &content); err != nil {
-      return nil, err
-   }
-   if len(content.VideoResources) == 0 {
-      return nil, errors.New("no video resources found for this content")
-   }
-   return &content, nil
-}
-
-type VideoResource struct {
-   Type          string        `json:"type"`
-   Manifest      Manifest      `json:"manifest"`
-   LicenseServer LicenseServer `json:"license_server"`
 }
