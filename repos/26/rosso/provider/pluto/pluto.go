@@ -50,7 +50,7 @@ func do(req *http.Request) (*http.Response, error) {
 
 type Series struct {
    SessionToken string `json:"sessionToken"`
-   Vod          []Vod  `json:"vod"`
+   Vod          []Vod  `json:"VOD"`
 }
 
 // pluto.tv/on-demand/movies/64946365c5ae350013623630

@@ -56,10 +56,7 @@ func (c *client) do() error {
 }
 
 func (c *client) do_content_id() error {
-   device, err := tubi.NewDevice()
-   if err != nil {
-      return err
-   }
+   device := tubi.NewDevice()
    signingKey, err := device.RequestSigningKey()
    if err != nil {
       return err

@@ -117,7 +117,7 @@ func (c *client) do_dash_id() error {
    if err != nil {
       return err
    }
-   var maya_manifest maya.Manifest
+   maya_manifest := maya.Manifest{Url: manifest.Url}
    if err = maya_manifest.Fetch(); err != nil {
       return err
    }
