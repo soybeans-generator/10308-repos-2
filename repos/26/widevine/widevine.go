@@ -38,17 +38,28 @@ func DecodePrivateKey(pemData []byte) (*rsa.PrivateKey, error) {
 }
 
 // EncodeLicenseRequest wraps already-serialized Widevine PSSH data in a
-// LicenseRequest message. The PSSH protobuf itself is the caller's problem.
+// LicenseRequest message. psshData is the payload of a pssh box whose system_id
+// is edef8ba9-79d6-4ace-a3c8-27dcd51d21ed, and is copied verbatim.
 func EncodeLicenseRequest(clientId, psshData []byte) ([]byte, error) {
+   if len(psshData) == 0 {
+      return nil, errors.New("empty PSSH data")
+   }
    message := protobuf.Message{
       protobuf.NewBytes(1, clientId),
-      protobuf.NewMessage(2,
-         protobuf.NewMessage(1,
-            protobuf.NewBytes(1, psshData),
+      protobuf.NewMessage(2, // content_id
+         protobuf.NewMessage(1, // widevine_pssh_data
+            protobuf.NewBytes(1, psshData), // repeated pssh_data
          ),
       ),
       protobuf.NewVarint(3, 1), // NEW
    }
+   return message.Encode()
+}
+
+// EncodePsshData returns Widevine PSSH data (the payload of a pssh box) that
+// carries a single key ID, for streams with no PSSH box.
+func EncodePsshData(keyId []byte) ([]byte, error) {
+   message := protobuf.Message{protobuf.NewBytes(2, keyId)}
    return message.Encode()
 }
 
@@ -89,18 +100,13 @@ func decodeErrorFromMessage(message protobuf.Message) error {
 func signMessage(requestData []byte, privateKey *rsa.PrivateKey) ([]byte, error) {
    hash := sha1.New()
    hash.Write(requestData)
-   hashed := hash.Sum(nil)
-   // PSS only consumes a hash-sized salt, so a fixed zero reader is enough
-   // and keeps signatures reproducible. Use crypto/rand.Reader if you would
-   // rather have a fresh random salt per signature.
-   return rsa.SignPSS(
-      bytes.NewReader(make([]byte, sha1.Size)),
-      privateKey, crypto.SHA1, hashed,
-      &rsa.PSSOptions{
-         SaltLength: rsa.PSSSaltLengthEqualsHash,
-         Hash:       crypto.SHA1,
-      },
-   )
+   opts := &rsa.PSSOptions{
+      SaltLength: rsa.PSSSaltLengthEqualsHash,
+      Hash:       crypto.SHA1,
+   }
+   // zero filled, so the salt is all zeros and the signature is deterministic
+   entropy := bytes.NewReader(make([]byte, sha1.Size))
+   return rsa.SignPSS(entropy, privateKey, crypto.SHA1, hash.Sum(nil), opts)
 }
 
 type KeyContainer struct {
@@ -153,12 +159,15 @@ func decodeLicenseFromMessage(message protobuf.Message, requestData []byte, sess
       return nil, fmt.Errorf("failed to create AES cipher for CMAC: %w", err)
    }
 
+   // algorithm, label, separator, context, key size in bits
    kdfInput := append([]byte{0x01}, "ENCRYPTION"...)
    kdfInput = append(kdfInput, 0x00)
    kdfInput = append(kdfInput, requestData...)
-   kdfInput = binary.BigEndian.AppendUint32(kdfInput, 128)
+   sizeBytes := make([]byte, 4)
+   binary.BigEndian.PutUint32(sizeBytes, 128)
+   kdfInput = append(kdfInput, sizeBytes...)
 
-   derivedKey := cbcmac.NewCMAC(cmacCipher, aes.BlockSize).MAC(kdfInput)
+   derivedKey := cbcmac.NewCMAC(cmacCipher, 16).MAC(kdfInput)
    ckCipher, err := aes.NewCipher(derivedKey)
    if err != nil {
       return nil, fmt.Errorf("failed to create AES cipher for content key: %w", err)
