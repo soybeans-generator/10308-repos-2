@@ -3,7 +3,6 @@ package main
 import (
    "41.neocities.org/maya"
    "41.neocities.org/rosso/provider/molotov"
-   "fmt"
    "log"
    "os"
 )
@@ -20,11 +19,10 @@ type client struct {
    Widevine maya.FlagString
    asset_id maya.FlagString
    cache    maya.Cache
+   code     maya.FlagString
    dash_id  maya.FlagString
    username maya.FlagString
    password maya.FlagString
-   search   maya.FlagString
-   refresh  maya.FlagBool
 }
 
 func (*client) CachePath() string {
@@ -44,8 +42,7 @@ func (c *client) do() error {
       {Name: "widevine-folder", Value: &c.Widevine},
       {Name: "username", Value: &c.username, Needs: []string{"password"}},
       {Name: "password", Value: &c.password, Needs: []string{"username"}},
-      {Name: "refresh", Value: &c.refresh},
-      {Name: "search", Value: &c.search},
+      {Name: "code", Value: &c.code},
       {Name: "asset-id", Value: &c.asset_id},
       {Name: "dash-id", Value: &c.dash_id},
    }
@@ -60,11 +57,8 @@ func (c *client) do() error {
          return c.do_username_password()
       }
    }
-   if c.refresh {
-      return c.do_refresh()
-   }
-   if c.search != "" {
-      return c.do_search()
+   if c.code != "" {
+      return c.do_mfa()
    }
    if c.asset_id != "" {
       return c.do_asset_id()
@@ -81,7 +75,7 @@ func (c *client) do_asset_id() error {
    if err != nil {
       return err
    }
-   asset, err := molotov.GetAsset(string(c.asset_id), &signin)
+   asset, err := signin.GetAsset(string(c.asset_id))
    if err != nil {
       return err
    }
@@ -108,36 +102,17 @@ func (c *client) do_dash_id() error {
    })
 }
 
-func (c *client) do_refresh() error {
+func (c *client) do_mfa() error {
    var signin molotov.SigninResponse
    err := c.cache.Decode(&signin)
    if err != nil {
       return err
    }
-   err = signin.Refresh()
+   signin2, err := signin.VerifyMFA(string(c.code))
    if err != nil {
       return err
    }
-   return c.cache.Encode(&signin)
-}
-
-func (c *client) do_search() error {
-   var signin molotov.SigninResponse
-   err := c.cache.Decode(&signin)
-   if err != nil {
-      return err
-   }
-   results, err := molotov.Search(string(c.search), &signin)
-   if err != nil {
-      return err
-   }
-   for i, result := range results {
-      if i >= 1 {
-         fmt.Println()
-      }
-      fmt.Println(&result)
-   }
-   return nil
+   return c.cache.Encode(signin2)
 }
 
 func (c *client) do_username_password() error {
@@ -145,5 +120,11 @@ func (c *client) do_username_password() error {
    if err != nil {
       return err
    }
-   return c.cache.Encode(signin)
+   if err := c.cache.Encode(signin); err != nil {
+      return err
+   }
+   if signin.Token != "" {
+      log.Printf("MFA required (%s): run with -code <emailed code>", signin.Type)
+   }
+   return nil
 }

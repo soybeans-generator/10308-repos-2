@@ -12,7 +12,7 @@
 2. molotov.tv
 3. create an account
 4. e-mail
-   - 2timemail.com
+   - tempboxy.com
 5. password
 6. MM
 7. DD
