@@ -75,7 +75,7 @@ func (c *client) do_asset_id() error {
    if err != nil {
       return err
    }
-   asset, err := molotov.GetAsset(string(c.asset_id), &signin)
+   asset, err := signin.GetAsset(string(c.asset_id))
    if err != nil {
       return err
    }
@@ -103,22 +103,26 @@ func (c *client) do_dash_id() error {
 }
 
 func (c *client) do_mfa() error {
-   var signin molotov.SigninResponse
-   err := c.cache.Decode(&signin)
+   var mfa molotov.MFAChallenge
+   err := c.cache.Decode(&mfa)
    if err != nil {
       return err
    }
-   err = signin.VerifyMFA(string(c.code))
-   if err != nil {
-      return err
-   }
-   return c.cache.Encode(&signin)
-}
-
-func (c *client) do_username_password() error {
-   signin, err := molotov.Signin(string(c.username), string(c.password))
+   signin, err := mfa.VerifyMFA(string(c.code))
    if err != nil {
       return err
    }
    return c.cache.Encode(signin)
+}
+
+func (c *client) do_username_password() error {
+   mfa, err := molotov.Signin(string(c.username), string(c.password))
+   if err != nil {
+      return err
+   }
+   if err := c.cache.Encode(mfa); err != nil {
+      return err
+   }
+   log.Printf("MFA required (%s): run with -code <emailed code>", mfa.Payload.Type)
+   return nil
 }

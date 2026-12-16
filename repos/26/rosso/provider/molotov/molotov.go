@@ -24,27 +24,13 @@ func doRequest(req *http.Request) (*http.Response, error) {
    return client.Do(req)
 }
 
-// setClientHeaders applies the headers the current web client sends on API calls.
-func setClientHeaders(req *http.Request) {
-   req.Header.Set("x-application-id", "molotov")
-   req.Header.Set("x-device-type", "desktop")
-   req.Header.Set("x-device-group", "desktop")
-   req.Header.Set("x-device-app", "web")
-   req.Header.Set("x-device-platform", "desktop")
-   req.Header.Set("x-device-id", DeviceID)
-   req.Header.Set("x-client-version", ClientVersion)
-   req.Header.Set("x-player-version", PlayerVersion)
-   req.Header.Set("x-drm-scheme", "widevine")
-   req.Header.Set("x-supported-streaming-protocols", "hls,dash")
-}
-
 type APIError struct {
    Code    string `json:"code"`
    Country string `json:"country"`
    Message string `json:"message"`
 }
 
-func (e APIError) Error() string {
+func (e *APIError) Error() string {
    return fmt.Sprintf("%s (%s): %s", e.Code, e.Country, e.Message)
 }
 
@@ -59,37 +45,6 @@ type AssetResponse struct {
       LicenseURLHeaders map[string]string `json:"licenseUrlHeaders"`
       Token             string            `json:"token"`
    } `json:"drm"`
-}
-
-// GetAsset retrieves the asset playback details using the auth and user contexts.
-func GetAsset(assetID string, signinResp *SigninResponse) (*AssetResponse, error) {
-   req, err := http.NewRequest("GET", "https://api-eu.fubo.tv/vapi/asset/v1", nil)
-   if err != nil {
-      return nil, err
-   }
-   query := url.Values{}
-   query.Set("id", assetID)
-   query.Set("type", "vod")
-   req.URL.RawQuery = query.Encode()
-
-   setClientHeaders(req)
-   req.Header.Set("Authorization", "Bearer "+signinResp.AccessToken)
-
-   resp, err := doRequest(req)
-   if err != nil {
-      return nil, err
-   }
-   defer resp.Body.Close()
-
-   if resp.StatusCode != http.StatusOK {
-      return nil, fmt.Errorf("get asset failed with status: %d", resp.StatusCode)
-   }
-
-   var result AssetResponse
-   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
-      return nil, err
-   }
-   return &result, nil
 }
 
 func (*AssetResponse) CachePath() string {
@@ -133,6 +88,140 @@ func (a *AssetResponse) GetLicense(challenge []byte) ([]byte, error) {
    return licenseData, nil
 }
 
+type MFAChallenge struct {
+   Type    string     `json:"type"`
+   Payload MFAPayload `json:"payload"`
+}
+
+// Signin starts authentication and returns the MFA challenge.
+func Signin(username, password string) (*MFAChallenge, error) {
+   reqBody, err := json.Marshal(&SigninRequest{
+      Username: username,
+      Password: password,
+   })
+   if err != nil {
+      return nil, err
+   }
+   req, err := http.NewRequest(
+      "PUT", "https://api-eu.fubo.tv/v2/signin", bytes.NewBuffer(reqBody),
+   )
+   if err != nil {
+      return nil, err
+   }
+
+   req.Header.Set("x-application-id", "molotov")
+   req.Header.Set("x-device-type", "desktop")
+   req.Header.Set("x-device-group", "desktop")
+   req.Header.Set("x-device-app", "web")
+   req.Header.Set("x-device-platform", "desktop")
+   req.Header.Set("x-device-id", DeviceID)
+   req.Header.Set("x-client-version", ClientVersion)
+   req.Header.Set("x-player-version", PlayerVersion)
+   req.Header.Set("x-drm-scheme", "widevine")
+   req.Header.Set("x-supported-streaming-protocols", "hls,dash")
+   req.Header.Set("Content-Type", "application/json")
+
+   resp, err := doRequest(req)
+   if err != nil {
+      return nil, err
+   }
+   defer resp.Body.Close()
+
+   var result struct {
+      Error   APIError   `json:"error"`
+      Type    string     `json:"type"`
+      Payload MFAPayload `json:"payload"`
+   }
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
+      return nil, err
+   }
+
+   if resp.StatusCode != http.StatusOK {
+      if result.Error.Code != "" || result.Error.Message != "" {
+         return nil, &result.Error
+      }
+      return nil, fmt.Errorf("signin failed with status: %d", resp.StatusCode)
+   }
+   if result.Type != "MFA" || result.Payload.Token == "" {
+      return nil, fmt.Errorf("signin returned no MFA challenge")
+   }
+   return &MFAChallenge{
+      Type:    result.Type,
+      Payload: result.Payload,
+   }, nil
+}
+
+func (*MFAChallenge) CachePath() string {
+   return "rosso/provider/molotov/MFAChallenge"
+}
+
+// VerifyMFA submits the emailed code using the challenge token.
+func (m *MFAChallenge) VerifyMFA(code string) (*SigninResponse, error) {
+   if m.Payload.Token == "" {
+      return nil, fmt.Errorf("missing MFA token")
+   }
+   reqBody, err := json.Marshal(&struct {
+      Code string `json:"code"`
+   }{Code: code})
+   if err != nil {
+      return nil, err
+   }
+   req, err := http.NewRequest(
+      "PUT", "https://api-eu.fubo.tv/mfa/verify", bytes.NewBuffer(reqBody),
+   )
+   if err != nil {
+      return nil, err
+   }
+
+   req.Header.Set("x-application-id", "molotov")
+   req.Header.Set("x-device-type", "desktop")
+   req.Header.Set("x-device-group", "desktop")
+   req.Header.Set("x-device-app", "web")
+   req.Header.Set("x-device-platform", "desktop")
+   req.Header.Set("x-device-id", DeviceID)
+   req.Header.Set("x-client-version", ClientVersion)
+   req.Header.Set("x-player-version", PlayerVersion)
+   req.Header.Set("x-drm-scheme", "widevine")
+   req.Header.Set("x-supported-streaming-protocols", "hls,dash")
+   req.Header.Set("Content-Type", "application/json")
+   req.Header.Set("x-mfa-token", m.Payload.Token)
+
+   resp, err := doRequest(req)
+   if err != nil {
+      return nil, err
+   }
+   defer resp.Body.Close()
+
+   var result struct {
+      Error        APIError `json:"error"`
+      AccessToken  string   `json:"access_token"`
+      RefreshToken string   `json:"refresh_token"`
+      IDToken      string   `json:"id_token"`
+      TokenType    string   `json:"token_type"`
+      ExpiresIn    int      `json:"expires_in"`
+   }
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
+      return nil, err
+   }
+
+   if resp.StatusCode != http.StatusOK {
+      if result.Error.Code != "" || result.Error.Message != "" {
+         return nil, &result.Error
+      }
+      return nil, fmt.Errorf("mfa verify failed with status: %d", resp.StatusCode)
+   }
+   if result.AccessToken == "" {
+      return nil, fmt.Errorf("mfa verify returned no access token")
+   }
+   return &SigninResponse{
+      AccessToken:  result.AccessToken,
+      RefreshToken: result.RefreshToken,
+      IDToken:      result.IDToken,
+      TokenType:    result.TokenType,
+      ExpiresIn:    result.ExpiresIn,
+   }, nil
+}
+
 type MFAPayload struct {
    Type  string `json:"type"`
    Token string `json:"token"`
@@ -149,158 +238,48 @@ type SigninResponse struct {
    IDToken      string `json:"id_token,omitempty"`
    TokenType    string `json:"token_type,omitempty"`
    ExpiresIn    int    `json:"expires_in,omitempty"`
-
-   // Populated when the server responds with an MFA challenge.
-   Type    string     `json:"type,omitempty"`
-   Payload MFAPayload `json:"payload,omitempty"`
-}
-
-// Signin starts authentication. If the account requires MFA, the returned
-// response has NeedsMFA() == true; call VerifyMFA with the emailed code.
-func Signin(username, password string) (*SigninResponse, error) {
-   reqBody, err := json.Marshal(SigninRequest{
-      Username: username,
-      Password: password,
-   })
-   if err != nil {
-      return nil, err
-   }
-   req, err := http.NewRequest(
-      "PUT", "https://api-eu.fubo.tv/v2/signin", bytes.NewBuffer(reqBody),
-   )
-   if err != nil {
-      return nil, err
-   }
-   setClientHeaders(req)
-   req.Header.Set("Content-Type", "application/json")
-
-   resp, err := doRequest(req)
-   if err != nil {
-      return nil, err
-   }
-   defer resp.Body.Close()
-
-   var result struct {
-      Error   APIError `json:"error"`
-      Type    string   `json:"type"`
-      Payload struct {
-         Type         string `json:"type"`
-         Token        string `json:"token"`
-         AccessToken  string `json:"access_token"`
-         RefreshToken string `json:"refresh_token"`
-         IDToken      string `json:"id_token"`
-         TokenType    string `json:"token_type"`
-         ExpiresIn    int    `json:"expires_in"`
-      } `json:"payload"`
-      AccessToken  string `json:"access_token"`
-      RefreshToken string `json:"refresh_token"`
-      IDToken      string `json:"id_token"`
-      TokenType    string `json:"token_type"`
-      ExpiresIn    int    `json:"expires_in"`
-   }
-   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
-      return nil, err
-   }
-
-   if resp.StatusCode != http.StatusOK {
-      if result.Error.Code != "" || result.Error.Message != "" {
-         return nil, result.Error
-      }
-      return nil, fmt.Errorf("signin failed with status: %d", resp.StatusCode)
-   }
-
-   out := &SigninResponse{
-      AccessToken:  result.AccessToken,
-      RefreshToken: result.RefreshToken,
-      IDToken:      result.IDToken,
-      TokenType:    result.TokenType,
-      ExpiresIn:    result.ExpiresIn,
-      Type:         result.Type,
-      Payload: MFAPayload{
-         Type:  result.Payload.Type,
-         Token: result.Payload.Token,
-      },
-   }
-
-   // Compatibility with the non-MFA response, which put tokens under payload.
-   if result.Payload.AccessToken != "" {
-      out.AccessToken = result.Payload.AccessToken
-      out.RefreshToken = result.Payload.RefreshToken
-      out.IDToken = result.Payload.IDToken
-      out.TokenType = result.Payload.TokenType
-      out.ExpiresIn = result.Payload.ExpiresIn
-   }
-
-   if out.AccessToken == "" && !out.NeedsMFA() {
-      return nil, fmt.Errorf("signin returned neither tokens nor an MFA challenge")
-   }
-   return out, nil
 }
 
 func (*SigninResponse) CachePath() string {
    return "rosso/provider/molotov/SigninResponse"
 }
 
-func (s *SigninResponse) NeedsMFA() bool {
-   return s.Type == "MFA" && s.Payload.Token != ""
-}
+// GetAsset retrieves the asset playback details using the signin context.
+func (s *SigninResponse) GetAsset(assetID string) (*AssetResponse, error) {
+   req, err := http.NewRequest("GET", "https://api-eu.fubo.tv/vapi/asset/v1", nil)
+   if err != nil {
+      return nil, err
+   }
+   query := url.Values{}
+   query.Set("id", assetID)
+   query.Set("type", "vod")
+   req.URL.RawQuery = query.Encode()
 
-// VerifyMFA submits the emailed code using the token from the signin challenge
-// and stores the resulting tokens in the receiver.
-func (s *SigninResponse) VerifyMFA(code string) error {
-   if s.Payload.Token == "" {
-      return fmt.Errorf("missing MFA token")
-   }
-   reqBody, err := json.Marshal(struct {
-      Code string `json:"code"`
-   }{Code: code})
-   if err != nil {
-      return err
-   }
-   req, err := http.NewRequest(
-      "PUT", "https://api-eu.fubo.tv/mfa/verify", bytes.NewBuffer(reqBody),
-   )
-   if err != nil {
-      return err
-   }
-   setClientHeaders(req)
-   req.Header.Set("Content-Type", "application/json")
-   req.Header.Set("x-mfa-token", s.Payload.Token)
+   req.Header.Set("x-application-id", "molotov")
+   req.Header.Set("x-device-type", "desktop")
+   req.Header.Set("x-device-group", "desktop")
+   req.Header.Set("x-device-app", "web")
+   req.Header.Set("x-device-platform", "desktop")
+   req.Header.Set("x-device-id", DeviceID)
+   req.Header.Set("x-client-version", ClientVersion)
+   req.Header.Set("x-player-version", PlayerVersion)
+   req.Header.Set("x-drm-scheme", "widevine")
+   req.Header.Set("x-supported-streaming-protocols", "hls,dash")
+   req.Header.Set("Authorization", "Bearer "+s.AccessToken)
 
    resp, err := doRequest(req)
    if err != nil {
-      return err
+      return nil, err
    }
    defer resp.Body.Close()
 
-   var result struct {
-      Error        APIError `json:"error"`
-      AccessToken  string   `json:"access_token"`
-      RefreshToken string   `json:"refresh_token"`
-      IDToken      string   `json:"id_token"`
-      TokenType    string   `json:"token_type"`
-      ExpiresIn    int      `json:"expires_in"`
-   }
-   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
-      return err
-   }
-
    if resp.StatusCode != http.StatusOK {
-      if result.Error.Code != "" || result.Error.Message != "" {
-         return result.Error
-      }
-      return fmt.Errorf("mfa verify failed with status: %d", resp.StatusCode)
-   }
-   if result.AccessToken == "" {
-      return fmt.Errorf("mfa verify returned no access token")
+      return nil, fmt.Errorf("get asset failed with status: %d", resp.StatusCode)
    }
 
-   s.AccessToken = result.AccessToken
-   s.RefreshToken = result.RefreshToken
-   s.IDToken = result.IDToken
-   s.TokenType = result.TokenType
-   s.ExpiresIn = result.ExpiresIn
-   s.Type = ""
-   s.Payload = MFAPayload{}
-   return nil
+   var result AssetResponse
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
+      return nil, err
+   }
+   return &result, nil
 }
