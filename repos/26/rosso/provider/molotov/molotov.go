@@ -8,7 +8,6 @@ import (
    "log"
    "net/http"
    "net/url"
-   "strings"
 )
 
 // Client identity values observed from the current web client.
@@ -59,7 +58,6 @@ type AssetResponse struct {
       LicenseURL        string            `json:"licenseUrl"`
       LicenseURLHeaders map[string]string `json:"licenseUrlHeaders"`
       Token             string            `json:"token"`
-      RefreshURL        string            `json:"refreshUrl"`
    } `json:"drm"`
 }
 
@@ -138,89 +136,6 @@ func (a *AssetResponse) GetLicense(challenge []byte) ([]byte, error) {
 type MFAPayload struct {
    Type  string `json:"type"`
    Token string `json:"token"`
-}
-
-type SearchComponent struct {
-   Endpoint struct {
-      Payload struct {
-         Payload struct {
-            UiElement string `json:"ui.element"`
-            AssetId   string `json:"asset.asset_id"`
-         } `json:"payload"`
-      } `json:"payload"`
-   } `json:"endpoint"`
-}
-
-// Search searches for content (VODs or Live Streams) using a query string.
-// Not observed in the captured HAR; endpoint/parsing left unchanged.
-func Search(query string, signinResp *SigninResponse) ([]SearchComponent, error) {
-   baseURL := "https://api-eu.fubo.tv/papi/v1/search/content"
-   params := url.Values{}
-   params.Set("query", query)
-   fullURL := fmt.Sprintf("%s?%s", baseURL, params.Encode())
-   req, err := http.NewRequest("GET", fullURL, nil)
-   if err != nil {
-      return nil, err
-   }
-   setClientHeaders(req)
-   req.Header.Set("authorization", "Bearer "+signinResp.AccessToken)
-
-   resp, err := doRequest(req)
-   if err != nil {
-      return nil, err
-   }
-   defer resp.Body.Close()
-
-   var result struct {
-      Error struct {
-         Code      string `json:"code"`
-         Message   string `json:"message"`
-         LcMessage string `json:"lc_message"`
-      } `json:"error"`
-      Content struct {
-         Sections []struct {
-            Components []struct {
-               Body struct {
-                  Actions struct {
-                     OnClick []SearchComponent `json:"on_click"`
-                  } `json:"actions"`
-               } `json:"body"`
-            } `json:"components"`
-         } `json:"sections"`
-      } `json:"content"`
-   }
-   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
-      return nil, err
-   }
-
-   if result.Error.Code != "" {
-      return nil, fmt.Errorf("code: %s, message: %s, lc_message: %s",
-         result.Error.Code, result.Error.Message, result.Error.LcMessage)
-   }
-   if len(result.Content.Sections) == 0 {
-      return nil, fmt.Errorf("no sections found in response")
-   }
-
-   var results []SearchComponent
-   for _, section := range result.Content.Sections {
-      for _, comp := range section.Components {
-         for _, action := range comp.Body.Actions.OnClick {
-            if action.Endpoint.Payload.Payload.UiElement != "" && action.Endpoint.Payload.Payload.AssetId != "" {
-               results = append(results, action)
-            }
-         }
-      }
-   }
-   return results, nil
-}
-
-func (s *SearchComponent) String() string {
-   var data strings.Builder
-   data.WriteString("ui.element: ")
-   data.WriteString(s.Endpoint.Payload.Payload.UiElement)
-   data.WriteString("\nasset.asset_id: ")
-   data.WriteString(s.Endpoint.Payload.Payload.AssetId)
-   return data.String()
 }
 
 type SigninRequest struct {
@@ -328,31 +243,6 @@ func (*SigninResponse) CachePath() string {
 
 func (s *SigninResponse) NeedsMFA() bool {
    return s.Type == "MFA" && s.Payload.Token != ""
-}
-
-// Refresh obtains a new access and refresh token. Not observed in the captured
-// HAR; endpoint/body left unchanged, with client headers added.
-func (s *SigninResponse) Refresh() error {
-   if s.RefreshToken == "" {
-      return fmt.Errorf("missing refresh token")
-   }
-   req, err := http.NewRequest("POST", "https://api-eu.fubo.tv/refresh", nil)
-   if err != nil {
-      return err
-   }
-   setClientHeaders(req)
-   req.Header.Set("Authorization", "Bearer "+s.RefreshToken)
-
-   resp, err := doRequest(req)
-   if err != nil {
-      return err
-   }
-   defer resp.Body.Close()
-
-   if resp.StatusCode != http.StatusOK {
-      return fmt.Errorf("refresh failed with status: %d", resp.StatusCode)
-   }
-   return json.UnmarshalRead(resp.Body, s)
 }
 
 // VerifyMFA submits the emailed code using the token from the signin challenge
