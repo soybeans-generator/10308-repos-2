@@ -10,12 +10,7 @@ import (
    "net/url"
 )
 
-// Client identity values observed from the current web client.
-const (
-   DeviceID      = "x-device-id"
-   ClientVersion = "6.22.0"
-   PlayerVersion = "8.9.3"
-)
+const DeviceID = "x-device-id"
 
 // doRequest logs the method and URL, then performs the HTTP request.
 func doRequest(req *http.Request) (*http.Response, error) {
@@ -57,17 +52,6 @@ func (a *AssetResponse) GetLicense(challenge []byte) ([]byte, error) {
    if err != nil {
       return nil, err
    }
-
-   for k, v := range a.DRM.LicenseURLHeaders {
-      req.Header.Set(k, v)
-   }
-   if req.Header.Get("Content-Type") == "" {
-      req.Header.Set("Content-Type", "application/octet-stream")
-   }
-   if req.Header.Get("x-dt-auth-token") == "" && a.DRM.Token != "" {
-      req.Header.Set("x-dt-auth-token", a.DRM.Token)
-   }
-
    resp, err := doRequest(req)
    if err != nil {
       return nil, err
@@ -118,17 +102,7 @@ func Signin(username, password string) (*SigninResponse, error) {
       return nil, err
    }
 
-   req.Header.Set("x-application-id", "molotov")
-   req.Header.Set("x-device-type", "desktop")
-   req.Header.Set("x-device-group", "desktop")
-   req.Header.Set("x-device-app", "web")
-   req.Header.Set("x-device-platform", "desktop")
    req.Header.Set("x-device-id", DeviceID)
-   req.Header.Set("x-client-version", ClientVersion)
-   req.Header.Set("x-player-version", PlayerVersion)
-   req.Header.Set("x-drm-scheme", "widevine")
-   req.Header.Set("x-supported-streaming-protocols", "hls,dash")
-   req.Header.Set("Content-Type", "application/json")
 
    resp, err := doRequest(req)
    if err != nil {
@@ -162,20 +136,12 @@ func (s *SigninResponse) GetAsset(assetID string) (*AssetResponse, error) {
    query := url.Values{}
    query.Set("id", assetID)
    query.Set("type", "vod")
-   req.URL.RawQuery = query.Encode()
-
-   req.Header.Set("x-application-id", "molotov")
    req.Header.Set("x-device-type", "desktop")
-   req.Header.Set("x-device-group", "desktop")
    req.Header.Set("x-device-app", "web")
-   req.Header.Set("x-device-platform", "desktop")
-   req.Header.Set("x-device-id", DeviceID)
-   req.Header.Set("x-client-version", ClientVersion)
-   req.Header.Set("x-player-version", PlayerVersion)
    req.Header.Set("x-drm-scheme", "widevine")
-   req.Header.Set("x-supported-streaming-protocols", "hls,dash")
    req.Header.Set("Authorization", "Bearer "+s.AccessToken)
 
+   req.URL.RawQuery = query.Encode()
    resp, err := doRequest(req)
    if err != nil {
       return nil, err
@@ -208,18 +174,8 @@ func (s *SigninResponse) VerifyMFA(code string) (*SigninResponse, error) {
       return nil, err
    }
 
-   req.Header.Set("x-application-id", "molotov")
-   req.Header.Set("x-device-type", "desktop")
-   req.Header.Set("x-device-group", "desktop")
-   req.Header.Set("x-device-app", "web")
-   req.Header.Set("x-device-platform", "desktop")
-   req.Header.Set("x-device-id", DeviceID)
-   req.Header.Set("x-client-version", ClientVersion)
-   req.Header.Set("x-player-version", PlayerVersion)
-   req.Header.Set("x-drm-scheme", "widevine")
-   req.Header.Set("x-supported-streaming-protocols", "hls,dash")
-   req.Header.Set("Content-Type", "application/json")
    req.Header.Set("x-mfa-token", s.Token)
+   req.Header.Set("x-device-id", DeviceID)
 
    resp, err := doRequest(req)
    if err != nil {
