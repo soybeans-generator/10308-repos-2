@@ -103,26 +103,28 @@ func (c *client) do_dash_id() error {
 }
 
 func (c *client) do_mfa() error {
-   var mfa molotov.MFAChallenge
-   err := c.cache.Decode(&mfa)
+   var signin molotov.SigninResponse
+   err := c.cache.Decode(&signin)
    if err != nil {
       return err
    }
-   signin, err := mfa.VerifyMFA(string(c.code))
+   signin2, err := signin.VerifyMFA(string(c.code))
    if err != nil {
       return err
    }
-   return c.cache.Encode(signin)
+   return c.cache.Encode(signin2)
 }
 
 func (c *client) do_username_password() error {
-   mfa, err := molotov.Signin(string(c.username), string(c.password))
+   signin, err := molotov.Signin(string(c.username), string(c.password))
    if err != nil {
       return err
    }
-   if err := c.cache.Encode(mfa); err != nil {
+   if err := c.cache.Encode(signin); err != nil {
       return err
    }
-   log.Printf("MFA required (%s): run with -code <emailed code>", mfa.Payload.Type)
+   if signin.Token != "" {
+      log.Printf("MFA required (%s): run with -code <emailed code>", signin.Type)
+   }
    return nil
 }

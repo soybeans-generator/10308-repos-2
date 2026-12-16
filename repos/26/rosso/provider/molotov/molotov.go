@@ -53,9 +53,6 @@ func (*AssetResponse) CachePath() string {
 
 // GetLicense requests the DRM license using the headers returned in the asset response.
 func (a *AssetResponse) GetLicense(challenge []byte) ([]byte, error) {
-   if a.DRM.LicenseURL == "" {
-      return nil, fmt.Errorf("missing license URL")
-   }
    req, err := http.NewRequest("POST", a.DRM.LicenseURL, bytes.NewReader(challenge))
    if err != nil {
       return nil, err
@@ -88,13 +85,25 @@ func (a *AssetResponse) GetLicense(challenge []byte) ([]byte, error) {
    return licenseData, nil
 }
 
-type MFAChallenge struct {
-   Type    string     `json:"type"`
-   Payload MFAPayload `json:"payload"`
+type SigninRequest struct {
+   Username string `json:"username"`
+   Password string `json:"password"`
 }
 
-// Signin starts authentication and returns the MFA challenge.
-func Signin(username, password string) (*MFAChallenge, error) {
+type SigninResponse struct {
+   AccessToken  string `json:"access_token"`
+   RefreshToken string `json:"refresh_token"`
+   IDToken      string `json:"id_token,omitempty"`
+   TokenType    string `json:"token_type,omitempty"`
+   ExpiresIn    int    `json:"expires_in,omitempty"`
+
+   // MFA challenge fields. Non-empty Token means the account is awaiting MFA.
+   Type  string `json:"type,omitempty"`
+   Token string `json:"token,omitempty"`
+}
+
+// Signin starts authentication. It returns either tokens or the MFA challenge.
+func Signin(username, password string) (*SigninResponse, error) {
    reqBody, err := json.Marshal(&SigninRequest{
       Username: username,
       Password: password,
@@ -128,116 +137,16 @@ func Signin(username, password string) (*MFAChallenge, error) {
    defer resp.Body.Close()
 
    var result struct {
-      Error   APIError   `json:"error"`
-      Type    string     `json:"type"`
-      Payload MFAPayload `json:"payload"`
+      Error   APIError       `json:"error"`
+      Payload SigninResponse `json:"payload"`
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
-
    if resp.StatusCode != http.StatusOK {
-      if result.Error.Code != "" || result.Error.Message != "" {
-         return nil, &result.Error
-      }
-      return nil, fmt.Errorf("signin failed with status: %d", resp.StatusCode)
+      return nil, &result.Error
    }
-   if result.Type != "MFA" || result.Payload.Token == "" {
-      return nil, fmt.Errorf("signin returned no MFA challenge")
-   }
-   return &MFAChallenge{
-      Type:    result.Type,
-      Payload: result.Payload,
-   }, nil
-}
-
-func (*MFAChallenge) CachePath() string {
-   return "rosso/provider/molotov/MFAChallenge"
-}
-
-// VerifyMFA submits the emailed code using the challenge token.
-func (m *MFAChallenge) VerifyMFA(code string) (*SigninResponse, error) {
-   if m.Payload.Token == "" {
-      return nil, fmt.Errorf("missing MFA token")
-   }
-   reqBody, err := json.Marshal(&struct {
-      Code string `json:"code"`
-   }{Code: code})
-   if err != nil {
-      return nil, err
-   }
-   req, err := http.NewRequest(
-      "PUT", "https://api-eu.fubo.tv/mfa/verify", bytes.NewBuffer(reqBody),
-   )
-   if err != nil {
-      return nil, err
-   }
-
-   req.Header.Set("x-application-id", "molotov")
-   req.Header.Set("x-device-type", "desktop")
-   req.Header.Set("x-device-group", "desktop")
-   req.Header.Set("x-device-app", "web")
-   req.Header.Set("x-device-platform", "desktop")
-   req.Header.Set("x-device-id", DeviceID)
-   req.Header.Set("x-client-version", ClientVersion)
-   req.Header.Set("x-player-version", PlayerVersion)
-   req.Header.Set("x-drm-scheme", "widevine")
-   req.Header.Set("x-supported-streaming-protocols", "hls,dash")
-   req.Header.Set("Content-Type", "application/json")
-   req.Header.Set("x-mfa-token", m.Payload.Token)
-
-   resp, err := doRequest(req)
-   if err != nil {
-      return nil, err
-   }
-   defer resp.Body.Close()
-
-   var result struct {
-      Error        APIError `json:"error"`
-      AccessToken  string   `json:"access_token"`
-      RefreshToken string   `json:"refresh_token"`
-      IDToken      string   `json:"id_token"`
-      TokenType    string   `json:"token_type"`
-      ExpiresIn    int      `json:"expires_in"`
-   }
-   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
-      return nil, err
-   }
-
-   if resp.StatusCode != http.StatusOK {
-      if result.Error.Code != "" || result.Error.Message != "" {
-         return nil, &result.Error
-      }
-      return nil, fmt.Errorf("mfa verify failed with status: %d", resp.StatusCode)
-   }
-   if result.AccessToken == "" {
-      return nil, fmt.Errorf("mfa verify returned no access token")
-   }
-   return &SigninResponse{
-      AccessToken:  result.AccessToken,
-      RefreshToken: result.RefreshToken,
-      IDToken:      result.IDToken,
-      TokenType:    result.TokenType,
-      ExpiresIn:    result.ExpiresIn,
-   }, nil
-}
-
-type MFAPayload struct {
-   Type  string `json:"type"`
-   Token string `json:"token"`
-}
-
-type SigninRequest struct {
-   Username string `json:"username"`
-   Password string `json:"password"`
-}
-
-type SigninResponse struct {
-   AccessToken  string `json:"access_token"`
-   RefreshToken string `json:"refresh_token"`
-   IDToken      string `json:"id_token,omitempty"`
-   TokenType    string `json:"token_type,omitempty"`
-   ExpiresIn    int    `json:"expires_in,omitempty"`
+   return &result.Payload, nil
 }
 
 func (*SigninResponse) CachePath() string {
@@ -282,4 +191,51 @@ func (s *SigninResponse) GetAsset(assetID string) (*AssetResponse, error) {
       return nil, err
    }
    return &result, nil
+}
+
+// VerifyMFA submits the emailed code using the challenge token and returns tokens.
+func (s *SigninResponse) VerifyMFA(code string) (*SigninResponse, error) {
+   reqBody, err := json.Marshal(&struct {
+      Code string `json:"code"`
+   }{Code: code})
+   if err != nil {
+      return nil, err
+   }
+   req, err := http.NewRequest(
+      "PUT", "https://api-eu.fubo.tv/mfa/verify", bytes.NewBuffer(reqBody),
+   )
+   if err != nil {
+      return nil, err
+   }
+
+   req.Header.Set("x-application-id", "molotov")
+   req.Header.Set("x-device-type", "desktop")
+   req.Header.Set("x-device-group", "desktop")
+   req.Header.Set("x-device-app", "web")
+   req.Header.Set("x-device-platform", "desktop")
+   req.Header.Set("x-device-id", DeviceID)
+   req.Header.Set("x-client-version", ClientVersion)
+   req.Header.Set("x-player-version", PlayerVersion)
+   req.Header.Set("x-drm-scheme", "widevine")
+   req.Header.Set("x-supported-streaming-protocols", "hls,dash")
+   req.Header.Set("Content-Type", "application/json")
+   req.Header.Set("x-mfa-token", s.Token)
+
+   resp, err := doRequest(req)
+   if err != nil {
+      return nil, err
+   }
+   defer resp.Body.Close()
+
+   var result struct {
+      Error APIError `json:"error"`
+      SigninResponse
+   }
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
+      return nil, err
+   }
+   if resp.StatusCode != http.StatusOK {
+      return nil, &result.Error
+   }
+   return &result.SigninResponse, nil
 }
