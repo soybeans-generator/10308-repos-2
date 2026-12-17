@@ -108,7 +108,7 @@ func FetchAccount(id, password string) (*Account, error) {
 }
 
 func (*Account) Cache() string {
-   return "/rosso/provider/rtbf/Account"
+   return "rosso/provider/rtbf/Account"
 }
 
 func (a *Account) Identity() (*Identity, error) {
@@ -147,7 +147,7 @@ type Entitlement struct {
 }
 
 func (*Entitlement) Cache() string {
-   return "/rosso/provider/rtbf/Entitlement"
+   return "rosso/provider/rtbf/Entitlement"
 }
 
 func (e *Entitlement) FetchWidevine(body []byte) ([]byte, error) {

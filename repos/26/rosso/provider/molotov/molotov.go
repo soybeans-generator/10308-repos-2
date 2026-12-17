@@ -43,7 +43,7 @@ type AssetResponse struct {
 }
 
 func (*AssetResponse) Cache() string {
-   return "/rosso/provider/molotov/AssetResponse"
+   return "rosso/provider/molotov/AssetResponse"
 }
 
 // GetLicense requests the DRM license using the headers returned in the asset response.
@@ -124,7 +124,7 @@ func Signin(username, password string) (*SigninResponse, error) {
 }
 
 func (*SigninResponse) Cache() string {
-   return "/rosso/provider/molotov/SigninResponse"
+   return "rosso/provider/molotov/SigninResponse"
 }
 
 // GetAsset retrieves the asset playback details using the signin context.

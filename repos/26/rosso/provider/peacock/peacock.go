@@ -195,7 +195,7 @@ func FetchOAuthAuthorize(cookie *http.Cookie) (*OAuthAuthorize, error) {
 }
 
 func (*OAuthAuthorize) Cache() string {
-   return "/rosso/provider/peacock/OAuthAuthorize"
+   return "rosso/provider/peacock/OAuthAuthorize"
 }
 
 // SignInParams holds the credentials for the sign-in request.
@@ -267,7 +267,7 @@ func SignIn(params *SignInParams) (*SignInResponse, *http.Cookie, error) {
 }
 
 func (*SignInResponse) Cache() string {
-   return "/rosso/provider/peacock/SignInResponse"
+   return "rosso/provider/peacock/SignInResponse"
 }
 
 // licenseErrorResponse is the error body returned by the licence
@@ -300,7 +300,7 @@ type tokenRequest struct {
 }
 
 func (*TokenResponse) Cache() string {
-   return "/rosso/provider/peacock/TokenResponse"
+   return "rosso/provider/peacock/TokenResponse"
 }
 
 // Error implements the error interface. It returns a non-empty
@@ -317,7 +317,7 @@ func (t *TokenResponse) Error() string {
 }
 
 func (*PlayoutVodResponse) Cache() string {
-   return "/rosso/provider/peacock/PlayoutVodResponse"
+   return "rosso/provider/peacock/PlayoutVodResponse"
 }
 
 // Fastly returns the FASTLY CDN endpoint URL from the playout response.

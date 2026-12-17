@@ -119,7 +119,7 @@ type Token struct {
 }
 
 func (*Token) Cache() string {
-   return "/rosso/provider/disney/Token"
+   return "rosso/provider/disney/Token"
 }
 
 // request: Account

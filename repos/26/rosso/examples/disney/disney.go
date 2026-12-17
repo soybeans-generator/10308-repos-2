@@ -30,7 +30,7 @@ type client struct {
 }
 
 func (*client) Cache() string {
-   return "/rosso/examples/disney/client"
+   return "rosso/examples/disney/client"
 }
 
 func (c *client) do() error {

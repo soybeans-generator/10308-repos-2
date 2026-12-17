@@ -162,7 +162,7 @@ func Details(id int) (*Track, error) {
 }
 
 func (*Track) Cache() string {
-   return "/rosso/provider/movistar/Track"
+   return "rosso/provider/movistar/Track"
 }
 
 type detailsData struct {

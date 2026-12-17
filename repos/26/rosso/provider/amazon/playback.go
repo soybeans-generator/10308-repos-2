@@ -136,7 +136,7 @@ type PlaybackExperienceMetadata struct {
 }
 
 func (*PlaybackExperienceMetadata) Cache() string {
-   return "/rosso/provider/amazon/PlaybackExperienceMetadata"
+   return "rosso/provider/amazon/PlaybackExperienceMetadata"
 }
 
 // PlaybackResources is the GetVodPlaybackResources response, trimmed to the

@@ -42,7 +42,7 @@ type Session struct {
 }
 
 func (*Session) Cache() string {
-   return "/rosso/provider/criterion/Session"
+   return "rosso/provider/criterion/Session"
 }
 
 // FetchPlayback returns the signed playback entries for one media id. This is
@@ -91,7 +91,7 @@ type Source struct {
 }
 
 func (*Source) Cache() string {
-   return "/rosso/provider/criterion/Source"
+   return "rosso/provider/criterion/Source"
 }
 
 // FetchWidevine posts a Widevine challenge to the licence URL from playback and

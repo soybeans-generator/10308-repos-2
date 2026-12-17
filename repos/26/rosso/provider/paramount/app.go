@@ -166,7 +166,7 @@ type Cookie struct {
 }
 
 func (*Cookie) Cache() string {
-   return "/rosso/provider/paramount/Cookie"
+   return "rosso/provider/paramount/Cookie"
 }
 
 func (c *Cookie) String() string {

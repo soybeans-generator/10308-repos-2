@@ -66,7 +66,7 @@ type Playlist struct {
 }
 
 func (*Playlist) Cache() string {
-   return "/rosso/provider/hulu/Playlist"
+   return "rosso/provider/hulu/Playlist"
 }
 
 func (p *Playlist) FetchPlayReady(body []byte) ([]byte, error) {

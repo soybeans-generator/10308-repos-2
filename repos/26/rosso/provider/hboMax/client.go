@@ -180,7 +180,7 @@ type Cookie struct {
 }
 
 func (*Cookie) Cache() string {
-   return "/rosso/provider/hboMax/Cookie"
+   return "rosso/provider/hboMax/Cookie"
 }
 
 func (c *Cookie) String() string {
@@ -188,7 +188,7 @@ func (c *Cookie) String() string {
 }
 
 func (*Playback) Cache() string {
-   return "/rosso/provider/hboMax/Playback"
+   return "rosso/provider/hboMax/Playback"
 }
 
 // GetManifest returns the MPD location with the "_fallback" marker removed.

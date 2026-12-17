@@ -114,7 +114,7 @@ type Media struct {
 }
 
 func (*Media) Cache() string {
-   return "/rosso/provider/plex/Media"
+   return "rosso/provider/plex/Media"
 }
 
 func (m *Media) GetManifest(userData *User) string {
@@ -164,7 +164,7 @@ func CreateUser() (*User, error) {
 }
 
 func (*User) Cache() string {
-   return "/rosso/provider/plex/User"
+   return "rosso/provider/plex/User"
 }
 
 type VodMetadata struct {

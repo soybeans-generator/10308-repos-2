@@ -102,7 +102,7 @@ func FetchLinkCode() (*LinkCode, error) {
 }
 
 func (*LinkCode) Cache() string {
-   return "/rosso/provider/mubi/LinkCode"
+   return "rosso/provider/mubi/LinkCode"
 }
 
 func (l *LinkCode) FetchSession() (*Session, error) {
@@ -165,7 +165,7 @@ type Session struct {
 }
 
 func (*Session) Cache() string {
-   return "/rosso/provider/mubi/Session"
+   return "rosso/provider/mubi/Session"
 }
 
 func (s *Session) FetchSecureUrl(id int) (*SecureUrl, error) {

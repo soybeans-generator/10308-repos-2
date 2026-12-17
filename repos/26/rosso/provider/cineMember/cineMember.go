@@ -97,7 +97,7 @@ func GetPhpSessId() (*Cookie, error) {
 }
 
 func (*Cookie) Cache() string {
-   return "/rosso/provider/cineMember/Cookie"
+   return "rosso/provider/cineMember/Cookie"
 }
 
 func (c *Cookie) String() string {

@@ -83,7 +83,7 @@ func (l *LicenseServer) AcquireLicense(body []byte) ([]byte, error) {
 }
 
 func (*LicenseServer) Cache() string {
-   return "/rosso/provider/tubi/LicenseServer"
+   return "rosso/provider/tubi/LicenseServer"
 }
 
 type Manifest struct {

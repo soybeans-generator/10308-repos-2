@@ -131,7 +131,7 @@ func AccountInfo(g *GrantResult) (*Account, error) {
 }
 
 func (*Account) Cache() string {
-   return "/rosso/provider/movistar/Account"
+   return "rosso/provider/movistar/Account"
 }
 
 // Device is devices' result: the 32-hex id the grant was not signed with. Only
@@ -258,5 +258,5 @@ func InitData(g *GrantResult, d *Device) (*LoginResult, error) {
 }
 
 func (*LoginResult) Cache() string {
-   return "/rosso/provider/movistar/Login"
+   return "rosso/provider/movistar/Login"
 }

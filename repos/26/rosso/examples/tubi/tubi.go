@@ -17,19 +17,15 @@ func main() {
 
 type client struct {
    PlayReady  maya.FlagString
-   cache      maya.Cache
    content_id maya.FlagInt
    hls_id     maya.FlagInt
 }
 
 func (*client) Cache() string {
-   return "/rosso/examples/tubi/client"
+   return "rosso/examples/tubi/client"
 }
 
 func (c *client) do() error {
-   if err := c.cache.Setup(); err != nil {
-      return err
-   }
    if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err

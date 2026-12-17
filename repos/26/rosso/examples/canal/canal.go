@@ -47,7 +47,7 @@ type client struct {
 }
 
 func (*client) Cache() string {
-   return "/rosso/examples/canal/client"
+   return "rosso/examples/canal/client"
 }
 
 func (c *client) do() error {
