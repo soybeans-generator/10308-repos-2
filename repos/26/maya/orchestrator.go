@@ -15,11 +15,6 @@ import (
    "41.neocities.org/widevine"
 )
 
-// StopKey enables the interactive stop: press q to finish the download
-// cleanly and save its resume state. Set it to false when stdin is not a
-// keyboard. One download per process is assumed; it is read at start.
-var StopKey = true
-
 // orchestrateDownload runs a download from opening the output file to
 // finishing or stopping it. A stop, or a failure that finalized the output,
 // saves the resume state (fMP4 only), and running the same command again
@@ -29,7 +24,7 @@ func orchestrateDownload(job *downloadJob) error {
       return errors.New("single-URL downloads require fMP4")
    }
    stop := stopSignal()
-   if stop != nil && job.info.IsFmp4 {
+   if job.info.IsFmp4 {
       log.Println("press q (then Enter) to stop the download cleanly and save resume state")
    }
 
@@ -205,12 +200,8 @@ func readStoppedMoov(file *os.File) ([]byte, int64, error) {
 }
 
 // stopSignal starts reading stdin for this download and returns its stop
-// channel, or nil when StopKey is false. Receiving from a nil channel blocks
-// forever, so "disabled" means "never stop" with no other machinery.
+// channel. One download per process is assumed; it is read at start.
 func stopSignal() <-chan struct{} {
-   if !StopKey {
-      return nil
-   }
    stop := make(chan struct{})
    go func() {
       buf := make([]byte, 1)
