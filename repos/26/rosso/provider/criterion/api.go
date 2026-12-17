@@ -41,9 +41,8 @@ type Session struct {
    Token string `json:"access_token"`
 }
 
-// CachePath reports where the session is cached.
-func (*Session) CachePath() string {
-   return "rosso/provider/criterion/Session"
+func (*Session) Cache() string {
+   return "/rosso/provider/criterion/Session"
 }
 
 // FetchPlayback returns the signed playback entries for one media id. This is
@@ -91,9 +90,8 @@ type Source struct {
    } `json:"drm"`
 }
 
-// CachePath reports where the picked source is cached.
-func (*Source) CachePath() string {
-   return "rosso/provider/criterion/Source"
+func (*Source) Cache() string {
+   return "/rosso/provider/criterion/Source"
 }
 
 // FetchWidevine posts a Widevine challenge to the licence URL from playback and

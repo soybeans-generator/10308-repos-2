@@ -135,8 +135,8 @@ type PlaybackExperienceMetadata struct {
    CorrelationId    string `json:"correlationId"`
 }
 
-func (*PlaybackExperienceMetadata) CachePath() string {
-   return "rosso/provider/amazon/PlaybackExperienceMetadata"
+func (*PlaybackExperienceMetadata) Cache() string {
+   return "/rosso/provider/amazon/PlaybackExperienceMetadata"
 }
 
 // PlaybackResources is the GetVodPlaybackResources response, trimmed to the

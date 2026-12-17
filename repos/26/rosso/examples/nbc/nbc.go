@@ -21,7 +21,7 @@ type client struct {
    dash_id  maya.FlagString
 }
 
-func (*client) CachePath() string {
+func (*client) Cache() string {
    return "/rosso/examples/nbc/client"
 }
 

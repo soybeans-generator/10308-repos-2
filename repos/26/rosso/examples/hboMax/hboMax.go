@@ -29,15 +29,15 @@ type client struct {
    show      maya.FlagString
 }
 
-func (*client) CachePath() string {
-   return "rosso/examples/hboMax/client"
+func (*client) Cache() string {
+   return "/rosso/examples/hboMax/client"
 }
 
 func (c *client) do() error {
    if err := c.cache.Setup(); err != nil {
       return err
    }
-   if err := c.cache.Decode(c); err != nil {
+   if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err
       }
@@ -57,7 +57,7 @@ func (c *client) do() error {
       return err
    }
    if flags.IsSet(&c.PlayReady) {
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    }
    if c.initiate != "" {
       return c.do_initiate()
@@ -90,7 +90,7 @@ func (c *client) do_dash_id() error {
       manifest maya.Manifest
       playback hboMax.Playback
    )
-   err := c.cache.Decode(&manifest, &playback)
+   err := maya.CacheDecode(&manifest, &playback)
    if err != nil {
       return err
    }
@@ -103,7 +103,7 @@ func (c *client) do_dash_id() error {
 
 func (c *client) do_edit_id() error {
    var login hboMax.Login
-   err := c.cache.Decode(&login)
+   err := maya.CacheDecode(&login)
    if err != nil {
       return err
    }
@@ -115,7 +115,7 @@ func (c *client) do_edit_id() error {
    if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(&manifest, playback)
+   return maya.CacheEncode(&manifest, playback)
 }
 
 func (c *client) do_initiate() error {
@@ -128,12 +128,12 @@ func (c *client) do_initiate() error {
       return err
    }
    fmt.Println(initiate)
-   return c.cache.Encode(st)
+   return maya.CacheEncode(st)
 }
 
 func (c *client) do_login() error {
    st := &hboMax.Cookie{}
-   err := c.cache.Decode(st)
+   err := maya.CacheDecode(st)
    if err != nil {
       return err
    }
@@ -141,12 +141,12 @@ func (c *client) do_login() error {
    if err != nil {
       return err
    }
-   return c.cache.Encode(login)
+   return maya.CacheEncode(login)
 }
 
 func (c *client) do_movie() error {
    var login hboMax.Login
-   err := c.cache.Decode(&login)
+   err := maya.CacheDecode(&login)
    if err != nil {
       return err
    }
@@ -165,7 +165,7 @@ func (c *client) do_movie() error {
 
 func (c *client) do_search() error {
    var login hboMax.Login
-   err := c.cache.Decode(&login)
+   err := maya.CacheDecode(&login)
    if err != nil {
       return err
    }
@@ -188,7 +188,7 @@ func (c *client) do_search() error {
 
 func (c *client) do_show_season() error {
    var login hboMax.Login
-   err := c.cache.Decode(&login)
+   err := maya.CacheDecode(&login)
    if err != nil {
       return err
    }

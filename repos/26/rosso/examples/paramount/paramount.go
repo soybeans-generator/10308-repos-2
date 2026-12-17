@@ -23,19 +23,14 @@ type client struct {
    dash_id   maya.FlagString
    password  maya.FlagString
    username  maya.FlagString
-
-   cache maya.Cache
 }
 
-func (*client) CachePath() string {
-   return "rosso/examples/paramount/client"
+func (*client) Cache() string {
+   return "/rosso/examples/paramount/client"
 }
 
 func (c *client) do() error {
-   if err := c.cache.Setup(); err != nil {
-      return err
-   }
-   if err := c.cache.Decode(c); err != nil {
+   if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err
       }
@@ -53,10 +48,10 @@ func (c *client) do() error {
       return err
    }
    if flags.IsSet(&c.App) {
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    }
    if flags.IsSet(&c.PlayReady) {
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    }
    if c.username != "" {
       if c.password != "" {
@@ -73,7 +68,7 @@ func (c *client) do() error {
 }
 
 func (c *client) do_content_id() error {
-   err := c.cache.Encode(c)
+   err := maya.CacheEncode(c)
    if err != nil {
       return err
    }
@@ -84,7 +79,7 @@ func (c *client) do_content_id() error {
    var cbs_com *paramount.Cookie
    if c.cookie {
       cbs_com = &paramount.Cookie{}
-      err = c.cache.Decode(cbs_com)
+      err = maya.CacheDecode(cbs_com)
       if err != nil {
          return err
       }
@@ -97,13 +92,13 @@ func (c *client) do_content_id() error {
    if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(&manifest)
+   return maya.CacheEncode(&manifest)
 }
 
 func (c *client) do_dash_id() error {
    // 1. manifest
    var manifest maya.Manifest
-   err := c.cache.Decode(&manifest)
+   err := maya.CacheDecode(&manifest)
    if err != nil {
       return err
    }
@@ -116,7 +111,7 @@ func (c *client) do_dash_id() error {
    var cbs_com *paramount.Cookie
    if c.cookie {
       cbs_com = &paramount.Cookie{}
-      err = c.cache.Decode(cbs_com)
+      err = maya.CacheDecode(cbs_com)
       if err != nil {
          return err
       }
@@ -142,5 +137,5 @@ func (c *client) do_username_password() error {
    if err != nil {
       return err
    }
-   return c.cache.Encode(cbs_com)
+   return maya.CacheEncode(cbs_com)
 }

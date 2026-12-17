@@ -28,15 +28,15 @@ type client struct {
    session   maya.FlagBool
 }
 
-func (*client) CachePath() string {
-   return "rosso/examples/mubi/client"
+func (*client) Cache() string {
+   return "/rosso/examples/mubi/client"
 }
 
 func (c *client) do() error {
    if err := c.cache.Setup(); err != nil {
       return err
    }
-   if err := c.cache.Decode(c); err != nil {
+   if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err
       }
@@ -54,7 +54,7 @@ func (c *client) do() error {
       return err
    }
    if flags.IsSet(&c.Widevine) {
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    }
    if c.link_code {
       return c.do_link_code()
@@ -107,7 +107,7 @@ func (c *client) do_dash_id() error {
       manifest maya.Manifest
       session  mubi.Session
    )
-   err := c.cache.Decode(&manifest, &session)
+   err := maya.CacheDecode(&manifest, &session)
    if err != nil {
       return err
    }
@@ -124,12 +124,12 @@ func (c *client) do_link_code() error {
       return err
    }
    fmt.Println(link_code)
-   return c.cache.Encode(link_code)
+   return maya.CacheEncode(link_code)
 }
 
 func (c *client) do_mubi() error {
    var session mubi.Session
-   err := c.cache.Decode(&session)
+   err := maya.CacheDecode(&session)
    if err != nil {
       return err
    }
@@ -145,12 +145,12 @@ func (c *client) do_mubi() error {
    if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(&manifest)
+   return maya.CacheEncode(&manifest)
 }
 
 func (c *client) do_session() error {
    var link_code mubi.LinkCode
-   err := c.cache.Decode(&link_code)
+   err := maya.CacheDecode(&link_code)
    if err != nil {
       return err
    }
@@ -158,5 +158,5 @@ func (c *client) do_session() error {
    if err != nil {
       return err
    }
-   return c.cache.Encode(session)
+   return maya.CacheEncode(session)
 }

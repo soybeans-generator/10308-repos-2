@@ -126,8 +126,8 @@ func GetActorToken(tokens *TokenPair, profile *Profile, deviceTypeID string) (*A
    return &token, nil
 }
 
-func (*ActorToken) CachePath() string {
-   return "rosso/provider/amazon/ActorToken"
+func (*ActorToken) Cache() string {
+   return "/rosso/provider/amazon/ActorToken"
 }
 
 // CodePair represents the public and private codes used for device linking.
@@ -180,8 +180,8 @@ func CreateCodePair(deviceTypeID string) (*CodePair, error) {
    return &result, nil
 }
 
-func (*CodePair) CachePath() string {
-   return "rosso/provider/amazon/CodePair"
+func (*CodePair) Cache() string {
+   return "/rosso/provider/amazon/CodePair"
 }
 
 func (c *CodePair) String() string {
@@ -337,8 +337,8 @@ func PollRegister(codes *CodePair, deviceTypeID string) (*TokenPair, error) {
    return &bearer, nil
 }
 
-func (*TokenPair) CachePath() string {
-   return "rosso/provider/amazon/TokenPair"
+func (*TokenPair) Cache() string {
+   return "/rosso/provider/amazon/TokenPair"
 }
 
 // Refresh exchanges the existing refresh token for a new access token

@@ -26,15 +26,15 @@ type client struct {
    season    maya.FlagString
 }
 
-func (*client) CachePath() string {
-   return "rosso/examples/rakuten/client"
+func (*client) Cache() string {
+   return "/rosso/examples/rakuten/client"
 }
 
 func (c *client) do() error {
    if err := c.cache.Setup(); err != nil {
       return err
    }
-   if err := c.cache.Decode(c); err != nil {
+   if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err
       }
@@ -52,7 +52,7 @@ func (c *client) do() error {
    }
    switch {
    case flags.IsSet(&c.PlayReady):
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    case c.address != "":
       return c.do_address()
    case c.season != "":
@@ -92,7 +92,7 @@ func (c *client) do_address() error {
       }
       fmt.Println(show)
    }
-   return c.cache.Encode(address, start)
+   return maya.CacheEncode(address, start)
 }
 
 func (c *client) do_audio() error {
@@ -101,7 +101,7 @@ func (c *client) do_audio() error {
       start       rakuten.Start
       stream_info *rakuten.StreamInfo
    )
-   err := c.cache.Decode(&address, &start)
+   err := maya.CacheDecode(&address, &start)
    if err != nil {
       return err
    }
@@ -122,7 +122,7 @@ func (c *client) do_audio() error {
    if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(&manifest, stream_info)
+   return maya.CacheEncode(&manifest, stream_info)
 }
 
 func (c *client) do_dash_id() error {
@@ -130,7 +130,7 @@ func (c *client) do_dash_id() error {
       manifest    maya.Manifest
       stream_info rakuten.StreamInfo
    )
-   err := c.cache.Decode(&manifest, &stream_info)
+   err := maya.CacheDecode(&manifest, &stream_info)
    if err != nil {
       return err
    }
@@ -143,7 +143,7 @@ func (c *client) do_dash_id() error {
 
 func (c *client) do_season() error {
    var start rakuten.Start
-   err := c.cache.Decode(&start)
+   err := maya.CacheDecode(&start)
    if err != nil {
       return err
    }

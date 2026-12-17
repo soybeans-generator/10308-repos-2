@@ -96,8 +96,8 @@ func GetPhpSessId() (*Cookie, error) {
    return nil, errors.New("PHPSESSID cookie not found in response")
 }
 
-func (*Cookie) CachePath() string {
-   return "rosso/provider/cineMember/Cookie"
+func (*Cookie) Cache() string {
+   return "/rosso/provider/cineMember/Cookie"
 }
 
 func (c *Cookie) String() string {

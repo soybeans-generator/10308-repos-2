@@ -26,15 +26,15 @@ type client struct {
    token    maya.FlagBool
 }
 
-func (*client) CachePath() string {
-   return "rosso/examples/peacock/client"
+func (*client) Cache() string {
+   return "/rosso/examples/peacock/client"
 }
 
 func (c *client) do() error {
    if err := c.cache.Setup(); err != nil {
       return err
    }
-   if err := c.cache.Decode(c); err != nil {
+   if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err
       }
@@ -51,7 +51,7 @@ func (c *client) do() error {
       return err
    }
    if flags.IsSet(&c.Widevine) {
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    }
    if c.email != "" {
       if c.password != "" {
@@ -72,7 +72,7 @@ func (c *client) do() error {
 
 func (c *client) do_address() error {
    var token peacock.TokenResponse
-   err := c.cache.Decode(&token)
+   err := maya.CacheDecode(&token)
    if err != nil {
       return err
    }
@@ -89,7 +89,7 @@ func (c *client) do_address() error {
    if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(&manifest, playout)
+   return maya.CacheEncode(&manifest, playout)
 }
 
 func (c *client) do_dash_id() error {
@@ -97,7 +97,7 @@ func (c *client) do_dash_id() error {
       manifest maya.Manifest
       playout  peacock.PlayoutVodResponse
    )
-   err := c.cache.Decode(&manifest, &playout)
+   err := maya.CacheDecode(&manifest, &playout)
    if err != nil {
       return err
    }
@@ -121,7 +121,7 @@ func (c *client) do_email_password() error {
    if err != nil {
       return err
    }
-   return c.cache.Encode(authResp, signIn)
+   return maya.CacheEncode(authResp, signIn)
 }
 
 func (c *client) do_token() error {
@@ -129,7 +129,7 @@ func (c *client) do_token() error {
       authResp peacock.OAuthAuthorize
       signIn   peacock.SignInResponse
    )
-   err := c.cache.Decode(&authResp, &signIn)
+   err := maya.CacheDecode(&authResp, &signIn)
    if err != nil {
       return err
    }
@@ -137,5 +137,5 @@ func (c *client) do_token() error {
    if err != nil {
       return err
    }
-   return c.cache.Encode(token)
+   return maya.CacheEncode(token)
 }

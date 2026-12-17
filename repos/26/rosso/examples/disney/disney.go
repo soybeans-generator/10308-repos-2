@@ -29,15 +29,15 @@ type client struct {
    season    maya.FlagString
 }
 
-func (*client) CachePath() string {
-   return "rosso/examples/disney/client"
+func (*client) Cache() string {
+   return "/rosso/examples/disney/client"
 }
 
 func (c *client) do() error {
    if err := c.cache.Setup(); err != nil {
       return err
    }
-   if err := c.cache.Decode(c); err != nil {
+   if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err
       }
@@ -57,7 +57,7 @@ func (c *client) do() error {
       return err
    }
    if flags.IsSet(&c.PlayReady) {
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    }
    if flags.IsSet(&c.Email) {
       return c.do_email()
@@ -88,7 +88,7 @@ func (c *client) do() error {
 
 func (c *client) do_address() error {
    var token disney.Token
-   if err := c.cache.Decode(&token); err != nil {
+   if err := maya.CacheDecode(&token); err != nil {
       return err
    }
    entity_id, err := disney.GetEntityId(string(c.address))
@@ -113,7 +113,7 @@ func (c *client) do_email() error {
       return err
    }
    fmt.Println(request_otp)
-   return c.cache.Encode(c, token)
+   return maya.CacheEncode(c, token)
 }
 
 func (c *client) do_hls_id() error {
@@ -121,7 +121,7 @@ func (c *client) do_hls_id() error {
       manifest maya.Manifest
       token    disney.Token
    )
-   err := c.cache.Decode(&manifest, &token)
+   err := maya.CacheDecode(&manifest, &token)
    if err != nil {
       return err
    }
@@ -134,7 +134,7 @@ func (c *client) do_hls_id() error {
 
 func (c *client) do_media() error {
    var token disney.Token
-   err := c.cache.Decode(&token)
+   err := maya.CacheDecode(&token)
    if err != nil {
       return err
    }
@@ -146,12 +146,12 @@ func (c *client) do_media() error {
    if err = manifest.HlsList(); err != nil {
       return err
    }
-   return c.cache.Encode(&manifest)
+   return maya.CacheEncode(&manifest)
 }
 
 func (c *client) do_passcode() error {
    var token disney.Token
-   err := c.cache.Decode(&token)
+   err := maya.CacheDecode(&token)
    if err != nil {
       return err
    }
@@ -169,12 +169,12 @@ func (c *client) do_passcode() error {
       }
       fmt.Println(&profile)
    }
-   return c.cache.Encode(&token)
+   return maya.CacheEncode(&token)
 }
 
 func (c *client) do_profile() error {
    var token disney.Token
-   err := c.cache.Decode(&token)
+   err := maya.CacheDecode(&token)
    if err != nil {
       return err
    }
@@ -182,12 +182,12 @@ func (c *client) do_profile() error {
    if err != nil {
       return err
    }
-   return c.cache.Encode(&token)
+   return maya.CacheEncode(&token)
 }
 
 func (c *client) do_refresh() error {
    var token disney.Token
-   err := c.cache.Decode(&token)
+   err := maya.CacheDecode(&token)
    if err != nil {
       return err
    }
@@ -195,12 +195,12 @@ func (c *client) do_refresh() error {
    if err != nil {
       return err
    }
-   return c.cache.Encode(&token)
+   return maya.CacheEncode(&token)
 }
 
 func (c *client) do_season() error {
    var token disney.Token
-   err := c.cache.Decode(&token)
+   err := maya.CacheDecode(&token)
    if err != nil {
       return err
    }

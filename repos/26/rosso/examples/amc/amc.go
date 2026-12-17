@@ -24,13 +24,15 @@ type client struct {
    password maya.FlagString
 }
 
-func (*client) CachePath() string { return "rosso/examples/amc/client" }
+func (*client) Cache() string {
+   return "/rosso/examples/amc/client"
+}
 
 func (c *client) do() error {
    if err := c.cache.Setup(); err != nil {
       return err
    }
-   if err := c.cache.Decode(c); err != nil && !os.IsNotExist(err) {
+   if err := maya.CacheDecode(c); err != nil && !os.IsNotExist(err) {
       return err
    }
    flags := maya.FlagSet{
@@ -45,7 +47,7 @@ func (c *client) do() error {
    }
    switch {
    case flags.IsSet(&c.Widevine):
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    case c.email != "":
       return c.do_email_password()
    case c.movie >= 1:
@@ -61,7 +63,7 @@ func (c *client) do_dash_id() error {
       manifest maya.Manifest
       stream   amc.Stream
    )
-   if err := c.cache.Decode(&manifest, &stream); err != nil {
+   if err := maya.CacheDecode(&manifest, &stream); err != nil {
       return err
    }
    if stream.DRM == nil {
@@ -81,12 +83,12 @@ func (c *client) do_email_password() error {
    if err != nil {
       return err
    }
-   return c.cache.Encode(auth_data)
+   return maya.CacheEncode(auth_data)
 }
 
 func (c *client) do_movie() error {
    var auth_data amc.AuthData
-   if err := c.cache.Decode(&auth_data); err != nil {
+   if err := maya.CacheDecode(&auth_data); err != nil {
       return err
    }
    if auth_data.Expired() {
@@ -104,5 +106,5 @@ func (c *client) do_movie() error {
    if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(&manifest, stream)
+   return maya.CacheEncode(&manifest, stream)
 }

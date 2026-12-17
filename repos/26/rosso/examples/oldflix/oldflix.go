@@ -52,7 +52,7 @@ func (c *client) do() error {
 
 func (c *client) do_browse() error {
    var login oldflix.Login
-   err := c.cache.Decode(&login)
+   err := maya.CacheDecode(&login)
    if err != nil {
       return err
    }
@@ -72,12 +72,12 @@ func (c *client) do_browse() error {
    if err = manifest.HlsList(); err != nil {
       return err
    }
-   return c.cache.Encode(&manifest)
+   return maya.CacheEncode(&manifest)
 }
 
 func (c *client) do_hls_id() error {
    var manifest maya.Manifest
-   err := c.cache.Decode(&manifest)
+   err := maya.CacheDecode(&manifest)
    if err != nil {
       return err
    }
@@ -89,5 +89,5 @@ func (c *client) do_username_password() error {
    if err != nil {
       return err
    }
-   return c.cache.Encode(login)
+   return maya.CacheEncode(login)
 }
