@@ -82,8 +82,8 @@ func (l *LicenseServer) AcquireLicense(body []byte) ([]byte, error) {
    return io.ReadAll(resp.Body)
 }
 
-func (*LicenseServer) CachePath() string {
-   return "rosso/provider/tubi/LicenseServer"
+func (*LicenseServer) Cache() string {
+   return "/rosso/provider/tubi/LicenseServer"
 }
 
 type Manifest struct {

@@ -130,8 +130,9 @@ func AccountInfo(g *GrantResult) (*Account, error) {
    return &Account{Number: result.Ofertas[0].AccountNumber}, nil
 }
 
-// CachePath lets a maya.Cache store the account number.
-func (Account) CachePath() string { return "rosso/provider/movistar/Account" }
+func (*Account) Cache() string {
+   return "/rosso/provider/movistar/Account"
+}
 
 // Device is devices' result: the 32-hex id the grant was not signed with. Only
 // initData's body needs it, so it is not cached.
@@ -256,5 +257,6 @@ func InitData(g *GrantResult, d *Device) (*LoginResult, error) {
    return &LoginResult{Token: result.AccessToken}, nil
 }
 
-// CachePath lets a maya.Cache store the delegated token.
-func (LoginResult) CachePath() string { return "rosso/provider/movistar/Login" }
+func (*LoginResult) Cache() string {
+   return "/rosso/provider/movistar/Login"
+}

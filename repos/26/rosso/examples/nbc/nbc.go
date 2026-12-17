@@ -18,19 +18,15 @@ func main() {
 type client struct {
    Widevine maya.FlagString
    address  maya.FlagString
-   cache    maya.Cache
    dash_id  maya.FlagString
 }
 
 func (*client) CachePath() string {
-   return "rosso/examples/nbc/client"
+   return "/rosso/examples/nbc/client"
 }
 
 func (c *client) do() error {
-   if err := c.cache.Setup(); err != nil {
-      return err
-   }
-   if err := c.cache.Decode(c); err != nil {
+   if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err
       }
@@ -45,7 +41,7 @@ func (c *client) do() error {
    }
    switch {
    case flags.IsSet(&c.Widevine):
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    case c.address != "":
       return c.do_address()
    case c.dash_id != "":
@@ -71,12 +67,12 @@ func (c *client) do_address() error {
    if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(&manifest)
+   return maya.CacheEncode(&manifest)
 }
 
 func (c *client) do_dash_id() error {
    var manifest maya.Manifest
-   err := c.cache.Decode(&manifest)
+   err := maya.CacheDecode(&manifest)
    if err != nil {
       return err
    }

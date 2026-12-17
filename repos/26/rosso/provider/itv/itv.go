@@ -42,8 +42,8 @@ type MediaFile struct {
    Resolution    string `json:"resolution"`
 }
 
-func (*MediaFile) CachePath() string {
-   return "rosso/provider/itv/MediaFile"
+func (*MediaFile) Cache() string {
+   return "/rosso/provider/itv/MediaFile"
 }
 
 func (m *MediaFile) FetchKeyService(body []byte) ([]byte, error) {

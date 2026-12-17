@@ -161,8 +161,9 @@ func Details(id int) (*Track, error) {
    return t, nil
 }
 
-// CachePath lets a maya.Cache store the resolved track.
-func (Track) CachePath() string { return "rosso/provider/movistar/Track" }
+func (*Track) Cache() string {
+   return "/rosso/provider/movistar/Track"
+}
 
 type detailsData struct {
    VodItems []struct {

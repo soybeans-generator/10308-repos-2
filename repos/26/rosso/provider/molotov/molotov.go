@@ -42,8 +42,8 @@ type AssetResponse struct {
    } `json:"drm"`
 }
 
-func (*AssetResponse) CachePath() string {
-   return "rosso/provider/molotov/AssetResponse"
+func (*AssetResponse) Cache() string {
+   return "/rosso/provider/molotov/AssetResponse"
 }
 
 // GetLicense requests the DRM license using the headers returned in the asset response.
@@ -123,8 +123,8 @@ func Signin(username, password string) (*SigninResponse, error) {
    return &result.Payload, nil
 }
 
-func (*SigninResponse) CachePath() string {
-   return "rosso/provider/molotov/SigninResponse"
+func (*SigninResponse) Cache() string {
+   return "/rosso/provider/molotov/SigninResponse"
 }
 
 // GetAsset retrieves the asset playback details using the signin context.

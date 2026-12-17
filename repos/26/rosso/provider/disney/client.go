@@ -118,8 +118,8 @@ type Token struct {
    RefreshToken    string `json:"refreshToken"`
 }
 
-func (*Token) CachePath() string {
-   return "rosso/provider/disney/Token"
+func (*Token) Cache() string {
+   return "/rosso/provider/disney/Token"
 }
 
 // request: Account

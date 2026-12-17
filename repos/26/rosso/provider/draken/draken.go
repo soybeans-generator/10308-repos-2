@@ -171,8 +171,8 @@ func FetchLogin(identity, accessKey string) (*Login, error) {
    return &result, nil
 }
 
-func (*Login) CachePath() string {
-   return "rosso/provider/draken/Login"
+func (*Login) Cache() string {
+   return "/rosso/provider/draken/Login"
 }
 
 type Playback struct {
@@ -211,8 +211,8 @@ func FetchPlayback(loginToken, playableId, entitlementId string) (*Playback, err
    return result, nil
 }
 
-func (*Playback) CachePath() string {
-   return "rosso/provider/draken/Playback"
+func (*Playback) Cache() string {
+   return "/rosso/provider/draken/Playback"
 }
 
 func (p *Playback) FetchWidevine(loginToken string, body []byte) ([]byte, error) {

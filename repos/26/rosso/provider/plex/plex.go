@@ -113,8 +113,8 @@ type Media struct {
    Part     []VodPart `json:"Part"`
 }
 
-func (*Media) CachePath() string {
-   return "rosso/provider/plex/Media"
+func (*Media) Cache() string {
+   return "/rosso/provider/plex/Media"
 }
 
 func (m *Media) GetManifest(userData *User) string {
@@ -163,8 +163,8 @@ func CreateUser() (*User, error) {
    return &result, nil
 }
 
-func (*User) CachePath() string {
-   return "rosso/provider/plex/User"
+func (*User) Cache() string {
+   return "/rosso/provider/plex/User"
 }
 
 type VodMetadata struct {

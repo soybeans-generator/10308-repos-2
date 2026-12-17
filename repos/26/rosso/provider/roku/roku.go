@@ -55,8 +55,8 @@ func CreateAccountActivation(token *AccountToken) (*AccountActivation, error) {
    return &activation, nil
 }
 
-func (*AccountActivation) CachePath() string {
-   return "rosso/provider/roku/AccountActivation"
+func (*AccountActivation) Cache() string {
+   return "/rosso/provider/roku/AccountActivation"
 }
 
 func (a *AccountActivation) String() string {
@@ -106,8 +106,8 @@ func GetAccountToken(status *ActivationStatus) (*AccountToken, error) {
    return &token, nil
 }
 
-func (*AccountToken) CachePath() string {
-   return "rosso/provider/roku/AccountToken"
+func (*AccountToken) Cache() string {
+   return "/rosso/provider/roku/AccountToken"
 }
 
 type ActivationStatus struct {
@@ -146,8 +146,8 @@ func GetActivationStatus(token *AccountToken, activation *AccountActivation) (*A
    return &status, nil
 }
 
-func (*ActivationStatus) CachePath() string {
-   return "rosso/provider/roku/ActivationStatus"
+func (*ActivationStatus) Cache() string {
+   return "/rosso/provider/roku/ActivationStatus"
 }
 
 type Drm struct {
@@ -202,8 +202,8 @@ func GetPlayback(token *AccountToken, rokuId string) (*Playback, error) {
    return &result, nil
 }
 
-func (*Playback) CachePath() string {
-   return "rosso/provider/roku/Playback"
+func (*Playback) Cache() string {
+   return "/rosso/provider/roku/Playback"
 }
 
 func (p *Playback) LicenseWidevine(challenge []byte) ([]byte, error) {
