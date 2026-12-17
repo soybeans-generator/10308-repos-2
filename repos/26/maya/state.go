@@ -9,38 +9,32 @@ import (
    "path/filepath"
 )
 
-func writeResume(name string, state *resumeState) error {
-   data, err := json.Marshal(state)
-   if err != nil {
-      return err
-   }
-   return os.WriteFile(name, data, 0o666)
-}
+// cacheEnv is the environment variable holding the cache root directory.
+const cacheEnv = "MAYA_CACHE"
 
-// Cache is a directory holding one JSON file per cached value.
-type Cache string
-
-func (c Cache) Decode(values ...CacheValue) error {
+func CacheDecode(values ...Cacheable) error {
+   prefix := os.Getenv(cacheEnv)
    for _, value := range values {
-      name := filepath.Join(string(c), value.CachePath())
+      name := filepath.Join(prefix, value.Cache())
       data, err := os.ReadFile(name)
       if err != nil {
          return err
       }
       if err := json.Unmarshal(data, value); err != nil {
-         return fmt.Errorf("decode %T: %w", value, err)
+         return err
       }
    }
    return nil
 }
 
-func (c Cache) Encode(values ...CacheValue) error {
+func CacheEncode(values ...Cacheable) error {
+   prefix := os.Getenv(cacheEnv)
    for _, value := range values {
       data, err := json.Marshal(value)
       if err != nil {
-         return fmt.Errorf("encode %T: %w", value, err)
+         return err
       }
-      name := filepath.Join(string(c), value.CachePath())
+      name := filepath.Join(prefix, value.Cache())
       if err := os.MkdirAll(filepath.Dir(name), os.ModePerm); err != nil {
          return err
       }
@@ -52,18 +46,16 @@ func (c Cache) Encode(values ...CacheValue) error {
    return nil
 }
 
-func (c *Cache) Setup() error {
-   dir, err := os.UserCacheDir()
+func writeResume(name string, state *resumeState) error {
+   data, err := json.Marshal(state)
    if err != nil {
       return err
    }
-   *c = Cache(dir)
-   return nil
+   return os.WriteFile(name, data, 0o666)
 }
 
-// CacheValue can be stored in a Cache.
-type CacheValue interface {
-   CachePath() string
+type Cacheable interface {
+   Cache() string
 }
 
 // resumeState is the sidecar (<output>.json) written next to an fMP4 output
