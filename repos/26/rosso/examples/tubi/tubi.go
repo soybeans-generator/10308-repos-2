@@ -22,15 +22,15 @@ type client struct {
    hls_id     maya.FlagInt
 }
 
-func (*client) CachePath() string {
-   return "rosso/examples/tubi/client"
+func (*client) Cache() string {
+   return "/rosso/examples/tubi/client"
 }
 
 func (c *client) do() error {
    if err := c.cache.Setup(); err != nil {
       return err
    }
-   if err := c.cache.Decode(c); err != nil {
+   if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err
       }
@@ -44,7 +44,7 @@ func (c *client) do() error {
       return err
    }
    if flags.IsSet(&c.PlayReady) {
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    }
    if c.content_id >= 1 {
       return c.do_content_id()
@@ -74,7 +74,7 @@ func (c *client) do_content_id() error {
    if err = manifest.HlsList(); err != nil {
       return err
    }
-   return c.cache.Encode(&manifest, &video.LicenseServer)
+   return maya.CacheEncode(&manifest, &video.LicenseServer)
 }
 
 func (c *client) do_hls_id() error {
@@ -82,7 +82,7 @@ func (c *client) do_hls_id() error {
       manifest maya.Manifest
       server   tubi.LicenseServer
    )
-   err := c.cache.Decode(&manifest, &server)
+   err := maya.CacheDecode(&manifest, &server)
    if err != nil {
       return err
    }

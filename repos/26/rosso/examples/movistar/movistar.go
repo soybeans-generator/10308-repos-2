@@ -24,13 +24,15 @@ type client struct {
    password maya.FlagString
 }
 
-func (*client) CachePath() string { return "rosso/examples/movistar/client" }
+func (*client) Cache() string {
+   return "/rosso/examples/movistar/client"
+}
 
 func (c *client) do() error {
    if err := c.cache.Setup(); err != nil {
       return err
    }
-   if err := c.cache.Decode(c); err != nil && !os.IsNotExist(err) {
+   if err := maya.CacheDecode(c); err != nil && !os.IsNotExist(err) {
       return err
    }
    flags := maya.FlagSet{
@@ -45,7 +47,7 @@ func (c *client) do() error {
    }
    switch {
    case flags.IsSet(&c.Widevine):
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    case c.email != "":
       return c.do_email_password()
    case c.content != 0:
@@ -61,7 +63,7 @@ func (c *client) do_content() error {
       a movistar.Account
       l movistar.LoginResult
    )
-   if err := c.cache.Decode(&a, &l); err != nil {
+   if err := maya.CacheDecode(&a, &l); err != nil {
       return err
    }
    t, err := movistar.Details(int(c.content))
@@ -78,7 +80,7 @@ func (c *client) do_content() error {
    if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(&manifest, t)
+   return maya.CacheEncode(&manifest, t)
 }
 
 func (c *client) do_dash_id() error {
@@ -87,7 +89,7 @@ func (c *client) do_dash_id() error {
       manifest maya.Manifest
       t        movistar.Track
    )
-   if err := c.cache.Decode(&l, &manifest, &t); err != nil {
+   if err := maya.CacheDecode(&l, &manifest, &t); err != nil {
       return err
    }
    return manifest.DashDownload(string(c.dashID), &maya.Options{
@@ -120,5 +122,5 @@ func (c *client) do_email_password() error {
    if err != nil {
       return err
    }
-   return c.cache.Encode(a, l)
+   return maya.CacheEncode(a, l)
 }

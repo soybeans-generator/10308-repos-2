@@ -25,15 +25,15 @@ type client struct {
    password maya.FlagString
 }
 
-func (*client) CachePath() string {
-   return "rosso/examples/draken/client"
+func (*client) Cache() string {
+   return "/rosso/examples/draken/client"
 }
 
 func (c *client) do() error {
    if err := c.cache.Setup(); err != nil {
       return err
    }
-   if err := c.cache.Decode(c); err != nil {
+   if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err
       }
@@ -49,7 +49,7 @@ func (c *client) do() error {
       return err
    }
    if flags.IsSet(&c.Widevine) {
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    }
    if c.email != "" {
       if c.password != "" {
@@ -67,7 +67,7 @@ func (c *client) do() error {
 
 func (c *client) do_address() error {
    var login draken.Login
-   if err := c.cache.Decode(&login); err != nil {
+   if err := maya.CacheDecode(&login); err != nil {
       return err
    }
    playable_id, err := draken.FetchPlayableId(
@@ -88,7 +88,7 @@ func (c *client) do_address() error {
    if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(&manifest, playback)
+   return maya.CacheEncode(&manifest, playback)
 }
 
 func (c *client) do_dash_id() error {
@@ -97,7 +97,7 @@ func (c *client) do_dash_id() error {
       manifest maya.Manifest
       playback draken.Playback
    )
-   if err := c.cache.Decode(&login, &manifest, &playback); err != nil {
+   if err := maya.CacheDecode(&login, &manifest, &playback); err != nil {
       return err
    }
    license := func(data []byte) ([]byte, error) {
@@ -115,5 +115,5 @@ func (c *client) do_email_password() error {
    if err != nil {
       return err
    }
-   return c.cache.Encode(login)
+   return maya.CacheEncode(login)
 }

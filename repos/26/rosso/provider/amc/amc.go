@@ -107,7 +107,9 @@ func Login(email, password string) (*AuthData, error) {
    return &result, nil
 }
 
-func (*AuthData) CachePath() string { return "rosso/provider/amc/AuthData" }
+func (*AuthData) Cache() string {
+   return "/rosso/provider/amc/AuthData"
+}
 
 // Expired reads exp from the authorisation token (1h lifetime in the capture).
 // There is no refresh endpoint, so the caller re-logs in instead.
@@ -190,7 +192,9 @@ func GetStream(a *AuthData, playbackURL string) (*Stream, error) {
    return &stream, nil
 }
 
-func (*Stream) CachePath() string { return "rosso/provider/amc/Stream" }
+func (*Stream) Cache() string {
+   return "/rosso/provider/amc/Stream"
+}
 
 // The manifest endpoint (/api/v5/manifest/video) hands back a MediaTailor SSAI
 // url that answers 504 "Unable to obtain template manifest", so playback is
@@ -224,4 +228,6 @@ func GetVod(a *AuthData, videoID int) (*Vod, error) {
    return &result, nil
 }
 
-func (*Vod) CachePath() string { return "rosso/provider/amc/Vod" }
+func (*Vod) Cache() string {
+   return "/rosso/provider/amc/Vod"
+}

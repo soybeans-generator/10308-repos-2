@@ -22,15 +22,15 @@ type client struct {
    dash_id  maya.FlagString
 }
 
-func (*client) CachePath() string {
-   return "rosso/examples/plex/client"
+func (*client) Cache() string {
+   return "/rosso/examples/plex/client"
 }
 
 func (c *client) do() error {
    if err := c.cache.Setup(); err != nil {
       return err
    }
-   if err := c.cache.Decode(c); err != nil {
+   if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err
       }
@@ -45,7 +45,7 @@ func (c *client) do() error {
    }
    switch {
    case flags.IsSet(&c.Widevine):
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    case c.address != "":
       return c.do_address()
    case c.dash_id != "":
@@ -79,7 +79,7 @@ func (c *client) do_address() error {
    if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(&manifest, media, user)
+   return maya.CacheEncode(&manifest, media, user)
 }
 
 func (c *client) do_dash_id() error {
@@ -88,7 +88,7 @@ func (c *client) do_dash_id() error {
       media    plex.Media
       user     plex.User
    )
-   err := c.cache.Decode(&manifest, &media, &user)
+   err := maya.CacheDecode(&manifest, &media, &user)
    if err != nil {
       return err
    }

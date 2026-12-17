@@ -25,15 +25,15 @@ type client struct {
    password maya.FlagString
 }
 
-func (*client) CachePath() string {
-   return "rosso/examples/kanopy/client"
+func (*client) Cache() string {
+   return "/rosso/examples/kanopy/client"
 }
 
 func (c *client) do() error {
    if err := c.cache.Setup(); err != nil {
       return err
    }
-   if err := c.cache.Decode(c); err != nil {
+   if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err
       }
@@ -49,7 +49,7 @@ func (c *client) do() error {
       return err
    }
    if flags.IsSet(&c.Widevine) {
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    }
    if c.email != "" {
       if c.password != "" {
@@ -67,7 +67,7 @@ func (c *client) do() error {
 
 func (c *client) do_address() error {
    login := &kanopy.Login{}
-   err := c.cache.Decode(login)
+   err := maya.CacheDecode(login)
    if err != nil {
       return err
    }
@@ -98,14 +98,14 @@ func (c *client) do_address() error {
    if err = maya_manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(membership, video)
+   return maya.CacheEncode(membership, video)
 }
 
 func (c *client) do_dash_id() error {
    login := &kanopy.Login{}
    membership := &kanopy.Membership{}
    video := &kanopy.Video{}
-   err := c.cache.Decode(login, membership, video)
+   err := maya.CacheDecode(login, membership, video)
    if err != nil {
       return err
    }
@@ -136,5 +136,5 @@ func (c *client) do_email_password() error {
    if err != nil {
       return err
    }
-   return c.cache.Encode(login)
+   return maya.CacheEncode(login)
 }

@@ -24,15 +24,15 @@ type client struct {
    cache    maya.Cache
 }
 
-func (*client) CachePath() string {
-   return "rosso/examples/itv/client"
+func (*client) Cache() string {
+   return "/rosso/examples/itv/client"
 }
 
 func (c *client) do() error {
    if err := c.cache.Setup(); err != nil {
       return err
    }
-   if err := c.cache.Decode(c); err != nil {
+   if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err
       }
@@ -47,7 +47,7 @@ func (c *client) do() error {
       return err
    }
    if flags.IsSet(&c.Widevine) {
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    }
    if c.address != "" {
       return c.do_address()
@@ -82,7 +82,7 @@ func (c *client) do_dash_id() error {
       manifest   maya.Manifest
       media_file itv.MediaFile
    )
-   err := c.cache.Decode(&manifest, &media_file)
+   err := maya.CacheDecode(&manifest, &media_file)
    if err != nil {
       return err
    }
@@ -106,5 +106,5 @@ func (c *client) do_playlist() error {
    if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(&manifest, media_file)
+   return maya.CacheEncode(&manifest, media_file)
 }

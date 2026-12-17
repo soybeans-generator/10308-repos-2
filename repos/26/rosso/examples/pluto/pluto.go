@@ -26,15 +26,15 @@ type client struct {
    show     maya.FlagString
 }
 
-func (*client) CachePath() string {
-   return "rosso/examples/pluto/client"
+func (*client) Cache() string {
+   return "/rosso/examples/pluto/client"
 }
 
 func (c *client) do() error {
    if err := c.cache.Setup(); err != nil {
       return err
    }
-   if err := c.cache.Decode(c); err != nil {
+   if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err
       }
@@ -51,7 +51,7 @@ func (c *client) do() error {
    }
    switch {
    case flags.IsSet(&c.Widevine):
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    case c.movie != "":
       return c.do_movie()
    case c.show != "":
@@ -66,7 +66,7 @@ func (c *client) do() error {
 
 func (c *client) do_dash_id() error {
    var manifest maya.Manifest
-   err := c.cache.Decode(&manifest)
+   err := maya.CacheDecode(&manifest)
    if err != nil {
       return err
    }
@@ -79,7 +79,7 @@ func (c *client) do_dash_id() error {
 
 func (c *client) do_episode() error {
    var series pluto.Series
-   err := c.cache.Decode(&series)
+   err := maya.CacheDecode(&series)
    if err != nil {
       return err
    }
@@ -91,7 +91,7 @@ func (c *client) do_episode() error {
    if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(&manifest)
+   return maya.CacheEncode(&manifest)
 }
 
 func (c *client) do_movie() error {
@@ -105,7 +105,7 @@ func (c *client) do_movie() error {
    if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(&manifest)
+   return maya.CacheEncode(&manifest)
 }
 
 func (c *client) do_show() error {
@@ -116,5 +116,5 @@ func (c *client) do_show() error {
       return err
    }
    fmt.Println(&series.Vod[0])
-   return c.cache.Encode(series)
+   return maya.CacheEncode(series)
 }

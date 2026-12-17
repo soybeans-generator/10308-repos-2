@@ -101,8 +101,8 @@ func FetchSeries(movieShow string) (*Series, error) {
    return &result, nil
 }
 
-func (*Series) CachePath() string {
-   return "rosso/provider/pluto/Series"
+func (*Series) Cache() string {
+   return "/rosso/provider/pluto/Series"
 }
 
 func (s *Series) GetEpisodeUrl(episodeId string) (string, error) {

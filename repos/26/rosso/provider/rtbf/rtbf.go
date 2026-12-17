@@ -107,8 +107,8 @@ func FetchAccount(id, password string) (*Account, error) {
    return &result, nil
 }
 
-func (*Account) CachePath() string {
-   return "rosso/provider/rtbf/Account"
+func (*Account) Cache() string {
+   return "/rosso/provider/rtbf/Account"
 }
 
 func (a *Account) Identity() (*Identity, error) {
@@ -146,8 +146,8 @@ type Entitlement struct {
    PlayToken string `json:"playToken"`
 }
 
-func (*Entitlement) CachePath() string {
-   return "rosso/provider/rtbf/Entitlement"
+func (*Entitlement) Cache() string {
+   return "/rosso/provider/rtbf/Entitlement"
 }
 
 func (e *Entitlement) FetchWidevine(body []byte) ([]byte, error) {

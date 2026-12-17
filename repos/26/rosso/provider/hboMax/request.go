@@ -281,8 +281,8 @@ func LoginRequest(st *Cookie) (*Login, error) {
    return &result.Data.Attributes, nil
 }
 
-func (*Login) CachePath() string {
-   return "rosso/provider/hboMax/Login"
+func (*Login) Cache() string {
+   return "/rosso/provider/hboMax/Login"
 }
 
 type Playback struct {

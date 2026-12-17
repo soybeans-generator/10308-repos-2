@@ -26,15 +26,15 @@ type client struct {
    use_account        maya.FlagBool
 }
 
-func (*client) CachePath() string {
-   return "rosso/examples/roku/client"
+func (*client) Cache() string {
+   return "/rosso/examples/roku/client"
 }
 
 func (c *client) do() error {
    if err := c.cache.Setup(); err != nil {
       return err
    }
-   if err := c.cache.Decode(c); err != nil {
+   if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err
       }
@@ -51,7 +51,7 @@ func (c *client) do() error {
       return err
    }
    if flags.IsSet(&c.Widevine) {
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    }
    if c.account_activation {
       return c.do_account_activation()
@@ -78,13 +78,13 @@ func (c *client) do_account_activation() error {
       return err
    }
    fmt.Println(account_activation)
-   return c.cache.Encode(account_activation, account_token)
+   return maya.CacheEncode(account_activation, account_token)
 }
 
 func (c *client) do_activation_status() error {
    account_activation := &roku.AccountActivation{}
    account_token := &roku.AccountToken{}
-   err := c.cache.Decode(account_activation, account_token)
+   err := maya.CacheDecode(account_activation, account_token)
    if err != nil {
       return err
    }
@@ -94,7 +94,7 @@ func (c *client) do_activation_status() error {
    if err != nil {
       return err
    }
-   return c.cache.Encode(activation_status)
+   return maya.CacheEncode(activation_status)
 }
 
 func (c *client) do_dash_id() error {
@@ -102,7 +102,7 @@ func (c *client) do_dash_id() error {
       manifest maya.Manifest
       playback roku.Playback
    )
-   err := c.cache.Decode(&manifest, &playback)
+   err := maya.CacheDecode(&manifest, &playback)
    if err != nil {
       return err
    }
@@ -117,7 +117,7 @@ func (c *client) do_roku_id() error {
    var status *roku.ActivationStatus
    if c.use_account {
       status = &roku.ActivationStatus{}
-      err := c.cache.Decode(status)
+      err := maya.CacheDecode(status)
       if err != nil {
          return err
       }
@@ -134,5 +134,5 @@ func (c *client) do_roku_id() error {
    if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(account_token, &manifest, playback)
+   return maya.CacheEncode(account_token, &manifest, playback)
 }

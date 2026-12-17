@@ -179,16 +179,16 @@ type Cookie struct {
    Value string `json:"value"`
 }
 
-func (*Cookie) CachePath() string {
-   return "rosso/provider/hboMax/Cookie"
+func (*Cookie) Cache() string {
+   return "/rosso/provider/hboMax/Cookie"
 }
 
 func (c *Cookie) String() string {
    return fmt.Sprintf("%v=%v", c.Name, c.Value)
 }
 
-func (*Playback) CachePath() string {
-   return "rosso/provider/hboMax/Playback"
+func (*Playback) Cache() string {
+   return "/rosso/provider/hboMax/Playback"
 }
 
 // GetManifest returns the MPD location with the "_fallback" marker removed.

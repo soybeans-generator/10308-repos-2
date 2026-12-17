@@ -105,8 +105,8 @@ func FetchLogin(username, password string) (*Login, error) {
    return result, nil
 }
 
-func (*Login) CachePath() string {
-   return "rosso/provider/oldflix/Login"
+func (*Login) Cache() string {
+   return "/rosso/provider/oldflix/Login"
 }
 
 // https://oldflix.com.br/browse/play/5d5d54a4d55dc050f8468513

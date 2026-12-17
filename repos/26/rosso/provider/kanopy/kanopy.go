@@ -94,8 +94,8 @@ func LoginUser(email string, password string) (*Login, error) {
    return &result, nil
 }
 
-func (*Login) CachePath() string {
-   return "rosso/provider/kanopy/Login"
+func (*Login) Cache() string {
+   return "/rosso/provider/kanopy/Login"
 }
 
 type Manifest struct {
@@ -151,8 +151,8 @@ func GetMemberships(loginData *Login) ([]Membership, error) {
    return result.List, nil
 }
 
-func (*Membership) CachePath() string {
-   return "rosso/provider/kanopy/Membership"
+func (*Membership) Cache() string {
+   return "/rosso/provider/kanopy/Membership"
 }
 
 type PlayRequest struct {
@@ -308,6 +308,6 @@ func ParseVideo(rawUrl string) (*Video, error) {
    return video, nil
 }
 
-func (v *Video) CachePath() string {
-   return "rosso/provider/kanopy/Video"
+func (v *Video) Cache() string {
+   return "/rosso/provider/kanopy/Video"
 }

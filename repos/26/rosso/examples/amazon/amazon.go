@@ -30,15 +30,15 @@ type client struct {
    video_codec        maya.FlagString
 }
 
-func (*client) CachePath() string {
-   return "rosso/examples/amazon/client"
+func (*client) Cache() string {
+   return "/rosso/examples/amazon/client"
 }
 
 func (c *client) do() error {
    if err := c.cache.Setup(); err != nil {
       return err
    }
-   if err := c.cache.Decode(c); err != nil {
+   if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err
       }
@@ -80,9 +80,9 @@ func (c *client) do() error {
    }
    switch {
    case flags.IsSet(&c.DeviceTypeId):
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    case flags.IsSet(&c.PlayReady):
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    case bool(c.initiate_login):
       return c.do_initiate_login()
    case bool(c.complete_login):
@@ -99,7 +99,7 @@ func (c *client) do() error {
 
 func (c *client) do_complete_login() error {
    var code_pair amazon.CodePair
-   err := c.cache.Decode(&code_pair)
+   err := maya.CacheDecode(&code_pair)
    if err != nil {
       return err
    }
@@ -109,7 +109,7 @@ func (c *client) do_complete_login() error {
    if err != nil {
       return fmt.Errorf("login incomplete or failed: %v", err)
    }
-   return c.cache.Encode(tokenPair)
+   return maya.CacheEncode(tokenPair)
 }
 
 func (c *client) do_dash_id() error {
@@ -118,7 +118,7 @@ func (c *client) do_dash_id() error {
       manifest    maya.Manifest
       metadata    amazon.PlaybackExperienceMetadata
    )
-   err := c.cache.Decode(&actor_token, &manifest, &metadata)
+   err := maya.CacheDecode(&actor_token, &manifest, &metadata)
    if err != nil {
       return err
    }
@@ -144,12 +144,12 @@ func (c *client) do_initiate_login() error {
       return fmt.Errorf("failed to create code pair: %v", err)
    }
    fmt.Println(codes)
-   return c.cache.Encode(codes)
+   return maya.CacheEncode(codes)
 }
 
 func (c *client) do_playback() error {
    var token_pair amazon.TokenPair
-   err := c.cache.Decode(&token_pair)
+   err := maya.CacheDecode(&token_pair)
    if err != nil {
       return err
    }
@@ -205,7 +205,7 @@ func (c *client) do_playback() error {
    if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(actor_token, &manifest, metadata)
+   return maya.CacheEncode(actor_token, &manifest, metadata)
 }
 
 func (c *client) do_title_id() error {
@@ -216,5 +216,5 @@ func (c *client) do_title_id() error {
       return err
    }
    fmt.Println(resource)
-   return c.cache.Encode(c)
+   return maya.CacheEncode(c)
 }

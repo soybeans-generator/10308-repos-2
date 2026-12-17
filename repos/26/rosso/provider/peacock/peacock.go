@@ -194,8 +194,8 @@ func FetchOAuthAuthorize(cookie *http.Cookie) (*OAuthAuthorize, error) {
    return &result, nil
 }
 
-func (*OAuthAuthorize) CachePath() string {
-   return "rosso/provider/peacock/OAuthAuthorize"
+func (*OAuthAuthorize) Cache() string {
+   return "/rosso/provider/peacock/OAuthAuthorize"
 }
 
 // SignInParams holds the credentials for the sign-in request.
@@ -266,8 +266,8 @@ func SignIn(params *SignInParams) (*SignInResponse, *http.Cookie, error) {
    return nil, nil, fmt.Errorf("sign in: skyCEsidmesso01 cookie not found in response")
 }
 
-func (*SignInResponse) CachePath() string {
-   return "rosso/provider/peacock/SignInResponse"
+func (*SignInResponse) Cache() string {
+   return "/rosso/provider/peacock/SignInResponse"
 }
 
 // licenseErrorResponse is the error body returned by the licence
@@ -299,8 +299,8 @@ type tokenRequest struct {
    Device tokenDevice `json:"device"`
 }
 
-func (*TokenResponse) CachePath() string {
-   return "rosso/provider/peacock/TokenResponse"
+func (*TokenResponse) Cache() string {
+   return "/rosso/provider/peacock/TokenResponse"
 }
 
 // Error implements the error interface. It returns a non-empty
@@ -316,8 +316,8 @@ func (t *TokenResponse) Error() string {
    return fmt.Sprintf("peacock: %s: %s", t.ErrorCode, t.Description)
 }
 
-func (*PlayoutVodResponse) CachePath() string {
-   return "rosso/provider/peacock/PlayoutVodResponse"
+func (*PlayoutVodResponse) Cache() string {
+   return "/rosso/provider/peacock/PlayoutVodResponse"
 }
 
 // Fastly returns the FASTLY CDN endpoint URL from the playout response.

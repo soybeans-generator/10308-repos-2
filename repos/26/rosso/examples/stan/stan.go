@@ -27,15 +27,15 @@ type client struct {
    uhd        maya.FlagBool
 }
 
-func (*client) CachePath() string {
-   return "rosso/examples/stan/client"
+func (*client) Cache() string {
+   return "/rosso/examples/stan/client"
 }
 
 func (c *client) do() error {
    if err := c.cache.Setup(); err != nil {
       return err
    }
-   if err := c.cache.Decode(c); err != nil {
+   if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err
       }
@@ -53,7 +53,7 @@ func (c *client) do() error {
       return err
    }
    if flags.IsSet(&c.PlayReady) {
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    }
    if c.activation {
       return c.do_activation()
@@ -76,7 +76,7 @@ func (c *client) do_activation() error {
       return err
    }
    fmt.Println(code)
-   return c.cache.Encode(code)
+   return maya.CacheEncode(code)
 }
 
 func (c *client) do_dash_id() error {
@@ -84,7 +84,7 @@ func (c *client) do_dash_id() error {
       manifest maya.Manifest
       media    stan.Media
    )
-   err := c.cache.Decode(&manifest, &media)
+   err := maya.CacheDecode(&manifest, &media)
    if err != nil {
       return err
    }
@@ -97,7 +97,7 @@ func (c *client) do_dash_id() error {
 
 func (c *client) do_program_id() error {
    var token stan.WebToken
-   err := c.cache.Decode(&token)
+   err := maya.CacheDecode(&token)
    if err != nil {
       return err
    }
@@ -126,12 +126,12 @@ func (c *client) do_program_id() error {
    if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(&manifest, media)
+   return maya.CacheEncode(&manifest, media)
 }
 
 func (c *client) do_token() error {
    var code stan.ActivationCode
-   err := c.cache.Decode(&code)
+   err := maya.CacheDecode(&code)
    if err != nil {
       return err
    }
@@ -139,5 +139,5 @@ func (c *client) do_token() error {
    if err != nil {
       return err
    }
-   return c.cache.Encode(token)
+   return maya.CacheEncode(token)
 }

@@ -26,15 +26,15 @@ type client struct {
    username  maya.FlagString
 }
 
-func (*client) CachePath() string {
-   return "rosso/examples/crave/client"
+func (*client) Cache() string {
+   return "/rosso/examples/crave/client"
 }
 
 func (c *client) do() error {
    if err := c.cache.Setup(); err != nil {
       return err
    }
-   if err := c.cache.Decode(c); err != nil {
+   if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err
       }
@@ -51,7 +51,7 @@ func (c *client) do() error {
       return err
    }
    if flags.IsSet(&c.PlayReady) {
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    }
    if c.username != "" {
       if c.password != "" {
@@ -72,7 +72,7 @@ func (c *client) do() error {
 
 func (c *client) do_address() error {
    profile_token := &crave.ProfileToken{}
-   err := c.cache.Decode(profile_token)
+   err := maya.CacheDecode(profile_token)
    if err != nil {
       return err
    }
@@ -98,7 +98,7 @@ func (c *client) do_address() error {
    if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(&manifest, media, playback)
+   return maya.CacheEncode(&manifest, media, playback)
 }
 
 func (c *client) do_dash_id() error {
@@ -107,7 +107,7 @@ func (c *client) do_dash_id() error {
       playback      crave.Playback
       profile_token crave.ProfileToken
    )
-   err := c.cache.Decode(&manifest, &playback, &profile_token)
+   err := maya.CacheDecode(&manifest, &playback, &profile_token)
    if err != nil {
       return err
    }
@@ -123,7 +123,7 @@ func (c *client) do_dash_id() error {
 
 func (c *client) do_profile() error {
    account_token := &crave.AccountToken{}
-   err := c.cache.Decode(account_token)
+   err := maya.CacheDecode(account_token)
    if err != nil {
       return err
    }
@@ -141,7 +141,7 @@ func (c *client) do_profile() error {
       }
       fmt.Println(&sub)
    }
-   return c.cache.Encode(profile_token)
+   return maya.CacheEncode(profile_token)
 }
 
 func (c *client) do_username_password() error {
@@ -161,5 +161,5 @@ func (c *client) do_username_password() error {
       }
       fmt.Println(&profile)
    }
-   return c.cache.Encode(account_token)
+   return maya.CacheEncode(account_token)
 }

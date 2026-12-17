@@ -52,7 +52,7 @@ func (c *client) do() error {
 
 func (c *client) do_address() error {
    phpSessId := &cineMember.Cookie{}
-   err := c.cache.Decode(phpSessId)
+   err := maya.CacheDecode(phpSessId)
    if err != nil {
       return err
    }
@@ -72,12 +72,12 @@ func (c *client) do_address() error {
    if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(&manifest)
+   return maya.CacheEncode(&manifest)
 }
 
 func (c *client) do_dash_id() error {
    var manifest maya.Manifest
-   err := c.cache.Decode(&manifest)
+   err := maya.CacheDecode(&manifest)
    if err != nil {
       return err
    }
@@ -93,5 +93,5 @@ func (c *client) do_email_password() error {
    if err != nil {
       return err
    }
-   return c.cache.Encode(phpSessId)
+   return maya.CacheEncode(phpSessId)
 }

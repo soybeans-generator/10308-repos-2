@@ -25,15 +25,15 @@ type client struct {
    password maya.FlagString
 }
 
-func (*client) CachePath() string {
-   return "rosso/examples/molotov/client"
+func (*client) Cache() string {
+   return "/rosso/examples/molotov/client"
 }
 
 func (c *client) do() error {
    if err := c.cache.Setup(); err != nil {
       return err
    }
-   if err := c.cache.Decode(c); err != nil {
+   if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err
       }
@@ -50,7 +50,7 @@ func (c *client) do() error {
       return err
    }
    if flags.IsSet(&c.Widevine) {
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    }
    if c.username != "" {
       if c.password != "" {
@@ -71,7 +71,7 @@ func (c *client) do() error {
 
 func (c *client) do_asset_id() error {
    var signin molotov.SigninResponse
-   err := c.cache.Decode(&signin)
+   err := maya.CacheDecode(&signin)
    if err != nil {
       return err
    }
@@ -83,7 +83,7 @@ func (c *client) do_asset_id() error {
    if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(asset, &manifest)
+   return maya.CacheEncode(asset, &manifest)
 }
 
 func (c *client) do_dash_id() error {
@@ -91,7 +91,7 @@ func (c *client) do_dash_id() error {
       asset    molotov.AssetResponse
       manifest maya.Manifest
    )
-   err := c.cache.Decode(&asset, &manifest)
+   err := maya.CacheDecode(&asset, &manifest)
    if err != nil {
       return err
    }
@@ -104,7 +104,7 @@ func (c *client) do_dash_id() error {
 
 func (c *client) do_mfa() error {
    var signin molotov.SigninResponse
-   err := c.cache.Decode(&signin)
+   err := maya.CacheDecode(&signin)
    if err != nil {
       return err
    }
@@ -112,7 +112,7 @@ func (c *client) do_mfa() error {
    if err != nil {
       return err
    }
-   return c.cache.Encode(signin2)
+   return maya.CacheEncode(signin2)
 }
 
 func (c *client) do_username_password() error {
@@ -120,7 +120,7 @@ func (c *client) do_username_password() error {
    if err != nil {
       return err
    }
-   if err := c.cache.Encode(signin); err != nil {
+   if err := maya.CacheEncode(signin); err != nil {
       return err
    }
    if signin.Token != "" {

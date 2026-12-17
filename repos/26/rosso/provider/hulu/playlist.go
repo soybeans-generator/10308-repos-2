@@ -65,8 +65,8 @@ type Playlist struct {
    WvServer     string `json:"wv_server"`
 }
 
-func (*Playlist) CachePath() string {
-   return "rosso/provider/hulu/Playlist"
+func (*Playlist) Cache() string {
+   return "/rosso/provider/hulu/Playlist"
 }
 
 func (p *Playlist) FetchPlayReady(body []byte) ([]byte, error) {

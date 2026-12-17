@@ -101,8 +101,8 @@ func FetchLinkCode() (*LinkCode, error) {
    return result, nil
 }
 
-func (*LinkCode) CachePath() string {
-   return "rosso/provider/mubi/LinkCode"
+func (*LinkCode) Cache() string {
+   return "/rosso/provider/mubi/LinkCode"
 }
 
 func (l *LinkCode) FetchSession() (*Session, error) {
@@ -164,8 +164,8 @@ type Session struct {
    } `json:"user"`
 }
 
-func (*Session) CachePath() string {
-   return "rosso/provider/mubi/Session"
+func (*Session) Cache() string {
+   return "/rosso/provider/mubi/Session"
 }
 
 func (s *Session) FetchSecureUrl(id int) (*SecureUrl, error) {

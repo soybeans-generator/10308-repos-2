@@ -46,8 +46,8 @@ func PerformLogin(username string, password string) (*AccountToken, error) {
    return result, nil
 }
 
-func (*AccountToken) CachePath() string {
-   return "rosso/provider/crave/AccountToken"
+func (*AccountToken) Cache() string {
+   return "/rosso/provider/crave/AccountToken"
 }
 
 type Profile struct {
@@ -147,8 +147,8 @@ func SwitchProfile(account *AccountToken, profileId string) (*ProfileToken, erro
    return result, nil
 }
 
-func (*ProfileToken) CachePath() string {
-   return "rosso/provider/crave/ProfileToken"
+func (*ProfileToken) Cache() string {
+   return "/rosso/provider/crave/ProfileToken"
 }
 
 type Subscription struct {

@@ -24,15 +24,15 @@ type client struct {
    password maya.FlagString
 }
 
-func (*client) CachePath() string {
-   return "rosso/examples/rtbf/client"
+func (*client) Cache() string {
+   return "/rosso/examples/rtbf/client"
 }
 
 func (c *client) do() error {
    if err := c.cache.Setup(); err != nil {
       return err
    }
-   if err := c.cache.Decode(c); err != nil {
+   if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err
       }
@@ -48,7 +48,7 @@ func (c *client) do() error {
       return err
    }
    if flags.IsSet(&c.Widevine) {
-      return c.cache.Encode(c)
+      return maya.CacheEncode(c)
    }
    if c.email != "" {
       if c.password != "" {
@@ -66,7 +66,7 @@ func (c *client) do() error {
 
 func (c *client) do_address() error {
    var account rtbf.Account
-   err := c.cache.Decode(&account)
+   err := maya.CacheDecode(&account)
    if err != nil {
       return err
    }
@@ -98,7 +98,7 @@ func (c *client) do_address() error {
    if err = manifest.DashList(); err != nil {
       return err
    }
-   return c.cache.Encode(entitlement, &manifest)
+   return maya.CacheEncode(entitlement, &manifest)
 }
 
 func (c *client) do_dash_id() error {
@@ -106,7 +106,7 @@ func (c *client) do_dash_id() error {
       entitlement rtbf.Entitlement
       manifest    maya.Manifest
    )
-   err := c.cache.Decode(&entitlement, &manifest)
+   err := maya.CacheDecode(&entitlement, &manifest)
    if err != nil {
       return err
    }
@@ -122,5 +122,5 @@ func (c *client) do_email_password() error {
    if err != nil {
       return err
    }
-   return c.cache.Encode(account)
+   return maya.CacheEncode(account)
 }

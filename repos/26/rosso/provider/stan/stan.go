@@ -53,8 +53,8 @@ func FetchActivationCode() (*ActivationCode, error) {
    return &code, nil
 }
 
-func (*ActivationCode) CachePath() string {
-   return "rosso/provider/stan/ActivationCode"
+func (*ActivationCode) Cache() string {
+   return "/rosso/provider/stan/ActivationCode"
 }
 
 func (a *ActivationCode) FetchToken() (*WebToken, error) {
@@ -116,8 +116,8 @@ type AppSession struct {
    Errors  ApiErrors `json:"errors,omitempty"`
 }
 
-func (*AppSession) CachePath() string {
-   return "rosso/provider/stan/AppSession"
+func (*AppSession) Cache() string {
+   return "/rosso/provider/stan/AppSession"
 }
 
 // DRM options: "widevine" or "playready"
@@ -191,8 +191,8 @@ func (m *Media) BaseUrl(host string) (string, error) {
    return video.String(), nil
 }
 
-func (*Media) CachePath() string {
-   return "rosso/provider/stan/Media"
+func (*Media) Cache() string {
+   return "/rosso/provider/stan/Media"
 }
 
 // LicensePlayReady requests a PlayReady license. The response is raw XML.
@@ -266,8 +266,8 @@ type WebToken struct {
    JwToken string `json:"jwToken"`
 }
 
-func (*WebToken) CachePath() string {
-   return "rosso/provider/stan/WebToken"
+func (*WebToken) Cache() string {
+   return "/rosso/provider/stan/WebToken"
 }
 
 // FetchSession exchanges the WebToken for a full AppSession.

@@ -165,8 +165,8 @@ type Cookie struct {
    Value string `json:"value"`
 }
 
-func (*Cookie) CachePath() string {
-   return "rosso/provider/paramount/Cookie"
+func (*Cookie) Cache() string {
+   return "/rosso/provider/paramount/Cookie"
 }
 
 func (c *Cookie) String() string {
