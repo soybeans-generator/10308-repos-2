@@ -163,7 +163,7 @@ func parseRawRequest(filename string, indentBody, forceForm bool) (*RequestData,
          value = strings.TrimLeft(value, " \t")
 
          if strings.EqualFold(key, "cookie") {
-            for _, c := range strings.Split(value, ";") {
+            for c := range strings.SplitSeq(value, ";") {
                c = strings.TrimSpace(c)
                if c == "" {
                   continue
