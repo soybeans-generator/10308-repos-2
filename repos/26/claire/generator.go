@@ -140,8 +140,7 @@ func findAllPackageDirs(root string) ([]string, error) {
          return filepath.SkipDir
       }
       if _, err := build.ImportDir(p, 0); err != nil {
-         var noGo *build.NoGoError
-         if !errors.As(err, &noGo) {
+         if _, ok := errors.AsType[*build.NoGoError](err); !ok {
             return err
          }
          return nil
