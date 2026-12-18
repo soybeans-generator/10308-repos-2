@@ -27,10 +27,7 @@ func boxPayload(data []byte, h *BoxHeader) []byte {
 // boxPayloadFrom returns the box body starting at from, bounded by the
 // box's declared size.
 func boxPayloadFrom(data []byte, h *BoxHeader, from int) []byte {
-   end := boxEnd(data, h)
-   if end < from {
-      end = from
-   }
+   end := max(boxEnd(data, h), from)
    return data[from:end]
 }
 

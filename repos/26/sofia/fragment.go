@@ -79,7 +79,7 @@ func DecodeSencBox(data []byte, enc *TrackEncryption) (*SencBox, error) {
 
    b.Samples = make([]SencSample, sampleCount)
    subsamplesPresent := b.Flags&0x000002 != 0
-   for i := uint32(0); i < sampleCount; i++ {
+   for i := range sampleCount {
       if ivSize > 0 {
          if len(data) < p.offset+ivSize {
             return nil, errors.New("senc truncated while reading IV")
@@ -93,7 +93,7 @@ func DecodeSencBox(data []byte, enc *TrackEncryption) (*SencBox, error) {
          }
          subsampleCount := p.Uint16()
          b.Samples[i].Subsamples = make([]Subsample, subsampleCount)
-         for j := uint16(0); j < subsampleCount; j++ {
+         for j := range subsampleCount {
             if len(data) < p.offset+6 {
                return nil, errors.New("senc truncated while reading subsample")
             }
