@@ -232,7 +232,7 @@ type Playback struct {
    ContentId      int            `json:"contentId,string"`
    ContentPackage ContentPackage `json:"contentPackage"`
    DestinationId  int            `json:"destinationId"`
-   Error          string         // 2026-05-03
+   Error          string         `json:"error"` // 2026-05-03
 }
 
 func GetPlayback(token *ProfileToken, activeMedia *Media) (*Playback, error) {

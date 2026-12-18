@@ -150,8 +150,8 @@ func (a *AuthData) authed() map[string]string {
 type DRM struct {
    URL            string   `json:"url"`
    JWTToken       string   `json:"jwtToken"`
-   EncryptionMode string   `json:"encryptionMode,omitempty"`
-   KeySystems     []string `json:"keySystems,omitempty"` // WIDEVINE, PLAYREADY, FAIRPLAY
+   EncryptionMode string   `json:"encryptionMode"`
+   KeySystems     []string `json:"keySystems"` // WIDEVINE, PLAYREADY, FAIRPLAY
 }
 
 // Authorization is what License expects: the capture sends "Bearer " + jwtToken.
@@ -162,7 +162,7 @@ func (d *DRM) Authorization() string { return "Bearer " + d.JWTToken }
 type Stream struct {
    URL      string `json:"url"`
    Protocol string `json:"protocol"` // DASH, HLS
-   DRM      *DRM   `json:"drm,omitempty"`
+   DRM      *DRM   `json:"drm"`
 }
 
 // GetStream resolves a Vod.PlayerURLCallback url into its DASH entry.
