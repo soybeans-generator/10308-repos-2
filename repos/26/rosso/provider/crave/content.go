@@ -20,9 +20,9 @@ var get_showpage string
 
 // SL2000 max 2160p
 func AcquireLicense(challenge []byte, token *ProfileToken, activePlayback *Playback) ([]byte, error) {
-   bodyMap := map[string]interface{}{
+   bodyMap := map[string]any{
       "payload": base64.StdEncoding.EncodeToString(challenge),
-      "playbackContext": map[string]interface{}{
+      "playbackContext": map[string]any{
          "contentId": activePlayback.ContentId,
          // lower-case 'p' as per their API
          "contentpackageId": activePlayback.ContentPackage.Id,
@@ -124,11 +124,11 @@ type Media struct {
 }
 
 func GetMedia(showId int) (*Media, error) {
-   bodyMap := map[string]interface{}{
+   bodyMap := map[string]any{
       "query": get_showpage,
-      "variables": map[string]interface{}{
+      "variables": map[string]any{
          "ids": []string{strconv.Itoa(showId)},
-         "sessionContext": map[string]interface{}{
+         "sessionContext": map[string]any{
             "userLanguage": "EN",
             "userMaturity": "ADULT",
          },
@@ -225,7 +225,7 @@ func ParseMedia(rawUrl string) (*Media, error) {
 }
 
 func (*Media) Cache() string {
-   return "/rosso/provider/crave/Media"
+   return "rosso/provider/crave/Media"
 }
 
 type Playback struct {
@@ -264,5 +264,5 @@ func GetPlayback(token *ProfileToken, activeMedia *Media) (*Playback, error) {
 }
 
 func (*Playback) Cache() string {
-   return "/rosso/provider/crave/Playback"
+   return "rosso/provider/crave/Playback"
 }

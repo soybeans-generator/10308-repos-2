@@ -71,7 +71,7 @@ func ParseAddress(targetUrl string) (*Address, error) {
 }
 
 func (*Address) Cache() string {
-   return "/rosso/provider/rakuten/Address"
+   return "rosso/provider/rakuten/Address"
 }
 
 func (a *Address) IsMovie() bool {

@@ -146,7 +146,7 @@ func FetchStart(marketCode string) (*Start, error) {
 }
 
 func (*Start) Cache() string {
-   return "/rosso/provider/rakuten/Start"
+   return "rosso/provider/rakuten/Start"
 }
 
 type StartRequest struct {
@@ -231,7 +231,7 @@ func fetchStreaming(contentId string, contentType string, userClassification Cla
 }
 
 func (*StreamInfo) Cache() string {
-   return "/rosso/provider/rakuten/StreamInfo"
+   return "rosso/provider/rakuten/StreamInfo"
 }
 
 func (s *StreamInfo) FetchLicense(challenge []byte) ([]byte, error) {

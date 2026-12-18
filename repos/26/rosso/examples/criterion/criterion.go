@@ -18,7 +18,6 @@ func main() {
 
 type client struct {
    Widevine    maya.FlagString
-   cache       maya.Cache
    dash_id     maya.FlagString
    device_code maya.FlagBool
    media_id    maya.FlagString
@@ -26,13 +25,10 @@ type client struct {
 }
 
 func (*client) Cache() string {
-   return "/rosso/examples/criterion/client"
+   return "rosso/examples/criterion/client"
 }
 
 func (c *client) do() error {
-   if err := c.cache.Setup(); err != nil {
-      return err
-   }
    if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err

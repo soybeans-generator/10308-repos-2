@@ -19,7 +19,6 @@ func main() {
 type client struct {
    PlayReady maya.FlagString
    address   maya.FlagString
-   cache     maya.Cache
    dash_id   maya.FlagString
    password  maya.FlagString
    profile   maya.FlagString
@@ -27,13 +26,10 @@ type client struct {
 }
 
 func (*client) Cache() string {
-   return "/rosso/examples/crave/client"
+   return "rosso/examples/crave/client"
 }
 
 func (c *client) do() error {
-   if err := c.cache.Setup(); err != nil {
-      return err
-   }
    if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err

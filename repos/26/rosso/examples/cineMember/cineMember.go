@@ -17,16 +17,12 @@ func main() {
 
 type client struct {
    address  maya.FlagString
-   cache    maya.Cache
    dash_id  maya.FlagString
    email    maya.FlagString
    password maya.FlagString
 }
 
 func (c *client) do() error {
-   if err := c.cache.Setup(); err != nil {
-      return err
-   }
    flags := maya.FlagSet{
       {Name: "email", Value: &c.email, Needs: []string{"password"}},
       {Name: "password", Value: &c.password, Needs: []string{"email"}},

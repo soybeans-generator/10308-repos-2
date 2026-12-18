@@ -18,7 +18,6 @@ func main() {
 
 type client struct {
    PlayReady maya.FlagString
-   cache     maya.Cache
    dash_id   maya.FlagString
    edit_id   maya.FlagString
    initiate  maya.FlagString
@@ -30,13 +29,10 @@ type client struct {
 }
 
 func (*client) Cache() string {
-   return "/rosso/examples/hboMax/client"
+   return "rosso/examples/hboMax/client"
 }
 
 func (c *client) do() error {
-   if err := c.cache.Setup(); err != nil {
-      return err
-   }
    if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err

@@ -43,7 +43,7 @@ type MediaFile struct {
 }
 
 func (*MediaFile) Cache() string {
-   return "/rosso/provider/itv/MediaFile"
+   return "rosso/provider/itv/MediaFile"
 }
 
 func (m *MediaFile) FetchKeyService(body []byte) ([]byte, error) {
@@ -141,7 +141,7 @@ type Title struct {
    } `json:"latestAvailableVersion"`
    Series *struct {
       SeriesNumber int `json:"seriesNumber"`
-   } `json:"series,omitempty"`
+   } `json:"series"`
    EpisodeNumber int    `json:"episodeNumber"`
    Title         string `json:"title"`
 }

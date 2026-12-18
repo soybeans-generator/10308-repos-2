@@ -17,16 +17,12 @@ func main() {
 
 type client struct {
    browse   maya.FlagString
-   cache    maya.Cache
    hls_id   maya.FlagInt
    password maya.FlagString
    username maya.FlagString
 }
 
 func (c *client) do() error {
-   if err := c.cache.Setup(); err != nil {
-      return err
-   }
    flags := maya.FlagSet{
       {Name: "username", Value: &c.username, Needs: []string{"password"}},
       {Name: "password", Value: &c.password, Needs: []string{"username"}},

@@ -87,7 +87,7 @@ func setPlaybackHeaders(header http.Header) {
 }
 
 type Entitlement struct {
-   Error *Error `json:"error,omitempty"`
+   Error *Error `json:"error"`
    Token string `json:"token"`
 }
 
@@ -172,7 +172,7 @@ func FetchLogin(identity, accessKey string) (*Login, error) {
 }
 
 func (*Login) Cache() string {
-   return "/rosso/provider/draken/Login"
+   return "rosso/provider/draken/Login"
 }
 
 type Playback struct {
@@ -212,7 +212,7 @@ func FetchPlayback(loginToken, playableId, entitlementId string) (*Playback, err
 }
 
 func (*Playback) Cache() string {
-   return "/rosso/provider/draken/Playback"
+   return "rosso/provider/draken/Playback"
 }
 
 func (p *Playback) FetchWidevine(loginToken string, body []byte) ([]byte, error) {

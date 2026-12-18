@@ -54,7 +54,7 @@ func FetchActivationCode() (*ActivationCode, error) {
 }
 
 func (*ActivationCode) Cache() string {
-   return "/rosso/provider/stan/ActivationCode"
+   return "rosso/provider/stan/ActivationCode"
 }
 
 func (a *ActivationCode) FetchToken() (*WebToken, error) {
@@ -113,11 +113,11 @@ type AppSession struct {
    Renew   int64     `json:"renew"`
    Now     int64     `json:"now"`
    UserId  string    `json:"userId"`
-   Errors  ApiErrors `json:"errors,omitempty"`
+   Errors  ApiErrors `json:"errors"`
 }
 
 func (*AppSession) Cache() string {
-   return "/rosso/provider/stan/AppSession"
+   return "rosso/provider/stan/AppSession"
 }
 
 // DRM options: "widevine" or "playready"
@@ -144,7 +144,7 @@ func (a *AppSession) FetchMedia(id int, quality, drm string) (*Media, error) {
 
    var result struct {
       Media  Media     `json:"media"`
-      Errors ApiErrors `json:"errors,omitempty"`
+      Errors ApiErrors `json:"errors"`
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
@@ -177,7 +177,7 @@ type Media struct {
       CustomData       string `json:"customData"`
       KeyId            string `json:"keyId"`
       LicenseServerUrl string `json:"licenseServerUrl"`
-   } `json:"drm,omitempty"`
+   } `json:"drm"`
    VideoUrl string `json:"videoUrl"`
 }
 
@@ -192,7 +192,7 @@ func (m *Media) BaseUrl(host string) (string, error) {
 }
 
 func (*Media) Cache() string {
-   return "/rosso/provider/stan/Media"
+   return "rosso/provider/stan/Media"
 }
 
 // LicensePlayReady requests a PlayReady license. The response is raw XML.
@@ -267,7 +267,7 @@ type WebToken struct {
 }
 
 func (*WebToken) Cache() string {
-   return "/rosso/provider/stan/WebToken"
+   return "rosso/provider/stan/WebToken"
 }
 
 // FetchSession exchanges the WebToken for a full AppSession.

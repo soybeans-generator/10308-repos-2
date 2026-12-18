@@ -115,7 +115,7 @@ func RequestDeviceCode() (*DeviceCode, error) {
 }
 
 func (*DeviceCode) Cache() string {
-   return "/rosso/provider/criterion/DeviceCode"
+   return "rosso/provider/criterion/DeviceCode"
 }
 
 // TokenSet is the body of POST /oauth/token. On a non-200 answer the OAuth
@@ -221,7 +221,7 @@ func postToken(form url.Values) (*TokenSet, error) {
 }
 
 func (*TokenSet) Cache() string {
-   return "/rosso/provider/criterion/Token"
+   return "rosso/provider/criterion/Token"
 }
 
 // Expiry is when AccessToken stops being valid, measured from the moment this

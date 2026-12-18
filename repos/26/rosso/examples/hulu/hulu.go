@@ -18,20 +18,16 @@ func main() {
 type client struct {
    PlayReady maya.FlagString
    address   maya.FlagString
-   cache     maya.Cache
    dash_id   maya.FlagString
    email     maya.FlagString
    password  maya.FlagString
 }
 
 func (*client) Cache() string {
-   return "/rosso/examples/hulu/client"
+   return "rosso/examples/hulu/client"
 }
 
 func (c *client) do() error {
-   if err := c.cache.Setup(); err != nil {
-      return err
-   }
    if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err

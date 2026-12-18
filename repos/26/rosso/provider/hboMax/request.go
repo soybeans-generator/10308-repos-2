@@ -282,7 +282,7 @@ func LoginRequest(st *Cookie) (*Login, error) {
 }
 
 func (*Login) Cache() string {
-   return "/rosso/provider/hboMax/Login"
+   return "rosso/provider/hboMax/Login"
 }
 
 type Playback struct {

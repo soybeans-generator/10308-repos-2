@@ -108,7 +108,7 @@ func Login(email, password string) (*AuthData, error) {
 }
 
 func (*AuthData) Cache() string {
-   return "/rosso/provider/amc/AuthData"
+   return "rosso/provider/amc/AuthData"
 }
 
 // Expired reads exp from the authorisation token (1h lifetime in the capture).
@@ -193,7 +193,7 @@ func GetStream(a *AuthData, playbackURL string) (*Stream, error) {
 }
 
 func (*Stream) Cache() string {
-   return "/rosso/provider/amc/Stream"
+   return "rosso/provider/amc/Stream"
 }
 
 // The manifest endpoint (/api/v5/manifest/video) hands back a MediaTailor SSAI
@@ -229,5 +229,5 @@ func GetVod(a *AuthData, videoID int) (*Vod, error) {
 }
 
 func (*Vod) Cache() string {
-   return "/rosso/provider/amc/Vod"
+   return "rosso/provider/amc/Vod"
 }

@@ -41,7 +41,7 @@ func FetchAssetId(path string) (string, error) {
             AssetId string `json:"assetId"`
             Media   *struct {
                AssetId string `json:"assetId"`
-            } `json:"media,omitempty"`
+            } `json:"media"`
          } `json:"content"`
       } `json:"data"`
    }
@@ -108,7 +108,7 @@ func FetchAccount(id, password string) (*Account, error) {
 }
 
 func (*Account) Cache() string {
-   return "/rosso/provider/rtbf/Account"
+   return "rosso/provider/rtbf/Account"
 }
 
 func (a *Account) Identity() (*Identity, error) {
@@ -141,13 +141,13 @@ type Entitlement struct {
    Formats []struct {
       Format       string `json:"format"`
       MediaLocator string `json:"mediaLocator"` // MPD
-   } `json:"formats,omitempty"`
+   } `json:"formats"`
    Message   string `json:"message"`
    PlayToken string `json:"playToken"`
 }
 
 func (*Entitlement) Cache() string {
-   return "/rosso/provider/rtbf/Entitlement"
+   return "rosso/provider/rtbf/Entitlement"
 }
 
 func (e *Entitlement) FetchWidevine(body []byte) ([]byte, error) {

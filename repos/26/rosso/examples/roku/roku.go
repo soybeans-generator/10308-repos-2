@@ -20,20 +20,16 @@ type client struct {
    Widevine           maya.FlagString
    account_activation maya.FlagBool
    activation_status  maya.FlagBool
-   cache              maya.Cache
    dash_id            maya.FlagString
    roku_id            maya.FlagString
    use_account        maya.FlagBool
 }
 
 func (*client) Cache() string {
-   return "/rosso/examples/roku/client"
+   return "rosso/examples/roku/client"
 }
 
 func (c *client) do() error {
-   if err := c.cache.Setup(); err != nil {
-      return err
-   }
    if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err
