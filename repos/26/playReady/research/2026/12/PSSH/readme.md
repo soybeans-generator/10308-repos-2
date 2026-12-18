@@ -1,8 +1,5 @@
 # PSSH
 
-| 5371 | UK | [Rakuten TV] |
-| 5069 | US | [Amazon Prime Video] |
-| 3710 | US | [The Roku Channel] |
 | 1963 | CA | [Crave] |
 | 1763 | US | [Pluto TV] |
 | 1350 | US | [HBO Max] |
@@ -23,6 +20,14 @@
 | 309 | US | [MUBI] |
 | 305 | BE | [RTBF Auvio] |
 | 10 | US | [NBC] |
+
+## amazon
+
+MP4 has PSSH but its KID only
+
+## rakuten
+
+MP4 has PSSH but its KID only
 
 ## tubi
 
