@@ -116,11 +116,11 @@ func resolveTrack(address string) (*scTrack, error) {
       return nil, err
    }
    defer resp.Body.Close()
-   
+
    if resp.StatusCode != http.StatusOK {
       return nil, fmt.Errorf("resolve: %s", resp.Status)
    }
-   
+
    var result scTrack
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, fmt.Errorf("decode resolve answer: %w", err)

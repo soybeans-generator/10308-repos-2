@@ -170,10 +170,7 @@ func sanitizeFilename(s, outputDir string) string {
    s = strings.TrimRight(s, ". ")
 
    reserved := len(".opus")
-   limit := min(255-reserved, 259-len(outputDir)-1-reserved)
-   if limit < 1 {
-      limit = 1
-   }
+   limit := max(min(255-reserved, 259-len(outputDir)-1-reserved), 1)
    if len(s) > limit {
       s = s[:limit]
       for !utf8.ValidString(s) {
