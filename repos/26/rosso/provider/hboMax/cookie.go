@@ -49,8 +49,8 @@ func (e APIErrors) Error() string {
 }
 
 type Cookie struct {
-   Name  string `json:"name"`
-   Value string `json:"value"`
+   Name  string
+   Value string
 }
 
 func StRequest() (*Cookie, error) {
@@ -82,6 +82,41 @@ func StRequest() (*Cookie, error) {
 
 func (*Cookie) Cache() string {
    return "rosso/provider/hboMax/Cookie"
+}
+
+// you must
+// /authentication/linkDevice/initiate
+// first or this will always fail
+func (st *Cookie) LoginRequest() (*Login, error) {
+   req, err := http.NewRequest(http.MethodPost, "https://default.prd.api.hbomax.com/authentication/linkDevice/login", nil)
+   if err != nil {
+      return nil, err
+   }
+
+   req.Header.Set("cookie", st.String())
+   req.Header.Set("x-device-info", device_info)
+   req.Header.Set("x-disco-client", disco_client)
+   req.Header.Set("x-disco-params", disco_params)
+
+   resp, err := doReq(req)
+   if err != nil {
+      return nil, err
+   }
+   defer resp.Body.Close()
+
+   var result struct {
+      Errors APIErrors `json:"errors"`
+      Data   struct {
+         Attributes Login `json:"attributes"`
+      } `json:"data"`
+   }
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
+      return nil, err
+   }
+   if len(result.Errors) > 0 {
+      return nil, result.Errors
+   }
+   return &result.Data.Attributes, nil
 }
 
 func (c *Cookie) String() string {
@@ -132,39 +167,4 @@ func InitiateRequest(st *Cookie, market string) (*Initiate, error) {
 
 type Login struct {
    Token string `json:"token"`
-}
-
-// you must
-// /authentication/linkDevice/initiate
-// first or this will always fail
-func LoginRequest(st *Cookie) (*Login, error) {
-   req, err := http.NewRequest(http.MethodPost, "https://default.prd.api.hbomax.com/authentication/linkDevice/login", nil)
-   if err != nil {
-      return nil, err
-   }
-
-   req.Header.Set("cookie", st.String())
-   req.Header.Set("x-device-info", device_info)
-   req.Header.Set("x-disco-client", disco_client)
-   req.Header.Set("x-disco-params", disco_params)
-
-   resp, err := doReq(req)
-   if err != nil {
-      return nil, err
-   }
-   defer resp.Body.Close()
-
-   var result struct {
-      Errors APIErrors `json:"errors"`
-      Data   struct {
-         Attributes Login `json:"attributes"`
-      } `json:"data"`
-   }
-   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
-      return nil, err
-   }
-   if len(result.Errors) > 0 {
-      return nil, result.Errors
-   }
-   return &result.Data.Attributes, nil
 }

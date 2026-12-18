@@ -128,12 +128,12 @@ func (c *client) do_initiate() error {
 }
 
 func (c *client) do_login() error {
-   st := &hboMax.Cookie{}
-   err := maya.CacheDecode(st)
+   var st hboMax.Cookie
+   err := maya.CacheDecode(&st)
    if err != nil {
       return err
    }
-   login, err := hboMax.LoginRequest(st)
+   login, err := st.LoginRequest()
    if err != nil {
       return err
    }
