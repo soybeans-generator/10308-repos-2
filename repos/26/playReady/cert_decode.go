@@ -98,7 +98,7 @@ func (c *Certificate) decode(data []byte) (int, error) {
 
             usagesCount := binary.BigEndian.Uint32(valBytes[off : off+4])
             off += 4
-            for u := uint32(0); u < usagesCount; u++ {
+            for range usagesCount {
                kv.UsageSet = append(kv.UsageSet, binary.BigEndian.Uint32(valBytes[off:off+4]))
                off += 4
             }

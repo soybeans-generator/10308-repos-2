@@ -255,7 +255,7 @@ func dmDeriveMap() (code int) {
          logf("          magic %s == NEITHER published sequence: this build uses a third", hx)
       }
       logf("          [MAP]  mapped -> real")
-      for m := 0; m < 16; m++ {
+      for m := range 16 {
          logf("            %x -> %x", m, MAP[m])
       }
       logf("")
@@ -378,7 +378,7 @@ func dmPerm(fm *dmFam) ([16]int, string, error) {
    // Exactly one forced nibble is left: 0x00, which no licence exercises because scalar 0 is
    // not a valid private key.
    left := -1
-   for m := 0; m < 16; m++ {
+   for m := range 16 {
       if MAP[m] < 0 {
          if left >= 0 {
             return MAP, "", fmt.Errorf("expected one leftover, got 0x%x and 0x%x", left, m)

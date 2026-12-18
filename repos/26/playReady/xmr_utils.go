@@ -194,8 +194,8 @@ type ftlv struct {
 }
 
 func decodeFtlv(data []byte) (ftlv, int) {
-   f := ftlv{}
-   f.Flags = binary.BigEndian.Uint16(data)
+   f := ftlv{
+      Flags: binary.BigEndian.Uint16(data)}
    n := 2
    f.Type = binary.BigEndian.Uint16(data[n:])
    n += 2

@@ -209,7 +209,7 @@ func xorKey(left, right []byte) []byte {
       panic("slices have different lengths")
    }
    result := make([]byte, len(left))
-   for i := 0; i < len(left); i++ {
+   for i := range left {
       result[i] = left[i] ^ right[i]
    }
    return result
