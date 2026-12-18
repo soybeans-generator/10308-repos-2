@@ -113,7 +113,7 @@ type AppSession struct {
    Renew   int64     `json:"renew"`
    Now     int64     `json:"now"`
    UserId  string    `json:"userId"`
-   Errors  ApiErrors `json:"errors,omitempty"`
+   Errors  ApiErrors `json:"errors"`
 }
 
 func (*AppSession) Cache() string {
@@ -144,7 +144,7 @@ func (a *AppSession) FetchMedia(id int, quality, drm string) (*Media, error) {
 
    var result struct {
       Media  Media     `json:"media"`
-      Errors ApiErrors `json:"errors,omitempty"`
+      Errors ApiErrors `json:"errors"`
    }
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
@@ -177,7 +177,7 @@ type Media struct {
       CustomData       string `json:"customData"`
       KeyId            string `json:"keyId"`
       LicenseServerUrl string `json:"licenseServerUrl"`
-   } `json:"drm,omitempty"`
+   } `json:"drm"`
    VideoUrl string `json:"videoUrl"`
 }
 

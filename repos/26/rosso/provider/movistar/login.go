@@ -9,6 +9,7 @@ import (
    "errors"
    "fmt"
    "log"
+   "maps"
    "net/http"
    "net/url"
    "sort"
@@ -42,12 +43,8 @@ func authHeader(method, rawURL, token, scheme string, form url.Values) (string, 
    ts := strconv.FormatInt(time.Now().Unix(), 10)
 
    p := url.Values{}
-   for k, v := range u.Query() {
-      p[k] = v
-   }
-   for k, v := range form {
-      p[k] = v
-   }
+   maps.Copy(p, u.Query())
+   maps.Copy(p, form)
    if scheme == "Basic" {
       token = base64.StdEncoding.EncodeToString([]byte(token))
    }

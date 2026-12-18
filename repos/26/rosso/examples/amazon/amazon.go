@@ -21,7 +21,6 @@ type client struct {
    PlayReady          maya.FlagString
    TitleId            maya.FlagString
    bitrate_adaptation maya.FlagString
-   cache              maya.Cache
    complete_login     maya.FlagBool
    dash_id            maya.FlagString
    dynamic_range      maya.FlagString
@@ -35,9 +34,6 @@ func (*client) Cache() string {
 }
 
 func (c *client) do() error {
-   if err := c.cache.Setup(); err != nil {
-      return err
-   }
    if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err

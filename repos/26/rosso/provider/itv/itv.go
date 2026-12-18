@@ -141,7 +141,7 @@ type Title struct {
    } `json:"latestAvailableVersion"`
    Series *struct {
       SeriesNumber int `json:"seriesNumber"`
-   } `json:"series,omitempty"`
+   } `json:"series"`
    EpisodeNumber int    `json:"episodeNumber"`
    Title         string `json:"title"`
 }

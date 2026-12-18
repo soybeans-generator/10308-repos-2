@@ -77,13 +77,13 @@ type SigninRequest struct {
 type SigninResponse struct {
    AccessToken  string `json:"access_token"`
    RefreshToken string `json:"refresh_token"`
-   IDToken      string `json:"id_token,omitempty"`
-   TokenType    string `json:"token_type,omitempty"`
-   ExpiresIn    int    `json:"expires_in,omitempty"`
+   IDToken      string `json:"id_token"`
+   TokenType    string `json:"token_type"`
+   ExpiresIn    int    `json:"expires_in"`
 
    // MFA challenge fields. Non-empty Token means the account is awaiting MFA.
-   Type  string `json:"type,omitempty"`
-   Token string `json:"token,omitempty"`
+   Type  string `json:"type"`
+   Token string `json:"token"`
 }
 
 // Signin starts authentication. It returns either tokens or the MFA challenge.

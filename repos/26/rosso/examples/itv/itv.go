@@ -21,7 +21,6 @@ type client struct {
    address  maya.FlagString
    dash_id  maya.FlagString
    playlist maya.FlagString
-   cache    maya.Cache
 }
 
 func (*client) Cache() string {
@@ -29,9 +28,6 @@ func (*client) Cache() string {
 }
 
 func (c *client) do() error {
-   if err := c.cache.Setup(); err != nil {
-      return err
-   }
    if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err

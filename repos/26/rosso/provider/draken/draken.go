@@ -87,7 +87,7 @@ func setPlaybackHeaders(header http.Header) {
 }
 
 type Entitlement struct {
-   Error *Error `json:"error,omitempty"`
+   Error *Error `json:"error"`
    Token string `json:"token"`
 }
 

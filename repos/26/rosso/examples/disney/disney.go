@@ -17,7 +17,6 @@ func main() {
 }
 
 type client struct {
-   cache     maya.Cache
    Email     maya.FlagString
    PlayReady maya.FlagString
    address   maya.FlagString
@@ -34,9 +33,6 @@ func (*client) Cache() string {
 }
 
 func (c *client) do() error {
-   if err := c.cache.Setup(); err != nil {
-      return err
-   }
    if err := maya.CacheDecode(c); err != nil {
       if !os.IsNotExist(err) {
          return err

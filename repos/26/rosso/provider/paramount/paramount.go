@@ -100,7 +100,7 @@ func pkcs7_pad(data []byte, block_size int) []byte {
    // Create a padding byte (the value is the length of the padding)
    padByte := byte(paddingLen)
    // Append the padding byte 'paddingLen' times
-   for i := 0; i < paddingLen; i++ {
+   for range paddingLen {
       data = append(data, padByte)
    }
    return data
