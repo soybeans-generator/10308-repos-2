@@ -133,7 +133,7 @@ func encodeTable64(name string, entries []uint64) []byte {
 func runLength[T comparable](n int, valueAt func(int) T) ([]uint32, []T) {
    var counts []uint32
    var values []T
-   for i := 0; i < n; i++ {
+   for i := range n {
       value := valueAt(i)
       if k := len(values); k > 0 && values[k-1] == value {
          counts[k-1]++
