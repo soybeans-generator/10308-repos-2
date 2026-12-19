@@ -17,11 +17,11 @@ func main() {
 type client struct {
    settings maya.FlagBool
    Widevine maya.FlagString
-   asset_id maya.FlagString
-   code     maya.FlagString
-   dash_id  maya.FlagString
    username maya.FlagString
    password maya.FlagString
+   code     maya.FlagString
+   asset_id maya.FlagString
+   dash_id  maya.FlagString
 }
 
 func (*client) Cache() string {

@@ -9,49 +9,49 @@ import (
 
 func main() {
    log.SetFlags(log.Ltime)
-   if err := new(settings).do(); err != nil {
+   if err := new(client).do(); err != nil {
       log.Fatal(err)
    }
 }
 
-type settings struct {
+type client struct {
    browse   maya.FlagString
    hls_id   maya.FlagInt
    password maya.FlagString
    username maya.FlagString
 }
 
-func (s *settings) do() error {
+func (c *client) do() error {
    flags := maya.FlagSet{
-      {Name: "username", Value: &s.username, Needs: []string{"password"}},
-      {Name: "password", Value: &s.password, Needs: []string{"username"}},
-      {Name: "browse-id", Value: &s.browse},
-      {Name: "hls-id", Value: &s.hls_id},
+      {Name: "username", Value: &c.username, Needs: []string{"password"}},
+      {Name: "password", Value: &c.password, Needs: []string{"username"}},
+      {Name: "browse-id", Value: &c.browse},
+      {Name: "hls-id", Value: &c.hls_id},
    }
    if err := flags.Parse(os.Args[1:]); err != nil {
       return err
    }
-   if s.username != "" {
-      if s.password != "" {
-         return s.do_username_password()
+   if c.username != "" {
+      if c.password != "" {
+         return c.do_username_password()
       }
    }
-   if s.browse != "" {
-      return s.do_browse()
+   if c.browse != "" {
+      return c.do_browse()
    }
-   if s.hls_id >= 1 {
-      return s.do_hls_id()
+   if c.hls_id >= 1 {
+      return c.do_hls_id()
    }
    return flags.Usage(os.Stderr, "oldflix")
 }
 
-func (s *settings) do_browse() error {
+func (c *client) do_browse() error {
    var login oldflix.Login
    err := maya.CacheDecode(&login)
    if err != nil {
       return err
    }
-   browse, err := login.FetchBrowse(string(s.browse))
+   browse, err := login.FetchBrowse(string(c.browse))
    if err != nil {
       return err
    }
@@ -70,17 +70,17 @@ func (s *settings) do_browse() error {
    return maya.CacheEncode(&manifest)
 }
 
-func (s *settings) do_hls_id() error {
+func (c *client) do_hls_id() error {
    var manifest maya.Manifest
    err := maya.CacheDecode(&manifest)
    if err != nil {
       return err
    }
-   return manifest.HlsDownload(int(s.hls_id), nil)
+   return manifest.HlsDownload(int(c.hls_id), nil)
 }
 
-func (s *settings) do_username_password() error {
-   login, err := oldflix.FetchLogin(string(s.username), string(s.password))
+func (c *client) do_username_password() error {
+   login, err := oldflix.FetchLogin(string(c.username), string(c.password))
    if err != nil {
       return err
    }

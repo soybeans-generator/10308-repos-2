@@ -18,10 +18,10 @@ func main() {
 type settings struct {
    settings maya.FlagBool
    Widevine maya.FlagString
-   content  maya.FlagInt
-   dashID   maya.FlagString
    email    maya.FlagString
    password maya.FlagString
+   content  maya.FlagInt
+   dash_id  maya.FlagString
 }
 
 func (*settings) Cache() string {
@@ -35,7 +35,7 @@ func (s *settings) do() error {
       {Name: "email", Value: &s.email, Needs: []string{"password"}},
       {Name: "password", Value: &s.password, Needs: []string{"email"}},
       {Name: "content", Value: &s.content},
-      {Name: "dash-id", Value: &s.dashID},
+      {Name: "dash-id", Value: &s.dash_id},
    }
    if err := flags.Parse(os.Args[1:]); err != nil {
       return err
@@ -49,7 +49,7 @@ func (s *settings) do() error {
       return s.do_email_password()
    case s.content != 0:
       return s.do_content()
-   case s.dashID != "":
+   case s.dash_id != "":
       return s.do_dash_id()
    }
    return flags.Usage(os.Stderr, "movistar")
@@ -89,7 +89,7 @@ func (s *settings) do_dash_id() error {
    if err := maya.CacheDecode(&l, &manifest, &t); err != nil {
       return err
    }
-   return manifest.DashDownload(string(s.dashID), &maya.Options{
+   return manifest.DashDownload(string(s.dash_id), &maya.Options{
       Device: string(s.Widevine),
       Drm:    maya.DrmWidevine,
       License: func(body []byte) ([]byte, error) {

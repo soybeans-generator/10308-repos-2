@@ -19,8 +19,8 @@ type client struct {
    settings maya.FlagBool
    Widevine maya.FlagString
    address  maya.FlagString
-   dash_id  maya.FlagString
    playlist maya.FlagString
+   dash_id  maya.FlagString
 }
 
 func (*client) Cache() string {
