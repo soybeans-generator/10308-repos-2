@@ -10,12 +10,13 @@ import (
 
 func main() {
    log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
+   if err := new(settings).do(); err != nil {
       log.Fatal(err)
    }
 }
 
-type client struct {
+type settings struct {
+   settings maya.FlagBool
    Widevine maya.FlagString
    content  maya.FlagInt
    dashID   maya.FlagString
@@ -23,38 +24,38 @@ type client struct {
    password maya.FlagString
 }
 
-func (*client) Cache() string {
-   return "rosso/examples/movistar/client"
+func (*settings) Cache() string {
+   return "rosso/examples/movistar/settings"
 }
 
-func (c *client) do() error {
-   if err := maya.CacheDecode(c); err != nil && !os.IsNotExist(err) {
-      return err
-   }
+func (s *settings) do() error {
    flags := maya.FlagSet{
-      {Name: "widevine-folder", Value: &c.Widevine},
-      {Name: "email", Value: &c.email, Needs: []string{"password"}},
-      {Name: "password", Value: &c.password, Needs: []string{"email"}},
-      {Name: "content", Value: &c.content},
-      {Name: "dash-id", Value: &c.dashID},
+      {Name: "settings", Value: &s.settings},
+      {Name: "widevine-folder", Value: &s.Widevine},
+      {Name: "email", Value: &s.email, Needs: []string{"password"}},
+      {Name: "password", Value: &s.password, Needs: []string{"email"}},
+      {Name: "content", Value: &s.content},
+      {Name: "dash-id", Value: &s.dashID},
    }
    if err := flags.Parse(os.Args[1:]); err != nil {
       return err
    }
    switch {
-   case flags.IsSet(&c.Widevine):
-      return maya.CacheEncode(c)
-   case c.email != "":
-      return c.do_email_password()
-   case c.content != 0:
-      return c.do_content()
-   case c.dashID != "":
-      return c.do_dash_id()
+   case bool(s.settings):
+      return maya.CachePrint(s)
+   case flags.IsSet(&s.Widevine):
+      return maya.CacheEncode(s)
+   case s.email != "":
+      return s.do_email_password()
+   case s.content != 0:
+      return s.do_content()
+   case s.dashID != "":
+      return s.do_dash_id()
    }
    return flags.Usage(os.Stderr, "movistar")
 }
 
-func (c *client) do_content() error {
+func (s *settings) do_content() error {
    var (
       a movistar.Account
       l movistar.LoginResult
@@ -62,7 +63,7 @@ func (c *client) do_content() error {
    if err := maya.CacheDecode(&a, &l); err != nil {
       return err
    }
-   t, err := movistar.Details(int(c.content))
+   t, err := movistar.Details(int(s.content))
    if err != nil {
       return err
    }
@@ -79,7 +80,7 @@ func (c *client) do_content() error {
    return maya.CacheEncode(&manifest, t)
 }
 
-func (c *client) do_dash_id() error {
+func (s *settings) do_dash_id() error {
    var (
       l        movistar.LoginResult
       manifest maya.Manifest
@@ -88,8 +89,8 @@ func (c *client) do_dash_id() error {
    if err := maya.CacheDecode(&l, &manifest, &t); err != nil {
       return err
    }
-   return manifest.DashDownload(string(c.dashID), &maya.Options{
-      Device: string(c.Widevine),
+   return manifest.DashDownload(string(s.dashID), &maya.Options{
+      Device: string(s.Widevine),
       Drm:    maya.DrmWidevine,
       License: func(body []byte) ([]byte, error) {
          auth, err := movistar.ContentToken(&l, &t)
@@ -101,8 +102,8 @@ func (c *client) do_dash_id() error {
    })
 }
 
-func (c *client) do_email_password() error {
-   g, err := movistar.Login(string(c.email), string(c.password))
+func (s *settings) do_email_password() error {
+   g, err := movistar.Login(string(s.email), string(s.password))
    if err != nil {
       return err
    }

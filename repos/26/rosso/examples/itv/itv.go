@@ -10,56 +10,52 @@ import (
 
 func main() {
    log.SetFlags(log.Ltime)
-   err := new(client).do()
-   if err != nil {
+   if err := new(settings).do(); err != nil {
       log.Fatal(err)
    }
 }
 
-type client struct {
+type settings struct {
+   settings maya.FlagBool
    Widevine maya.FlagString
    address  maya.FlagString
    dash_id  maya.FlagString
    playlist maya.FlagString
 }
 
-func (*client) Cache() string {
-   return "rosso/examples/itv/client"
+func (*settings) Cache() string {
+   return "rosso/examples/itv/settings"
 }
 
-func (c *client) do() error {
-   if err := maya.CacheDecode(c); err != nil {
-      if !os.IsNotExist(err) {
-         return err
-      }
-   }
+func (s *settings) do() error {
    flags := maya.FlagSet{
-      {Name: "widevine-folder", Value: &c.Widevine},
-      {Name: "address", Value: &c.address},
-      {Name: "playlist", Value: &c.playlist},
-      {Name: "dash-id", Value: &c.dash_id},
+      {Name: "settings", Value: &s.settings},
+      {Name: "widevine-folder", Value: &s.Widevine},
+      {Name: "address", Value: &s.address},
+      {Name: "playlist", Value: &s.playlist},
+      {Name: "dash-id", Value: &s.dash_id},
    }
    if err := flags.Parse(os.Args[1:]); err != nil {
       return err
    }
-   if flags.IsSet(&c.Widevine) {
-      return maya.CacheEncode(c)
-   }
-   if c.address != "" {
-      return c.do_address()
-   }
-   if c.playlist != "" {
-      return c.do_playlist()
-   }
-   if c.dash_id != "" {
-      return c.do_dash_id()
+   switch {
+   case bool(s.settings):
+      return maya.CachePrint(s)
+   case flags.IsSet(&s.Widevine):
+      return maya.CacheEncode(s)
+   case s.address != "":
+      return s.do_address()
+   case s.playlist != "":
+      return s.do_playlist()
+   case s.dash_id != "":
+      return s.do_dash_id()
    }
    return flags.Usage(os.Stderr, "itv")
 }
 
-func (c *client) do_address() error {
+func (s *settings) do_address() error {
    titles, err := itv.FetchTitles(
-      itv.ParseLegacyId(string(c.address)),
+      itv.ParseLegacyId(string(s.address)),
    )
    if err != nil {
       return err
@@ -73,7 +69,7 @@ func (c *client) do_address() error {
    return nil
 }
 
-func (c *client) do_dash_id() error {
+func (s *settings) do_dash_id() error {
    var (
       manifest   maya.Manifest
       media_file itv.MediaFile
@@ -82,15 +78,15 @@ func (c *client) do_dash_id() error {
    if err != nil {
       return err
    }
-   return manifest.DashDownload(string(c.dash_id), &maya.Options{
-      Device:  string(c.Widevine),
+   return manifest.DashDownload(string(s.dash_id), &maya.Options{
+      Device:  string(s.Widevine),
       Drm:     maya.DrmWidevine,
       License: media_file.FetchKeyService,
    })
 }
 
-func (c *client) do_playlist() error {
-   playlist, err := itv.FetchWidevine(string(c.playlist))
+func (s *settings) do_playlist() error {
+   playlist, err := itv.FetchWidevine(string(s.playlist))
    if err != nil {
       return err
    }
