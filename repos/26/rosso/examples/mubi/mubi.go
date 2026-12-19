@@ -9,6 +9,28 @@ import (
    "path"
 )
 
+func do_link_code() error {
+   link_code, err := mubi.FetchLinkCode()
+   if err != nil {
+      return err
+   }
+   fmt.Println(link_code)
+   return maya.CacheEncode(link_code)
+}
+
+func do_session() error {
+   var link_code mubi.LinkCode
+   err := maya.CacheDecode(&link_code)
+   if err != nil {
+      return err
+   }
+   session, err := link_code.FetchSession()
+   if err != nil {
+      return err
+   }
+   return maya.CacheEncode(session)
+}
+
 func main() {
    log.SetFlags(log.Ltime)
    if err := new(client).do(); err != nil {
@@ -19,12 +41,12 @@ func main() {
 type client struct {
    settings  maya.FlagBool
    Widevine  maya.FlagString
-   address   maya.FlagString
-   dash_id   maya.FlagString
    link_code maya.FlagBool
-   mubi_id   maya.FlagInt
-   season    maya.FlagInt
    session   maya.FlagBool
+   address   maya.FlagString
+   season    maya.FlagInt
+   mubi_id   maya.FlagInt
+   dash_id   maya.FlagString
 }
 
 func (*client) Cache() string {
@@ -52,10 +74,10 @@ func (c *client) do() error {
       return maya.CacheEncode(c)
    }
    if c.link_code {
-      return c.do_link_code()
+      return do_link_code()
    }
    if c.session {
-      return c.do_session()
+      return do_session()
    }
    if c.address != "" {
       if c.season >= 1 {
@@ -102,7 +124,7 @@ func (c *client) do_dash_id() error {
       manifest maya.Manifest
       session  mubi.Session
    )
-   err := maya.CacheDecode(&manifest, &session)
+   err := maya.CacheDecode(c, &manifest, &session)
    if err != nil {
       return err
    }
@@ -111,15 +133,6 @@ func (c *client) do_dash_id() error {
       Drm:     maya.DrmWidevine,
       License: session.FetchWidevine,
    })
-}
-
-func (c *client) do_link_code() error {
-   link_code, err := mubi.FetchLinkCode()
-   if err != nil {
-      return err
-   }
-   fmt.Println(link_code)
-   return maya.CacheEncode(link_code)
 }
 
 func (c *client) do_mubi() error {
@@ -141,17 +154,4 @@ func (c *client) do_mubi() error {
       return err
    }
    return maya.CacheEncode(&manifest)
-}
-
-func (c *client) do_session() error {
-   var link_code mubi.LinkCode
-   err := maya.CacheDecode(&link_code)
-   if err != nil {
-      return err
-   }
-   session, err := link_code.FetchSession()
-   if err != nil {
-      return err
-   }
-   return maya.CacheEncode(session)
 }

@@ -67,7 +67,7 @@ func (c *client) do() error {
 }
 
 func (c *client) do_content_id() error {
-   err := maya.CacheEncode(c)
+   err := maya.CacheDecode(c)
    if err != nil {
       return err
    }

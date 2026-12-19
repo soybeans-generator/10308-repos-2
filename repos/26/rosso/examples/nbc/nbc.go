@@ -70,7 +70,7 @@ func (c *client) do_address() error {
 
 func (c *client) do_dash_id() error {
    var manifest maya.Manifest
-   if err := maya.CacheDecode(&manifest, c); err != nil {
+   if err := maya.CacheDecode(c, &manifest); err != nil {
       return err
    }
    return manifest.DashDownload(string(c.dash_id), &maya.Options{
