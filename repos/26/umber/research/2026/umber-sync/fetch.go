@@ -126,7 +126,7 @@ func downloadRanged(streamURL, path string, total int64, threads int, maxETA tim
 
    start := time.Now()
    width := (total + int64(threads) - 1) / int64(threads)
-   for i := 0; i < threads; i++ {
+   for i := range threads {
       first := int64(i) * width
       last := min(first+width-1, total-1)
       if first > last {
@@ -141,9 +141,7 @@ func downloadRanged(streamURL, path string, total int64, threads int, maxETA tim
       }(first, last)
    }
 
-   watcher.Add(1)
-   go func() {
-      defer watcher.Done()
+   watcher.Go(func() {
       ticker := time.NewTicker(time.Second)
       defer ticker.Stop()
       for {
@@ -162,7 +160,7 @@ func downloadRanged(streamURL, path string, total int64, threads int, maxETA tim
             }
          }
       }
-   }()
+   })
 
    workers.Wait()
    halt()
