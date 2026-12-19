@@ -10,13 +10,13 @@ import (
 
 func main() {
    log.SetFlags(log.Ltime)
-   err := new(client).do()
-   if err != nil {
+   if err := new(settings).do(); err != nil {
       log.Fatal(err)
    }
 }
 
-type client struct {
+type settings struct {
+   settings           maya.FlagBool
    Widevine           maya.FlagString
    account_activation maya.FlagBool
    activation_status  maya.FlagBool
@@ -25,46 +25,41 @@ type client struct {
    use_account        maya.FlagBool
 }
 
-func (*client) Cache() string {
-   return "rosso/examples/roku/client"
+func (*settings) Cache() string {
+   return "rosso/examples/roku/settings"
 }
 
-func (c *client) do() error {
-   if err := maya.CacheDecode(c); err != nil {
-      if !os.IsNotExist(err) {
-         return err
-      }
-   }
+func (s *settings) do() error {
    flags := maya.FlagSet{
-      {Name: "widevine-folder", Value: &c.Widevine},
-      {Name: "account-activation", Value: &c.account_activation},
-      {Name: "activation-status", Value: &c.activation_status},
-      {Name: "roku-id", Value: &c.roku_id},
-      {Name: "use-account", Value: &c.use_account, Needs: []string{"roku-id"}},
-      {Name: "dash-id", Value: &c.dash_id},
+      {Name: "settings", Value: &s.settings},
+      {Name: "widevine-folder", Value: &s.Widevine},
+      {Name: "account-activation", Value: &s.account_activation},
+      {Name: "activation-status", Value: &s.activation_status},
+      {Name: "roku-id", Value: &s.roku_id},
+      {Name: "use-account", Value: &s.use_account, Needs: []string{"roku-id"}},
+      {Name: "dash-id", Value: &s.dash_id},
    }
    if err := flags.Parse(os.Args[1:]); err != nil {
       return err
    }
-   if flags.IsSet(&c.Widevine) {
-      return maya.CacheEncode(c)
-   }
-   if c.account_activation {
-      return c.do_account_activation()
-   }
-   if c.activation_status {
-      return c.do_activation_status()
-   }
-   if c.roku_id != "" {
-      return c.do_roku_id()
-   }
-   if c.dash_id != "" {
-      return c.do_dash_id()
+   switch {
+   case bool(s.settings):
+      return maya.CachePrint(s)
+   case flags.IsSet(&s.Widevine):
+      return maya.CacheEncode(s)
+   case bool(s.account_activation):
+      return s.do_account_activation()
+   case bool(s.activation_status):
+      return s.do_activation_status()
+   case s.roku_id != "":
+      return s.do_roku_id()
+   case s.dash_id != "":
+      return s.do_dash_id()
    }
    return flags.Usage(os.Stderr, "roku")
 }
 
-func (c *client) do_account_activation() error {
+func (s *settings) do_account_activation() error {
    account_token, err := roku.GetAccountToken(nil)
    if err != nil {
       return err
@@ -77,7 +72,7 @@ func (c *client) do_account_activation() error {
    return maya.CacheEncode(account_activation, account_token)
 }
 
-func (c *client) do_activation_status() error {
+func (s *settings) do_activation_status() error {
    account_activation := &roku.AccountActivation{}
    account_token := &roku.AccountToken{}
    err := maya.CacheDecode(account_activation, account_token)
@@ -93,7 +88,7 @@ func (c *client) do_activation_status() error {
    return maya.CacheEncode(activation_status)
 }
 
-func (c *client) do_dash_id() error {
+func (s *settings) do_dash_id() error {
    var (
       manifest maya.Manifest
       playback roku.Playback
@@ -102,16 +97,16 @@ func (c *client) do_dash_id() error {
    if err != nil {
       return err
    }
-   return manifest.DashDownload(string(c.dash_id), &maya.Options{
-      Device:  string(c.Widevine),
+   return manifest.DashDownload(string(s.dash_id), &maya.Options{
+      Device:  string(s.Widevine),
       Drm:     maya.DrmWidevine,
       License: playback.LicenseWidevine,
    })
 }
 
-func (c *client) do_roku_id() error {
+func (s *settings) do_roku_id() error {
    var status *roku.ActivationStatus
-   if c.use_account {
+   if s.use_account {
       status = &roku.ActivationStatus{}
       err := maya.CacheDecode(status)
       if err != nil {
@@ -122,7 +117,7 @@ func (c *client) do_roku_id() error {
    if err != nil {
       return err
    }
-   playback, err := roku.GetPlayback(account_token, string(c.roku_id))
+   playback, err := roku.GetPlayback(account_token, string(s.roku_id))
    if err != nil {
       return err
    }

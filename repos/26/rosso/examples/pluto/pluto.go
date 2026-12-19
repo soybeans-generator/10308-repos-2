@@ -11,13 +11,13 @@ import (
 
 func main() {
    log.SetFlags(log.Ltime)
-   err := new(client).do()
-   if err != nil {
+   if err := new(settings).do(); err != nil {
       log.Fatal(err)
    }
 }
 
-type client struct {
+type settings struct {
+   settings maya.FlagBool
    Widevine maya.FlagString
    dash_id  maya.FlagString
    episode  maya.FlagString
@@ -25,62 +25,60 @@ type client struct {
    show     maya.FlagString
 }
 
-func (*client) Cache() string {
-   return "rosso/examples/pluto/client"
+func (*settings) Cache() string {
+   return "rosso/examples/pluto/settings"
 }
 
-func (c *client) do() error {
-   if err := maya.CacheDecode(c); err != nil {
-      if !os.IsNotExist(err) {
-         return err
-      }
-   }
+func (s *settings) do() error {
    flags := maya.FlagSet{
-      {Name: "widevine-folder", Value: &c.Widevine},
-      {Name: "movie-address", Value: &c.movie},
-      {Name: "show-address", Value: &c.show},
-      {Name: "episode-id", Value: &c.episode},
-      {Name: "dash-id", Value: &c.dash_id},
+      {Name: "settings", Value: &s.settings},
+      {Name: "widevine-folder", Value: &s.Widevine},
+      {Name: "movie-address", Value: &s.movie},
+      {Name: "show-address", Value: &s.show},
+      {Name: "episode-id", Value: &s.episode},
+      {Name: "dash-id", Value: &s.dash_id},
    }
    if err := flags.Parse(os.Args[1:]); err != nil {
       return err
    }
    switch {
-   case flags.IsSet(&c.Widevine):
-      return maya.CacheEncode(c)
-   case c.movie != "":
-      return c.do_movie()
-   case c.show != "":
-      return c.do_show()
-   case c.episode != "":
-      return c.do_episode()
-   case c.dash_id != "":
-      return c.do_dash_id()
+   case bool(s.settings):
+      return maya.CachePrint(s)
+   case flags.IsSet(&s.Widevine):
+      return maya.CacheEncode(s)
+   case s.movie != "":
+      return s.do_movie()
+   case s.show != "":
+      return s.do_show()
+   case s.episode != "":
+      return s.do_episode()
+   case s.dash_id != "":
+      return s.do_dash_id()
    }
    return flags.Usage(os.Stderr, "pluto")
 }
 
-func (c *client) do_dash_id() error {
+func (s *settings) do_dash_id() error {
    var manifest maya.Manifest
    err := maya.CacheDecode(&manifest)
    if err != nil {
       return err
    }
-   return manifest.DashDownload(string(c.dash_id), &maya.Options{
-      Device:  string(c.Widevine),
+   return manifest.DashDownload(string(s.dash_id), &maya.Options{
+      Device:  string(s.Widevine),
       Drm:     maya.DrmWidevine,
       License: pluto.FetchWidevine,
    })
 }
 
-func (c *client) do_episode() error {
+func (s *settings) do_episode() error {
    var series pluto.Series
    err := maya.CacheDecode(&series)
    if err != nil {
       return err
    }
    var manifest maya.Manifest
-   manifest.Url, err = series.GetEpisodeUrl(string(c.episode))
+   manifest.Url, err = series.GetEpisodeUrl(string(s.episode))
    if err != nil {
       return err
    }
@@ -90,9 +88,9 @@ func (c *client) do_episode() error {
    return maya.CacheEncode(&manifest)
 }
 
-func (c *client) do_movie() error {
+func (s *settings) do_movie() error {
    series, err := pluto.FetchSeries(
-      path.Base(string(c.movie)),
+      path.Base(string(s.movie)),
    )
    if err != nil {
       return err
@@ -104,9 +102,9 @@ func (c *client) do_movie() error {
    return maya.CacheEncode(&manifest)
 }
 
-func (c *client) do_show() error {
+func (s *settings) do_show() error {
    series, err := pluto.FetchSeries(
-      path.Base(string(c.show)),
+      path.Base(string(s.show)),
    )
    if err != nil {
       return err
