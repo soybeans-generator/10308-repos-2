@@ -9,8 +9,7 @@ import (
 
 func main() {
    log.SetFlags(log.Ltime)
-   err := new(client).do()
-   if err != nil {
+   if err := new(client).do(); err != nil {
       log.Fatal(err)
    }
 }

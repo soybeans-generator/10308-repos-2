@@ -10,13 +10,14 @@ import (
 
 func main() {
    log.SetFlags(log.Ltime)
-   err := new(client).do()
+   err := new(settings).do()
    if err != nil {
       log.Fatal(err)
    }
 }
 
-type client struct {
+type settings struct {
+   settings   maya.FlagBool
    PlayReady  maya.FlagString
    activation maya.FlagBool
    dash_id    maya.FlagString
@@ -26,47 +27,42 @@ type client struct {
    uhd        maya.FlagBool
 }
 
-func (*client) Cache() string {
-   return "rosso/examples/stan/client"
+func (*settings) Cache() string {
+   return "rosso/examples/stan/settings"
 }
 
-func (c *client) do() error {
-   if err := maya.CacheDecode(c); err != nil {
-      if !os.IsNotExist(err) {
-         return err
-      }
-   }
+func (s *settings) do() error {
    flags := maya.FlagSet{
-      {Name: "playReady-folder", Value: &c.PlayReady},
-      {Name: "activation", Value: &c.activation},
-      {Name: "token", Value: &c.token},
-      {Name: "program-id", Value: &c.program_id},
-      {Name: "uhd", Value: &c.uhd, Needs: []string{"program-id"}},
-      {Name: "hdr", Value: &c.hdr, Needs: []string{"program-id"}},
-      {Name: "dash-id", Value: &c.dash_id},
+      {Name: "settings", Value: &s.settings},
+      {Name: "playReady-folder", Value: &s.PlayReady},
+      {Name: "activation", Value: &s.activation},
+      {Name: "token", Value: &s.token},
+      {Name: "program-id", Value: &s.program_id},
+      {Name: "uhd", Value: &s.uhd, Needs: []string{"program-id"}},
+      {Name: "hdr", Value: &s.hdr, Needs: []string{"program-id"}},
+      {Name: "dash-id", Value: &s.dash_id},
    }
    if err := flags.Parse(os.Args[1:]); err != nil {
       return err
    }
-   if flags.IsSet(&c.PlayReady) {
-      return maya.CacheEncode(c)
-   }
-   if c.activation {
-      return c.do_activation()
-   }
-   if c.token {
-      return c.do_token()
-   }
-   if c.program_id >= 1 {
-      return c.do_program_id()
-   }
-   if c.dash_id != "" {
-      return c.do_dash_id()
+   switch {
+   case bool(s.settings):
+      return maya.CachePrint(s)
+   case flags.IsSet(&s.PlayReady):
+      return maya.CacheEncode(s)
+   case bool(s.activation):
+      return s.do_activation()
+   case bool(s.token):
+      return s.do_token()
+   case s.program_id >= 1:
+      return s.do_program_id()
+   case s.dash_id != "":
+      return s.do_dash_id()
    }
    return flags.Usage(os.Stderr, "stan")
 }
 
-func (c *client) do_activation() error {
+func (s *settings) do_activation() error {
    code, err := stan.FetchActivationCode()
    if err != nil {
       return err
@@ -75,7 +71,7 @@ func (c *client) do_activation() error {
    return maya.CacheEncode(code)
 }
 
-func (c *client) do_dash_id() error {
+func (s *settings) do_dash_id() error {
    var (
       manifest maya.Manifest
       media    stan.Media
@@ -84,14 +80,14 @@ func (c *client) do_dash_id() error {
    if err != nil {
       return err
    }
-   return manifest.DashDownload(string(c.dash_id), &maya.Options{
-      Device:  string(c.PlayReady),
+   return manifest.DashDownload(string(s.dash_id), &maya.Options{
+      Device:  string(s.PlayReady),
       Drm:     maya.DrmPlayReady,
       License: media.LicensePlayReady,
    })
 }
 
-func (c *client) do_program_id() error {
+func (s *settings) do_program_id() error {
    var token stan.WebToken
    err := maya.CacheDecode(&token)
    if err != nil {
@@ -100,9 +96,9 @@ func (c *client) do_program_id() error {
 
    var quality stan.Quality
    switch {
-   case bool(c.uhd):
+   case bool(s.uhd):
       quality = stan.QualityUhd
-   case bool(c.hdr):
+   case bool(s.hdr):
       quality = stan.QualityUhdHdr
    }
 
@@ -110,7 +106,7 @@ func (c *client) do_program_id() error {
    if err != nil {
       return err
    }
-   media, err := session.FetchMedia(int(c.program_id), quality.String(), "playready")
+   media, err := session.FetchMedia(int(s.program_id), quality.String(), "playready")
    if err != nil {
       return err
    }
@@ -125,7 +121,7 @@ func (c *client) do_program_id() error {
    return maya.CacheEncode(&manifest, media)
 }
 
-func (c *client) do_token() error {
+func (s *settings) do_token() error {
    var code stan.ActivationCode
    err := maya.CacheDecode(&code)
    if err != nil {

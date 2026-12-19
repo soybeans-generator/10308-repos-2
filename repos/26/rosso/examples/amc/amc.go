@@ -16,6 +16,7 @@ func main() {
 }
 
 type client struct {
+   settings maya.FlagBool
    Widevine maya.FlagString
    dash_id  maya.FlagString
    email    maya.FlagString
@@ -28,10 +29,8 @@ func (*client) Cache() string {
 }
 
 func (c *client) do() error {
-   if err := maya.CacheDecode(c); err != nil && !os.IsNotExist(err) {
-      return err
-   }
    flags := maya.FlagSet{
+      {Name: "settings", Value: &c.settings},
       {Name: "widevine-folder", Value: &c.Widevine},
       {Name: "email", Value: &c.email, Needs: []string{"password"}},
       {Name: "password", Value: &c.password, Needs: []string{"email"}},
@@ -42,6 +41,8 @@ func (c *client) do() error {
       return err
    }
    switch {
+   case bool(c.settings):
+      return maya.CachePrint(c)
    case flags.IsSet(&c.Widevine):
       return maya.CacheEncode(c)
    case c.email != "":

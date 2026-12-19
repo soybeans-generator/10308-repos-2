@@ -10,22 +10,22 @@ import (
 
 func main() {
    log.SetFlags(log.Ltime)
-   err := new(client).do()
-   if err != nil {
+   if err := new(client).do(); err != nil {
       log.Fatal(err)
    }
 }
 
 type client struct {
-   Email     maya.FlagString
-   PlayReady maya.FlagString
-   address   maya.FlagString
-   hls_id    maya.FlagInt
-   media     maya.FlagString
-   passcode  maya.FlagString
-   profile   maya.FlagString
-   refresh   maya.FlagBool
-   season    maya.FlagString
+   settings   maya.FlagBool
+   PlayReady  maya.FlagString
+   Email      maya.FlagString
+   passcode   maya.FlagString
+   profile_id maya.FlagString
+   refresh    maya.FlagBool
+   address    maya.FlagString
+   season     maya.FlagString
+   media      maya.FlagString
+   hls_id     maya.FlagInt
 }
 
 func (*client) Cache() string {
@@ -33,16 +33,12 @@ func (*client) Cache() string {
 }
 
 func (c *client) do() error {
-   if err := maya.CacheDecode(c); err != nil {
-      if !os.IsNotExist(err) {
-         return err
-      }
-   }
    flags := maya.FlagSet{
+      {Name: "settings", Value: &c.settings},
       {Name: "playReady-folder", Value: &c.PlayReady},
       {Name: "email", Value: &c.Email},
       {Name: "passcode", Value: &c.passcode},
-      {Name: "profile-id", Value: &c.profile},
+      {Name: "profile-id", Value: &c.profile_id},
       {Name: "refresh", Value: &c.refresh},
       {Name: "address", Value: &c.address},
       {Name: "season-id", Value: &c.season},
@@ -52,31 +48,26 @@ func (c *client) do() error {
    if err := flags.Parse(os.Args[1:]); err != nil {
       return err
    }
-   if flags.IsSet(&c.PlayReady) {
+   switch {
+   case bool(c.settings):
+      return maya.CachePrint(c)
+   case flags.IsSet(&c.PlayReady):
       return maya.CacheEncode(c)
-   }
-   if flags.IsSet(&c.Email) {
+   case flags.IsSet(&c.Email):
       return c.do_email()
-   }
-   if c.passcode != "" {
+   case c.passcode != "":
       return c.do_passcode()
-   }
-   if c.profile != "" {
-      return c.do_profile()
-   }
-   if bool(c.refresh) {
+   case c.profile_id != "":
+      return c.do_profile_id()
+   case bool(c.refresh):
       return c.do_refresh()
-   }
-   if c.address != "" {
+   case c.address != "":
       return c.do_address()
-   }
-   if c.season != "" {
+   case c.season != "":
       return c.do_season()
-   }
-   if c.media != "" {
+   case c.media != "":
       return c.do_media()
-   }
-   if c.hls_id >= 1 {
+   case c.hls_id >= 1:
       return c.do_hls_id()
    }
    return flags.Usage(os.Stderr, "disney")
@@ -168,13 +159,13 @@ func (c *client) do_passcode() error {
    return maya.CacheEncode(&token)
 }
 
-func (c *client) do_profile() error {
+func (c *client) do_profile_id() error {
    var token disney.Token
    err := maya.CacheDecode(&token)
    if err != nil {
       return err
    }
-   err = token.SwitchProfile(string(c.profile))
+   err = token.SwitchProfile(string(c.profile_id))
    if err != nil {
       return err
    }

@@ -9,13 +9,13 @@ import (
 
 func main() {
    log.SetFlags(log.Ltime)
-   err := new(client).do()
-   if err != nil {
+   if err := new(client).do(); err != nil {
       log.Fatal(err)
    }
 }
 
 type client struct {
+   settings  maya.FlagBool
    App       maya.FlagString
    ContentId maya.FlagString
    PlayReady maya.FlagString
@@ -30,12 +30,8 @@ func (*client) Cache() string {
 }
 
 func (c *client) do() error {
-   if err := maya.CacheDecode(c); err != nil {
-      if !os.IsNotExist(err) {
-         return err
-      }
-   }
    flags := maya.FlagSet{
+      {Name: "settings", Value: &c.settings},
       {Name: "app", Value: &c.App, Usage: paramount.AppIds()},
       {Name: "playReady-folder", Value: &c.PlayReady},
       {Name: "username", Value: &c.username, Needs: []string{"password"}},
@@ -46,6 +42,9 @@ func (c *client) do() error {
    }
    if err := flags.Parse(os.Args[1:]); err != nil {
       return err
+   }
+   if c.settings {
+      return maya.CachePrint(c)
    }
    if flags.IsSet(&c.App) {
       return maya.CacheEncode(c)

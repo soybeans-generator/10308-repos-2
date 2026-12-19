@@ -10,22 +10,22 @@ import (
 
 func main() {
    log.SetFlags(log.Ltime)
-   err := new(client).do()
-   if err != nil {
+   if err := new(client).do(); err != nil {
       log.Fatal(err)
    }
 }
 
 type client struct {
+   settings  maya.FlagBool
    PlayReady maya.FlagString
-   dash_id   maya.FlagString
-   edit_id   maya.FlagString
    initiate  maya.FlagString
    login     maya.FlagBool
-   movie     maya.FlagString
    search    maya.FlagString
+   movie_id  maya.FlagString
+   show_id   maya.FlagString
    season    maya.FlagInt
-   show      maya.FlagString
+   edit_id   maya.FlagString
+   dash_id   maya.FlagString
 }
 
 func (*client) Cache() string {
@@ -33,24 +33,23 @@ func (*client) Cache() string {
 }
 
 func (c *client) do() error {
-   if err := maya.CacheDecode(c); err != nil {
-      if !os.IsNotExist(err) {
-         return err
-      }
-   }
    flags := maya.FlagSet{
+      {Name: "settings", Value: &c.settings},
       {Name: "playReady-folder", Value: &c.PlayReady},
       {Name: "initiate", Value: &c.initiate, Usage: hboMax.Markets},
       {Name: "login", Value: &c.login},
       {Name: "search", Value: &c.search},
-      {Name: "movie-id", Value: &c.movie},
-      {Name: "show-id", Value: &c.show, Needs: []string{"season"}},
+      {Name: "movie-id", Value: &c.movie_id},
+      {Name: "show-id", Value: &c.show_id, Needs: []string{"season"}},
       {Name: "season", Value: &c.season, Needs: []string{"show-id"}},
       {Name: "edit-id", Value: &c.edit_id},
       {Name: "dash-id", Value: &c.dash_id},
    }
    if err := flags.Parse(os.Args[1:]); err != nil {
       return err
+   }
+   if c.settings {
+      return maya.CachePrint(c)
    }
    if flags.IsSet(&c.PlayReady) {
       return maya.CacheEncode(c)
@@ -64,12 +63,12 @@ func (c *client) do() error {
    if c.search != "" {
       return c.do_search()
    }
-   if c.movie != "" {
-      return c.do_movie()
+   if c.movie_id != "" {
+      return c.do_movie_id()
    }
-   if c.show != "" {
+   if c.show_id != "" {
       if c.season >= 1 {
-         return c.do_show_season()
+         return c.do_show_id_season()
       }
    }
    if c.edit_id != "" {
@@ -128,25 +127,25 @@ func (c *client) do_initiate() error {
 }
 
 func (c *client) do_login() error {
-   st := &hboMax.Cookie{}
-   err := maya.CacheDecode(st)
+   var st hboMax.Cookie
+   err := maya.CacheDecode(&st)
    if err != nil {
       return err
    }
-   login, err := hboMax.LoginRequest(st)
+   login, err := st.LoginRequest()
    if err != nil {
       return err
    }
    return maya.CacheEncode(login)
 }
 
-func (c *client) do_movie() error {
+func (c *client) do_movie_id() error {
    var login hboMax.Login
    err := maya.CacheDecode(&login)
    if err != nil {
       return err
    }
-   results, err := hboMax.MovieRequest(login.Token, string(c.movie))
+   results, err := hboMax.MovieRequest(login.Token, string(c.movie_id))
    if err != nil {
       return err
    }
@@ -182,14 +181,14 @@ func (c *client) do_search() error {
    return nil
 }
 
-func (c *client) do_show_season() error {
+func (c *client) do_show_id_season() error {
    var login hboMax.Login
    err := maya.CacheDecode(&login)
    if err != nil {
       return err
    }
    results, err := hboMax.SeasonRequest(
-      login.Token, string(c.show), int(c.season),
+      login.Token, string(c.show_id), int(c.season),
    )
    if err != nil {
       return err

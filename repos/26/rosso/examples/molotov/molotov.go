@@ -9,19 +9,19 @@ import (
 
 func main() {
    log.SetFlags(log.Ltime)
-   err := new(client).do()
-   if err != nil {
+   if err := new(client).do(); err != nil {
       log.Fatal(err)
    }
 }
 
 type client struct {
+   settings maya.FlagBool
    Widevine maya.FlagString
-   asset_id maya.FlagString
-   code     maya.FlagString
-   dash_id  maya.FlagString
    username maya.FlagString
    password maya.FlagString
+   code     maya.FlagString
+   asset_id maya.FlagString
+   dash_id  maya.FlagString
 }
 
 func (*client) Cache() string {
@@ -29,12 +29,8 @@ func (*client) Cache() string {
 }
 
 func (c *client) do() error {
-   if err := maya.CacheDecode(c); err != nil {
-      if !os.IsNotExist(err) {
-         return err
-      }
-   }
    flags := maya.FlagSet{
+      {Name: "settings", Value: &c.settings},
       {Name: "widevine-folder", Value: &c.Widevine},
       {Name: "username", Value: &c.username, Needs: []string{"password"}},
       {Name: "password", Value: &c.password, Needs: []string{"username"}},
@@ -44,6 +40,9 @@ func (c *client) do() error {
    }
    if err := flags.Parse(os.Args[1:]); err != nil {
       return err
+   }
+   if c.settings {
+      return maya.CachePrint(c)
    }
    if flags.IsSet(&c.Widevine) {
       return maya.CacheEncode(c)
@@ -120,7 +119,7 @@ func (c *client) do_username_password() error {
       return err
    }
    if signin.Token != "" {
-      log.Printf("MFA required (%s): run with -code <emailed code>", signin.Type)
+      log.Printf("MFA required (%v): run with -code <emailed code>", signin.Type)
    }
    return nil
 }

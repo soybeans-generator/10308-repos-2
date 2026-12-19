@@ -10,13 +10,13 @@ import (
 
 func main() {
    log.SetFlags(log.Ltime)
-   err := new(client).do()
-   if err != nil {
+   if err := new(client).do(); err != nil {
       log.Fatal(err)
    }
 }
 
 type client struct {
+   settings           maya.FlagBool
    DeviceTypeId       maya.FlagString
    PlayReady          maya.FlagString
    TitleId            maya.FlagString
@@ -34,17 +34,12 @@ func (*client) Cache() string {
 }
 
 func (c *client) do() error {
-   if err := maya.CacheDecode(c); err != nil {
-      if !os.IsNotExist(err) {
-         return err
-      }
-   }
-
    c.bitrate_adaptation = "CVBR"
    c.dynamic_range = "None"
    c.video_codec = "H264"
 
    flags := maya.FlagSet{
+      {Name: "settings", Value: &c.settings},
       {Name: "device-type-id", Value: &c.DeviceTypeId},
       {Name: "playReady-folder", Value: &c.PlayReady},
       {Name: "initiate-login", Value: &c.initiate_login},
@@ -75,6 +70,8 @@ func (c *client) do() error {
       return err
    }
    switch {
+   case bool(c.settings):
+      return maya.CachePrint(c)
    case flags.IsSet(&c.DeviceTypeId):
       return maya.CacheEncode(c)
    case flags.IsSet(&c.PlayReady):

@@ -9,13 +9,13 @@ import (
 
 func main() {
    log.SetFlags(log.Ltime)
-   err := new(client).do()
-   if err != nil {
+   if err := new(client).do(); err != nil {
       log.Fatal(err)
    }
 }
 
 type client struct {
+   settings maya.FlagBool
    Widevine maya.FlagString
    address  maya.FlagString
    dash_id  maya.FlagString
@@ -26,12 +26,8 @@ func (*client) Cache() string {
 }
 
 func (c *client) do() error {
-   if err := maya.CacheDecode(c); err != nil {
-      if !os.IsNotExist(err) {
-         return err
-      }
-   }
    flags := maya.FlagSet{
+      {Name: "settings", Value: &c.settings},
       {Name: "widevine-folder", Value: &c.Widevine},
       {Name: "address", Value: &c.address},
       {Name: "dash-id", Value: &c.dash_id},
@@ -40,6 +36,8 @@ func (c *client) do() error {
       return err
    }
    switch {
+   case bool(c.settings):
+      return maya.CachePrint(c)
    case flags.IsSet(&c.Widevine):
       return maya.CacheEncode(c)
    case c.address != "":
@@ -72,8 +70,7 @@ func (c *client) do_address() error {
 
 func (c *client) do_dash_id() error {
    var manifest maya.Manifest
-   err := maya.CacheDecode(&manifest)
-   if err != nil {
+   if err := maya.CacheDecode(&manifest, c); err != nil {
       return err
    }
    return manifest.DashDownload(string(c.dash_id), &maya.Options{

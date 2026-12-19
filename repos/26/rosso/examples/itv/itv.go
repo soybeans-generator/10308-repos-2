@@ -10,17 +10,17 @@ import (
 
 func main() {
    log.SetFlags(log.Ltime)
-   err := new(client).do()
-   if err != nil {
+   if err := new(client).do(); err != nil {
       log.Fatal(err)
    }
 }
 
 type client struct {
+   settings maya.FlagBool
    Widevine maya.FlagString
    address  maya.FlagString
-   dash_id  maya.FlagString
    playlist maya.FlagString
+   dash_id  maya.FlagString
 }
 
 func (*client) Cache() string {
@@ -28,12 +28,8 @@ func (*client) Cache() string {
 }
 
 func (c *client) do() error {
-   if err := maya.CacheDecode(c); err != nil {
-      if !os.IsNotExist(err) {
-         return err
-      }
-   }
    flags := maya.FlagSet{
+      {Name: "settings", Value: &c.settings},
       {Name: "widevine-folder", Value: &c.Widevine},
       {Name: "address", Value: &c.address},
       {Name: "playlist", Value: &c.playlist},
@@ -42,16 +38,16 @@ func (c *client) do() error {
    if err := flags.Parse(os.Args[1:]); err != nil {
       return err
    }
-   if flags.IsSet(&c.Widevine) {
+   switch {
+   case bool(c.settings):
+      return maya.CachePrint(c)
+   case flags.IsSet(&c.Widevine):
       return maya.CacheEncode(c)
-   }
-   if c.address != "" {
+   case c.address != "":
       return c.do_address()
-   }
-   if c.playlist != "" {
+   case c.playlist != "":
       return c.do_playlist()
-   }
-   if c.dash_id != "" {
+   case c.dash_id != "":
       return c.do_dash_id()
    }
    return flags.Usage(os.Stderr, "itv")

@@ -9,17 +9,16 @@ import (
 
 func main() {
    log.SetFlags(log.Ltime)
-   err := new(client).do()
-   if err != nil {
+   if err := new(client).do(); err != nil {
       log.Fatal(err)
    }
 }
 
 type client struct {
-   address  maya.FlagString
-   dash_id  maya.FlagString
    email    maya.FlagString
    password maya.FlagString
+   address  maya.FlagString
+   dash_id  maya.FlagString
 }
 
 func (c *client) do() error {

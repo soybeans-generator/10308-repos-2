@@ -130,8 +130,8 @@ type TokenSet struct {
    ExpiresIn    int    `json:"expires_in"`
    TokenType    string `json:"token_type"`
 
-   Error            string `json:"error,omitempty"`
-   ErrorDescription string `json:"error_description,omitempty"`
+   Error            string `json:"error"`
+   ErrorDescription string `json:"error_description"`
 }
 
 // RequestRefresh performs a single POST https://login.criterion.com/oauth/token
