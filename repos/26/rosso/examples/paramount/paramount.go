@@ -17,12 +17,12 @@ func main() {
 type client struct {
    settings  maya.FlagBool
    App       maya.FlagString
-   ContentId maya.FlagString
    PlayReady maya.FlagString
-   cookie    maya.FlagBool
-   dash_id   maya.FlagString
-   password  maya.FlagString
    username  maya.FlagString
+   password  maya.FlagString
+   ContentId maya.FlagString
+   dash_id   maya.FlagString
+   cookie    maya.FlagBool
 }
 
 func (*client) Cache() string {

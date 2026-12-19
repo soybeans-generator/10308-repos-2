@@ -15,10 +15,10 @@ func main() {
 }
 
 type client struct {
+   username maya.FlagString
+   password maya.FlagString
    browse   maya.FlagString
    hls_id   maya.FlagInt
-   password maya.FlagString
-   username maya.FlagString
 }
 
 func (c *client) do() error {
