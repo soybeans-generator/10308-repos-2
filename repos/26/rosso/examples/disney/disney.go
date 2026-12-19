@@ -8,6 +8,19 @@ import (
    "os"
 )
 
+func do_refresh() error {
+   var token disney.Token
+   err := maya.CacheDecode(&token)
+   if err != nil {
+      return err
+   }
+   err = token.Refresh()
+   if err != nil {
+      return err
+   }
+   return maya.CacheEncode(&token)
+}
+
 func main() {
    log.SetFlags(log.Ltime)
    if err := new(client).do(); err != nil {
@@ -60,7 +73,7 @@ func (c *client) do() error {
    case c.profile_id != "":
       return c.do_profile_id()
    case bool(c.refresh):
-      return c.do_refresh()
+      return do_refresh()
    case c.address != "":
       return c.do_address()
    case c.season != "":
@@ -108,7 +121,7 @@ func (c *client) do_hls_id() error {
       manifest maya.Manifest
       token    disney.Token
    )
-   err := maya.CacheDecode(&manifest, &token)
+   err := maya.CacheDecode(c, &manifest, &token)
    if err != nil {
       return err
    }
@@ -138,7 +151,7 @@ func (c *client) do_media() error {
 
 func (c *client) do_passcode() error {
    var token disney.Token
-   err := maya.CacheDecode(&token)
+   err := maya.CacheDecode(c, &token)
    if err != nil {
       return err
    }
@@ -166,19 +179,6 @@ func (c *client) do_profile_id() error {
       return err
    }
    err = token.SwitchProfile(string(c.profile_id))
-   if err != nil {
-      return err
-   }
-   return maya.CacheEncode(&token)
-}
-
-func (c *client) do_refresh() error {
-   var token disney.Token
-   err := maya.CacheDecode(&token)
-   if err != nil {
-      return err
-   }
-   err = token.Refresh()
    if err != nil {
       return err
    }

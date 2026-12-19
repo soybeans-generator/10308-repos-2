@@ -60,7 +60,7 @@ func (c *client) do_dash_id() error {
       manifest maya.Manifest
       stream   amc.Stream
    )
-   if err := maya.CacheDecode(&manifest, &stream); err != nil {
+   if err := maya.CacheDecode(c, &manifest, &stream); err != nil {
       return err
    }
    if stream.DRM == nil {

@@ -8,6 +8,33 @@ import (
    "os"
 )
 
+// do_device_code is step one of the login: it asks login.criterion.com for a
+// code pair, shows it, and caches the DeviceCode so do_token can pick it up.
+func do_device_code() error {
+   code, err := criterion.RequestDeviceCode()
+   if err != nil {
+      return err
+   }
+   fmt.Fprintf(os.Stderr, "open %v\n", code.VerificationURIComplete)
+   fmt.Fprintf(os.Stderr, "or open %v and enter %v\n", code.VerificationURI, code.UserCode)
+   fmt.Fprintf(os.Stderr, "then run -token, code expires in %v seconds\n", code.ExpiresIn)
+   return maya.CacheEncode(code)
+}
+
+// do_token is step two: one POST with the cached device code, once the request
+// has been approved.
+func do_token() error {
+   var code criterion.DeviceCode
+   if err := maya.CacheDecode(&code); err != nil {
+      return err
+   }
+   token, err := criterion.RequestToken(code.DeviceCode)
+   if err != nil {
+      return err
+   }
+   return maya.CacheEncode(token)
+}
+
 func main() {
    log.SetFlags(log.Ltime)
    if err := new(client).do(); err != nil {
@@ -46,9 +73,9 @@ func (c *client) do() error {
    case flags.IsSet(&c.Widevine):
       return maya.CacheEncode(c)
    case bool(c.device_code):
-      return c.do_device_code()
+      return do_device_code()
    case bool(c.token):
-      return c.do_token()
+      return do_token()
    case c.media_id != "":
       return c.do_media_id()
    case c.dash_id != "":
@@ -62,7 +89,7 @@ func (c *client) do_dash_id() error {
       source   criterion.Source
       manifest maya.Manifest
    )
-   err := maya.CacheDecode(&source, &manifest)
+   err := maya.CacheDecode(c, &source, &manifest)
    if err != nil {
       return err
    }
@@ -71,19 +98,6 @@ func (c *client) do_dash_id() error {
       Drm:     maya.DrmWidevine,
       License: source.FetchWidevine,
    })
-}
-
-// do_device_code is step one of the login: it asks login.criterion.com for a
-// code pair, shows it, and caches the DeviceCode so do_token can pick it up.
-func (c *client) do_device_code() error {
-   code, err := criterion.RequestDeviceCode()
-   if err != nil {
-      return err
-   }
-   fmt.Fprintf(os.Stderr, "open %v\n", code.VerificationURIComplete)
-   fmt.Fprintf(os.Stderr, "or open %v and enter %v\n", code.VerificationURI, code.UserCode)
-   fmt.Fprintf(os.Stderr, "then run -token, code expires in %v seconds\n", code.ExpiresIn)
-   return maya.CacheEncode(code)
 }
 
 // do_media_id goes from a media id to a parsed manifest: refresh for a live
@@ -123,18 +137,4 @@ func (c *client) do_media_id() error {
       return err
    }
    return maya.CacheEncode(&manifest, source)
-}
-
-// do_token is step two: one POST with the cached device code, once the request
-// has been approved.
-func (c *client) do_token() error {
-   var code criterion.DeviceCode
-   if err := maya.CacheDecode(&code); err != nil {
-      return err
-   }
-   token, err := criterion.RequestToken(code.DeviceCode)
-   if err != nil {
-      return err
-   }
-   return maya.CacheEncode(token)
 }

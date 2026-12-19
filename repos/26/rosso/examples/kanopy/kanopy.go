@@ -100,7 +100,7 @@ func (c *client) do_dash_id() error {
    login := &kanopy.Login{}
    membership := &kanopy.Membership{}
    video := &kanopy.Video{}
-   err := maya.CacheDecode(login, membership, video)
+   err := maya.CacheDecode(c, login, membership, video)
    if err != nil {
       return err
    }

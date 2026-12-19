@@ -10,6 +10,34 @@ import (
    "path"
 )
 
+func do_refresh() error {
+   session := &canal.Session{}
+   err := maya.CacheDecode(session)
+   if err != nil {
+      return err
+   }
+   session, err = canal.FetchSession(session.SsoToken)
+   if err != nil {
+      return err
+   }
+   return maya.CacheEncode(session)
+}
+
+func do_subtitles() error {
+   var player canal.Player
+   err := maya.CacheDecode(&player)
+   if err != nil {
+      return err
+   }
+   for _, subtitles := range player.Subtitles {
+      err := get(subtitles.Url)
+      if err != nil {
+         return err
+      }
+   }
+   return nil
+}
+
 func get(address string) error {
    resp, err := http.Get(address)
    if err != nil {
@@ -77,7 +105,7 @@ func (c *client) do() error {
       }
    }
    if c.refresh {
-      return c.do_refresh()
+      return do_refresh()
    }
    if c.query != "" {
       return c.do_query()
@@ -89,7 +117,7 @@ func (c *client) do() error {
       return c.do_tracking()
    }
    if c.subtitles {
-      return c.do_subtitles()
+      return do_subtitles()
    }
    if c.dash_id != "" {
       return c.do_dash_id()
@@ -102,7 +130,7 @@ func (c *client) do_dash_id() error {
       manifest maya.Manifest
       player   canal.Player
    )
-   err := maya.CacheDecode(&manifest, &player)
+   err := maya.CacheDecode(c, &manifest, &player)
    if err != nil {
       return err
    }
@@ -144,34 +172,6 @@ func (c *client) do_query() error {
          fmt.Println()
       }
       fmt.Println(&asset)
-   }
-   return nil
-}
-
-func (c *client) do_refresh() error {
-   session := &canal.Session{}
-   err := maya.CacheDecode(session)
-   if err != nil {
-      return err
-   }
-   session, err = canal.FetchSession(session.SsoToken)
-   if err != nil {
-      return err
-   }
-   return maya.CacheEncode(session)
-}
-
-func (c *client) do_subtitles() error {
-   var player canal.Player
-   err := maya.CacheDecode(&player)
-   if err != nil {
-      return err
-   }
-   for _, subtitles := range player.Subtitles {
-      err := get(subtitles.Url)
-      if err != nil {
-         return err
-      }
    }
    return nil
 }
