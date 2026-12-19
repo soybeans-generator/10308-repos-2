@@ -23,7 +23,7 @@ var providerCache = make(map[string][]Provider)
 var titlesQuery string
 
 // executeGraphQL helper function
-func executeGraphQL(payload map[string]interface{}) ([]byte, error) {
+func executeGraphQL(payload map[string]any) ([]byte, error) {
    jsonData, err := json.Marshal(payload)
    if err != nil {
       return nil, err
@@ -59,9 +59,9 @@ func executeGraphQL(payload map[string]interface{}) ([]byte, error) {
 
 // fetchLocaleFromPath runs GetUrlMetadata to find the JustWatch locale (e.g. "en_US")
 func fetchLocaleFromPath(path string) (string, error) {
-   payload := map[string]interface{}{
+   payload := map[string]any{
       "operationName": "GetUrlMetadata",
-      "variables": map[string]interface{}{
+      "variables": map[string]any{
          "fullPath": path,
          "site":     "www",
       },
@@ -93,11 +93,11 @@ func fetchLocaleFromPath(path string) (string, error) {
 
 // fetchTotalCount runs the GetProviderTop10TitlesFallback query to get the catalog size
 func fetchTotalCount(pkg, country string) (int, error) {
-   variables := map[string]interface{}{
+   variables := map[string]any{
       "country":             country,
       "first":               0,
       "popularTitlesSortBy": "TRENDING",
-      "popularTitlesFilter": map[string]interface{}{
+      "popularTitlesFilter": map[string]any{
          "packages": []string{pkg},
          "tomatoMeter": map[string]int{
             "min": TomatoMeterMin,
@@ -105,7 +105,7 @@ func fetchTotalCount(pkg, country string) (int, error) {
       },
    }
 
-   payload := map[string]interface{}{
+   payload := map[string]any{
       "operationName": "GetProviderTop10TitlesFallback",
       "variables":     variables,
       "query":         titlesQuery,

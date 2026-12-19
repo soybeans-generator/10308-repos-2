@@ -232,7 +232,7 @@ func reorder(filename string, src []byte) ([]byte, error) {
    // would leave every test declaration unranked. Parsing the same bytes under a
    // plain .go name restores real doc order; byte offsets are unaffected.
    docName := filename
-   if base := strings.TrimSuffix(filename, "_test.go"); base != filename {
+   if base, ok := strings.CutSuffix(filename, "_test.go"); ok {
       docName = base + ".go"
    }
 
