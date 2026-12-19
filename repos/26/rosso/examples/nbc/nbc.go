@@ -38,7 +38,7 @@ func (s *settings) do() error {
    }
    switch {
    case bool(s.settings):
-      return s.do_settings()
+      return maya.CachePrint(s)
    case flags.IsSet(&s.Widevine):
       return maya.CacheEncode(s)
    case s.address != "":
@@ -79,13 +79,4 @@ func (s *settings) do_dash_id() error {
       Drm:     maya.DrmWidevine,
       License: nbc.FetchWidevine,
    })
-}
-
-func (s *settings) do_settings() error {
-   data, err := maya.CacheRead(s)
-   if err != nil {
-      return err
-   }
-   os.Stdout.Write(data)
-   return nil
 }
