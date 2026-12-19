@@ -42,7 +42,7 @@ func ParseChain(data []byte) (*Chain, error) {
    c.Header.Certs = certCount
    c.Certificates = make([]Certificate, certCount)
 
-   for index := uint32(0); index < certCount; index++ {
+   for index := range certCount {
       var cert Certificate
       bytesRead, err := cert.decode(data)
       if err != nil {

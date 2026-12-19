@@ -74,7 +74,7 @@ func dmLoadFail(f string, a ...any) {
 // collapses whatever this key derives.
 func dmPrv(family int) []byte {
    var p [0x41]byte
-   for i := 0; i < 0x40; i++ {
+   for i := range 0x40 {
       p[i] = byte(i*37 + 0x5A)
    }
    p[0x40] = byte(family)
@@ -139,7 +139,7 @@ func dmWorker(desc uint32, fams []int, sets []uint32) {
          orig := diReadMem(base+uintptr(srva), dmCLEN)
          seen := map[string]bool{}
          ok := true
-         for mm := 0; mm < 16; mm++ {
+         for mm := range 16 {
             if err := force(srva, byte(mm)); err != nil {
                dmLoadFail("%v", err)
                return
@@ -179,7 +179,7 @@ func dmWorker(desc uint32, fams []int, sets []uint32) {
       // Forced nibble outer, licence inner: one protection flip per forced value instead
       // of one per call.
       orig := diReadMem(base+uintptr(srva), dmCLEN)
-      for mm := 0; mm < 16; mm++ {
+      for mm := range 16 {
          if err := force(srva, byte(mm)); err != nil {
             dmLoadFail("%v", err)
             return

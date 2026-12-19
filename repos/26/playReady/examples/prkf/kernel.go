@@ -225,9 +225,9 @@ func wbVEH(base uintptr) bool {
 type dllProfile struct {
    DLLSHA256   string                    `json:"dll_sha256"`
    SizeOfImage uint32                    `json:"size_of_image"`
-   Census      *profileCensus            `json:"census,omitempty"`
-   Map         map[string]*profileMap    `json:"map,omitempty"`
-   Stages      map[string]*profileStages `json:"stages,omitempty"`
+   Census      *profileCensus            `json:"census"`
+   Map         map[string]*profileMap    `json:"map"`
+   Stages      map[string]*profileStages `json:"stages"`
 }
 
 // pfLoad returns the profile for sha, or an empty one when the file is missing, unreadable, or

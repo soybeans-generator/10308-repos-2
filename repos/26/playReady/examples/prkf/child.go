@@ -161,18 +161,18 @@ func isHex32(s string) bool { return len(s) == 0x40 && isHex(s) }
 //   k=loadfail  any    e why the module could not be patched
 //   k=end       any    last row; its absence means the child died in native code
 //
-// omitempty is kept, but note that v2's omitempty no longer omits a zero NUMBER: a row now
-// always carries "d":0/"f":0/"i":0/"h":0 where v1 left them out. Every reader treats an
-// absent field as zero, so the protocol is unchanged; use omitzero for the old sparse lines.
+// No omitempty: v2's omitempty did not omit zero numbers anyway, and every reader decodes
+// into a struct where absent and zero/null are the same. omitzero is not a substitute:
+// 0 is a valid family, index and half.
 type childRow struct {
    Kind string   `json:"k"`
-   Desc uint32   `json:"d,omitempty"`
-   Fam  int      `json:"f,omitempty"`
-   Idx  int      `json:"i,omitempty"`
-   Half int      `json:"h,omitempty"`
-   Buf  []string `json:"b,omitempty"`
-   St   []string `json:"s,omitempty"`
-   Msg  string   `json:"e,omitempty"`
+   Desc uint32   `json:"d"`
+   Fam  int      `json:"f"`
+   Idx  int      `json:"i"`
+   Half int      `json:"h"`
+   Buf  []string `json:"b"`
+   St   []string `json:"s"`
+   Msg  string   `json:"e"`
 }
 
 // readRows parses a child's stdout. The encoder emits one object per line with no indentation,
@@ -222,12 +222,12 @@ func (r childRow) log() string {
 // and the single consumer descRVA for "sweep". Obfs is a single "" for "p1", where the empty
 // value selects the phase-1 argument shape, and the full list for "p2".
 type childSpec struct {
-   Mode  string   `json:"mode"`            // probe | sweep | p1 | p2
-   Descs []uint32 `json:"descs,omitempty"` // probe, p1, p2; sweep uses the one element
-   Fams  []int    `json:"fams,omitempty"`  // sweep
-   Sets  []uint32 `json:"sets,omitempty"`  // sweep
-   Obfs  []string `json:"obfs,omitempty"`  // p1, p2
-   Start int      `json:"start,omitempty"` // p2
+   Mode  string   `json:"mode"`  // probe | sweep | p1 | p2
+   Descs []uint32 `json:"descs"` // probe, p1, p2; sweep uses the one element
+   Fams  []int    `json:"fams"`  // sweep
+   Sets  []uint32 `json:"sets"`  // sweep
+   Obfs  []string `json:"obfs"`  // p1, p2
+   Start int      `json:"start"` // p2
 }
 
 // ------------------------------------------------------------ spawn helpers

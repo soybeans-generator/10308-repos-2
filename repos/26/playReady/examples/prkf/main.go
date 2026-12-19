@@ -363,7 +363,7 @@ func parseChain(buf []byte, base int) (*chain, bool) {
    end := base + int(totalLength)
    off := base + chaiHdr
 
-   for n := uint32(0); n < certCount; n++ {
+   for range certCount {
       if off+certHdr > end || !bytes.Equal(buf[off:off+4], []byte("CERT")) {
          return nil, false
       }
