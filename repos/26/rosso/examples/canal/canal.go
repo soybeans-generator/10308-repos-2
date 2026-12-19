@@ -27,22 +27,22 @@ func get(address string) error {
 
 func main() {
    log.SetFlags(log.Ltime)
-   err := new(client).do()
-   if err != nil {
+   if err := new(client).do(); err != nil {
       log.Fatal(err)
    }
 }
 
 type client struct {
+   settings  maya.FlagBool
    Widevine  maya.FlagString
-   dash_id   maya.FlagString
    email     maya.FlagString
    password  maya.FlagString
-   query     maya.FlagString
    refresh   maya.FlagBool
+   query     maya.FlagString
+   tracking  maya.FlagString
    season    maya.FlagInt
    subtitles maya.FlagBool
-   tracking  maya.FlagString
+   dash_id   maya.FlagString
 }
 
 func (*client) Cache() string {
@@ -50,12 +50,8 @@ func (*client) Cache() string {
 }
 
 func (c *client) do() error {
-   if err := maya.CacheDecode(c); err != nil {
-      if !os.IsNotExist(err) {
-         return err
-      }
-   }
    flags := maya.FlagSet{
+      {Name: "settings", Value: &c.settings},
       {Name: "widevine-folder", Value: &c.Widevine},
       {Name: "email", Value: &c.email, Needs: []string{"password"}},
       {Name: "password", Value: &c.password, Needs: []string{"email"}},
@@ -68,6 +64,9 @@ func (c *client) do() error {
    }
    if err := flags.Parse(os.Args[1:]); err != nil {
       return err
+   }
+   if c.settings {
+      return maya.CachePrint(c)
    }
    if flags.IsSet(&c.Widevine) {
       return maya.CacheEncode(c)
