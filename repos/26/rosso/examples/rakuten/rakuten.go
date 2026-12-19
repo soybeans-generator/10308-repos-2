@@ -10,58 +10,58 @@ import (
 
 func main() {
    log.SetFlags(log.Ltime)
-   err := new(settings).do()
+   err := new(client).do()
    if err != nil {
       log.Fatal(err)
    }
 }
 
-type settings struct {
-   settings  maya.FlagBool
-   PlayReady maya.FlagString
-   address   maya.FlagString
-   audio     maya.FlagString
-   dash_id   maya.FlagString
-   episode   maya.FlagString
-   season    maya.FlagString
+type client struct {
+   settings       maya.FlagBool
+   PlayReady      maya.FlagString
+   address        maya.FlagString
+   season_id      maya.FlagString
+   audio_language maya.FlagString
+   episode_id     maya.FlagString
+   dash_id        maya.FlagString
 }
 
-func (*settings) Cache() string {
-   return "rosso/examples/rakuten/settings"
+func (*client) Cache() string {
+   return "rosso/examples/rakuten/client"
 }
 
-func (s *settings) do() error {
+func (c *client) do() error {
    flags := maya.FlagSet{
-      {Name: "settings", Value: &s.settings},
-      {Name: "playReady-folder", Value: &s.PlayReady},
-      {Name: "address", Value: &s.address},
-      {Name: "season-id", Value: &s.season},
-      {Name: "audio-language", Value: &s.audio},
-      {Name: "episode-id", Value: &s.episode, Needs: []string{"audio-language"}},
-      {Name: "dash-id", Value: &s.dash_id},
+      {Name: "settings", Value: &c.settings},
+      {Name: "playReady-folder", Value: &c.PlayReady},
+      {Name: "address", Value: &c.address},
+      {Name: "season-id", Value: &c.season_id},
+      {Name: "audio-language", Value: &c.audio_language},
+      {Name: "episode-id", Value: &c.episode_id, Needs: []string{"audio-language"}},
+      {Name: "dash-id", Value: &c.dash_id},
    }
    if err := flags.Parse(os.Args[1:]); err != nil {
       return err
    }
    switch {
-   case bool(s.settings):
-      return maya.CachePrint(s)
-   case flags.IsSet(&s.PlayReady):
-      return maya.CacheEncode(s)
-   case s.address != "":
-      return s.do_address()
-   case s.season != "":
-      return s.do_season()
-   case s.audio != "":
-      return s.do_audio()
-   case s.dash_id != "":
-      return s.do_dash_id()
+   case bool(c.settings):
+      return maya.CachePrint(c)
+   case flags.IsSet(&c.PlayReady):
+      return maya.CacheEncode(c)
+   case c.address != "":
+      return c.do_address()
+   case c.season_id != "":
+      return c.do_season_id()
+   case c.audio_language != "":
+      return c.do_audio_language()
+   case c.dash_id != "":
+      return c.do_dash_id()
    }
    return flags.Usage(os.Stderr, "rakuten")
 }
 
-func (s *settings) do_address() error {
-   address, err := rakuten.ParseAddress(string(s.address))
+func (c *client) do_address() error {
+   address, err := rakuten.ParseAddress(string(c.address))
    if err != nil {
       return err
    }
@@ -90,7 +90,7 @@ func (s *settings) do_address() error {
    return maya.CacheEncode(address, start)
 }
 
-func (s *settings) do_audio() error {
+func (c *client) do_audio_language() error {
    var (
       address     rakuten.Address
       start       rakuten.Start
@@ -103,11 +103,11 @@ func (s *settings) do_audio() error {
    switch {
    case address.IsMovie():
       stream_info, err = rakuten.FetchMovieStreaming(
-         address.ContentId, start.Profile.Classification, string(s.audio),
+         address.ContentId, start.Profile.Classification, string(c.audio_language),
       )
    case address.IsTvShow():
       stream_info, err = rakuten.FetchEpisodeStreaming(
-         string(s.episode), start.Profile.Classification, string(s.audio),
+         string(c.episode_id), start.Profile.Classification, string(c.audio_language),
       )
    }
    if err != nil {
@@ -120,7 +120,7 @@ func (s *settings) do_audio() error {
    return maya.CacheEncode(&manifest, stream_info)
 }
 
-func (s *settings) do_dash_id() error {
+func (c *client) do_dash_id() error {
    var (
       manifest    maya.Manifest
       stream_info rakuten.StreamInfo
@@ -129,21 +129,21 @@ func (s *settings) do_dash_id() error {
    if err != nil {
       return err
    }
-   return manifest.DashDownload(string(s.dash_id), &maya.Options{
-      Device:  string(s.PlayReady),
+   return manifest.DashDownload(string(c.dash_id), &maya.Options{
+      Device:  string(c.PlayReady),
       Drm:     maya.DrmPlayReady,
       License: stream_info.FetchLicense,
    })
 }
 
-func (s *settings) do_season() error {
+func (c *client) do_season_id() error {
    var start rakuten.Start
    err := maya.CacheDecode(&start)
    if err != nil {
       return err
    }
    season, err := rakuten.FetchSeason(
-      string(s.season), start.Profile.Classification, start.Market,
+      string(c.season_id), start.Profile.Classification, start.Market,
    )
    if err != nil {
       return err
