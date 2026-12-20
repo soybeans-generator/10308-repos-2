@@ -8,6 +8,19 @@ import (
    "os"
 )
 
+func do_login() error {
+   var st hboMax.Cookie
+   err := maya.CacheDecode(&st)
+   if err != nil {
+      return err
+   }
+   login, err := st.LoginRequest()
+   if err != nil {
+      return err
+   }
+   return maya.CacheEncode(login)
+}
+
 func main() {
    log.SetFlags(log.Ltime)
    if err := new(client).do(); err != nil {
@@ -58,7 +71,7 @@ func (c *client) do() error {
       return c.do_initiate()
    }
    if c.login {
-      return c.do_login()
+      return do_login()
    }
    if c.search != "" {
       return c.do_search()
@@ -85,7 +98,7 @@ func (c *client) do_dash_id() error {
       manifest maya.Manifest
       playback hboMax.Playback
    )
-   err := maya.CacheDecode(&manifest, &playback)
+   err := maya.CacheDecode(c, &manifest, &playback)
    if err != nil {
       return err
    }
@@ -124,19 +137,6 @@ func (c *client) do_initiate() error {
    }
    fmt.Println(initiate)
    return maya.CacheEncode(st)
-}
-
-func (c *client) do_login() error {
-   var st hboMax.Cookie
-   err := maya.CacheDecode(&st)
-   if err != nil {
-      return err
-   }
-   login, err := st.LoginRequest()
-   if err != nil {
-      return err
-   }
-   return maya.CacheEncode(login)
 }
 
 func (c *client) do_movie_id() error {

@@ -92,7 +92,7 @@ func (c *client) do_dash_id() error {
       manifest maya.Manifest
       playback draken.Playback
    )
-   if err := maya.CacheDecode(&login, &manifest, &playback); err != nil {
+   if err := maya.CacheDecode(c, &login, &manifest, &playback); err != nil {
       return err
    }
    license := func(data []byte) ([]byte, error) {

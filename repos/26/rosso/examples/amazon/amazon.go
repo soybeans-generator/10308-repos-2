@@ -92,7 +92,7 @@ func (c *client) do() error {
 
 func (c *client) do_complete_login() error {
    var code_pair amazon.CodePair
-   err := maya.CacheDecode(&code_pair)
+   err := maya.CacheDecode(c, &code_pair)
    if err != nil {
       return err
    }
@@ -111,7 +111,7 @@ func (c *client) do_dash_id() error {
       manifest    maya.Manifest
       metadata    amazon.PlaybackExperienceMetadata
    )
-   err := maya.CacheDecode(&actor_token, &manifest, &metadata)
+   err := maya.CacheDecode(&actor_token, c, &manifest, &metadata)
    if err != nil {
       return err
    }
@@ -132,6 +132,10 @@ func (c *client) do_dash_id() error {
 }
 
 func (c *client) do_initiate_login() error {
+   err := maya.CacheDecode(c)
+   if err != nil {
+      return err
+   }
    codes, err := amazon.CreateCodePair(string(c.DeviceTypeId))
    if err != nil {
       return fmt.Errorf("failed to create code pair: %v", err)
@@ -142,7 +146,7 @@ func (c *client) do_initiate_login() error {
 
 func (c *client) do_playback() error {
    var token_pair amazon.TokenPair
-   err := maya.CacheDecode(&token_pair)
+   err := maya.CacheDecode(c, &token_pair)
    if err != nil {
       return err
    }
@@ -202,6 +206,10 @@ func (c *client) do_playback() error {
 }
 
 func (c *client) do_title_id() error {
+   err := maya.CacheDecode(c)
+   if err != nil {
+      return err
+   }
    resource, err := amazon.GetItemDetails(
       nil, string(c.TitleId), string(c.DeviceTypeId),
    )

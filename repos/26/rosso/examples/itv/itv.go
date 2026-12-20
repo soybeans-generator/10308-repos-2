@@ -74,7 +74,7 @@ func (c *client) do_dash_id() error {
       manifest   maya.Manifest
       media_file itv.MediaFile
    )
-   err := maya.CacheDecode(&manifest, &media_file)
+   err := maya.CacheDecode(c, &manifest, &media_file)
    if err != nil {
       return err
    }

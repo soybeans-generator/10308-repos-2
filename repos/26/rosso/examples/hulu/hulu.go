@@ -91,7 +91,7 @@ func (c *client) do_dash_id() error {
       manifest maya.Manifest
       playlist hulu.Playlist
    )
-   err := maya.CacheDecode(&manifest, &playlist)
+   err := maya.CacheDecode(c, &manifest, &playlist)
    if err != nil {
       return err
    }

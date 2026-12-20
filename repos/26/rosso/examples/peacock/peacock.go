@@ -26,69 +26,68 @@ func do_token() error {
 
 func main() {
    log.SetFlags(log.Ltime)
-   err := new(settings).do()
-   if err != nil {
+   if err := new(client).do(); err != nil {
       log.Fatal(err)
    }
 }
 
-type settings struct {
+type client struct {
    settings maya.FlagBool
    Widevine maya.FlagString
-   address  maya.FlagString
-   dash_id  maya.FlagString
    email    maya.FlagString
    password maya.FlagString
    token    maya.FlagBool
+   address  maya.FlagString
+   dash_id  maya.FlagString
 }
 
-func (*settings) Cache() string {
-   return "rosso/examples/peacock/settings"
+func (*client) Cache() string {
+   return "rosso/examples/peacock/client"
 }
 
-func (s *settings) do() error {
+func (c *client) do() error {
    flags := maya.FlagSet{
-      {Name: "settings", Value: &s.settings},
-      {Name: "widevine-folder", Value: &s.Widevine},
-      {Name: "email", Value: &s.email, Needs: []string{"password"}},
-      {Name: "password", Value: &s.password, Needs: []string{"email"}},
-      {Name: "token", Value: &s.token},
-      {Name: "address", Value: &s.address},
-      {Name: "dash-id", Value: &s.dash_id},
+      {Name: "settings", Value: &c.settings},
+      {Name: "widevine-folder", Value: &c.Widevine},
+      {Name: "email", Value: &c.email, Needs: []string{"password"}},
+      {Name: "password", Value: &c.password, Needs: []string{"email"}},
+      {Name: "token", Value: &c.token},
+      {Name: "address", Value: &c.address},
+      {Name: "dash-id", Value: &c.dash_id},
    }
    if err := flags.Parse(os.Args[1:]); err != nil {
       return err
    }
-   if bool(s.settings) {
-      return maya.CachePrint(s)
+   if bool(c.settings) {
+      return maya.CachePrint(c)
    }
-   if flags.IsSet(&s.Widevine) {
-      return maya.CacheEncode(s)
+   if flags.IsSet(&c.Widevine) {
+      return maya.CacheEncode(c)
    }
-   if s.email != "" {
-      if s.password != "" {
-         return s.do_email_password()
+   if c.email != "" {
+      if c.password != "" {
+         return c.do_email_password()
       }
    }
-   if flags.IsSet(&s.token) {
+   if flags.IsSet(&c.token) {
       return do_token()
    }
-   if s.address != "" {
-      return s.do_address()
+   if c.address != "" {
+      return c.do_address()
    }
-   if s.dash_id != "" {
-      return s.do_dash_id()
+   if c.dash_id != "" {
+      return c.do_dash_id()
    }
    return flags.Usage(os.Stderr, "peacock")
 }
 
-func (s *settings) do_address() error {
+func (c *client) do_address() error {
    var token peacock.TokenResponse
    err := maya.CacheDecode(&token)
    if err != nil {
       return err
    }
-   contentID := path.Base(string(s.address))
+   contentID := path.Base(string(c.address))
    playout, err := peacock.PlayoutVod(&token, contentID, "WIDEVINE")
    if err != nil {
       return err
@@ -104,25 +103,25 @@ func (s *settings) do_address() error {
    return maya.CacheEncode(&manifest, playout)
 }
 
-func (s *settings) do_dash_id() error {
+func (c *client) do_dash_id() error {
    var (
       manifest maya.Manifest
       playout  peacock.PlayoutVodResponse
    )
-   if err := maya.CacheDecode(&manifest, &playout, s); err != nil {
+   if err := maya.CacheDecode(&manifest, &playout, c); err != nil {
       return err
    }
-   return manifest.DashDownload(string(s.dash_id), &maya.Options{
-      Device:  string(s.Widevine),
+   return manifest.DashDownload(string(c.dash_id), &maya.Options{
+      Device:  string(c.Widevine),
       Drm:     maya.DrmWidevine,
       License: playout.AcquireLicense,
    })
 }
 
-func (s *settings) do_email_password() error {
+func (c *client) do_email_password() error {
    signIn, cookie, err := peacock.SignIn(&peacock.SignInParams{
-      UserIdentifier: string(s.email),
-      Password:       string(s.password),
+      UserIdentifier: string(c.email),
+      Password:       string(c.password),
       RememberMe:     true,
    })
    if err != nil {

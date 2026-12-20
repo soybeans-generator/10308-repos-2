@@ -102,7 +102,7 @@ func (c *client) do_dash_id() error {
       playback      crave.Playback
       profile_token crave.ProfileToken
    )
-   err := maya.CacheDecode(&manifest, &playback, &profile_token)
+   err := maya.CacheDecode(c, &manifest, &playback, &profile_token)
    if err != nil {
       return err
    }

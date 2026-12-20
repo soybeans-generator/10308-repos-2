@@ -53,7 +53,7 @@ func (c *client) do() error {
       }
    }
    if c.code != "" {
-      return c.do_mfa()
+      return c.do_code()
    }
    if c.asset_id != "" {
       return c.do_asset_id()
@@ -81,23 +81,7 @@ func (c *client) do_asset_id() error {
    return maya.CacheEncode(asset, &manifest)
 }
 
-func (c *client) do_dash_id() error {
-   var (
-      asset    molotov.AssetResponse
-      manifest maya.Manifest
-   )
-   err := maya.CacheDecode(&asset, &manifest)
-   if err != nil {
-      return err
-   }
-   return manifest.DashDownload(string(c.dash_id), &maya.Options{
-      Device:  string(c.Widevine),
-      Drm:     maya.DrmWidevine,
-      License: asset.GetLicense,
-   })
-}
-
-func (c *client) do_mfa() error {
+func (c *client) do_code() error {
    var signin molotov.SigninResponse
    err := maya.CacheDecode(&signin)
    if err != nil {
@@ -108,6 +92,22 @@ func (c *client) do_mfa() error {
       return err
    }
    return maya.CacheEncode(signin2)
+}
+
+func (c *client) do_dash_id() error {
+   var (
+      asset    molotov.AssetResponse
+      manifest maya.Manifest
+   )
+   err := maya.CacheDecode(&asset, c, &manifest)
+   if err != nil {
+      return err
+   }
+   return manifest.DashDownload(string(c.dash_id), &maya.Options{
+      Device:  string(c.Widevine),
+      Drm:     maya.DrmWidevine,
+      License: asset.GetLicense,
+   })
 }
 
 func (c *client) do_username_password() error {
