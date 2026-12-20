@@ -48,7 +48,7 @@ func (c *client) do() error {
    switch {
    case bool(c.settings):
       return maya.CachePrint(c)
-   case flags.IsSet(&c.PlayReady):
+   case c.PlayReady != "":
       return maya.CacheEncode(c)
    case bool(c.activation):
       return c.do_activation()

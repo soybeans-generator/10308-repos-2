@@ -96,7 +96,7 @@ func (c *client) do() error {
    if c.settings {
       return maya.CachePrint(c)
    }
-   if flags.IsSet(&c.Widevine) {
+   if c.Widevine != "" {
       return maya.CacheEncode(c)
    }
    if c.email != "" {

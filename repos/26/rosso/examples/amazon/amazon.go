@@ -72,15 +72,15 @@ func (c *client) do() error {
    switch {
    case bool(c.settings):
       return maya.CachePrint(c)
-   case flags.IsSet(&c.DeviceTypeId):
+   case c.DeviceTypeId != "":
       return maya.CacheEncode(c)
-   case flags.IsSet(&c.PlayReady):
+   case c.PlayReady != "":
       return maya.CacheEncode(c)
    case bool(c.initiate_login):
       return c.do_initiate_login()
    case bool(c.complete_login):
       return c.do_complete_login()
-   case flags.IsSet(&c.TitleId):
+   case c.TitleId != "":
       return c.do_title_id()
    case bool(c.playback):
       return c.do_playback()

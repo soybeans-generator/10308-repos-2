@@ -7,6 +7,14 @@ import (
    "os"
 )
 
+var manifest = maya.Cache[maya.Manifest]{
+   Name: "rosso/examples/nbc/manifest",
+}
+
+var widevine_folder = maya.Cache[maya.FlagString]{
+   Name: "rosso/examples/nbc/widevine-folder",
+}
+
 func main() {
    log.SetFlags(log.Ltime)
    if err := new(client).do(); err != nil {
@@ -15,34 +23,29 @@ func main() {
 }
 
 type client struct {
-   settings maya.FlagBool
-   Widevine maya.FlagString
-   address  maya.FlagString
-   dash_id  maya.FlagString
-}
-
-func (*client) Cache() string {
-   return "rosso/examples/nbc/client"
+   address maya.FlagString
+   dash_id maya.FlagString
 }
 
 func (c *client) do() error {
    flags := maya.FlagSet{
-      {Name: "settings", Value: &c.settings},
-      {Name: "widevine-folder", Value: &c.Widevine},
+      {Name: "widevine-folder", Value: &widevine_folder.Value},
       {Name: "address", Value: &c.address},
       {Name: "dash-id", Value: &c.dash_id},
    }
    if err := flags.Parse(os.Args[1:]); err != nil {
       return err
    }
-   switch {
-   case bool(c.settings):
-      return maya.CachePrint(c)
-   case flags.IsSet(&c.Widevine):
-      return maya.CacheEncode(c)
-   case c.address != "":
+   if flags.IsSet(&widevine_folder.Value) {
+      if widevine_folder.Value != "" {
+         return widevine_folder.Write()
+      }
+      return widevine_folder.Print()
+   }
+   if c.address != "" {
       return c.do_address()
-   case c.dash_id != "":
+   }
+   if c.dash_id != "" {
       return c.do_dash_id()
    }
    return flags.Usage(os.Stderr, "nbc")
@@ -61,20 +64,22 @@ func (c *client) do_address() error {
    if err != nil {
       return err
    }
-   manifest := maya.Manifest{Url: stream.GetManifest()}
-   if err = manifest.DashList(); err != nil {
+   manifest.Value = maya.Manifest{Url: stream.GetManifest()}
+   if err = manifest.Value.DashList(); err != nil {
       return err
    }
-   return maya.CacheEncode(&manifest)
+   return manifest.Write()
 }
 
 func (c *client) do_dash_id() error {
-   var manifest maya.Manifest
-   if err := maya.CacheDecode(c, &manifest); err != nil {
+   if err := manifest.Read(); err != nil {
       return err
    }
-   return manifest.DashDownload(string(c.dash_id), &maya.Options{
-      Device:  string(c.Widevine),
+   if err := widevine_folder.Read(); err != nil {
+      return err
+   }
+   return manifest.Value.DashDownload(string(c.dash_id), &maya.Options{
+      Device:  string(widevine_folder.Value),
       Drm:     maya.DrmWidevine,
       License: nbc.FetchWidevine,
    })

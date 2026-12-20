@@ -41,7 +41,7 @@ func (c *client) do() error {
    switch {
    case bool(c.settings):
       return maya.CachePrint(c)
-   case flags.IsSet(&c.Widevine):
+   case c.Widevine != "":
       return maya.CacheEncode(c)
    case c.address != "":
       return c.do_address()
