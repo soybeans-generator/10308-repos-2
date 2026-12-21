@@ -128,7 +128,7 @@ func graphql[T any](query string, variables map[string]string) (T, error) {
 func main() {
    log.SetFlags(log.Ltime)
    if err := run(); err != nil {
-      log.Fatal(err)
+      log.Print(err)
    }
 }
 
