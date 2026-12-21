@@ -78,6 +78,13 @@ func licenseURL(drmType string) string {
       drmType + "?" + buildQuery(drmType)
 }
 
+// pageAPQHash returns the Apollo persisted-query hash for queryPage: the hex
+// SHA-256 of the exact query string sent in the request body.
+func pageAPQHash() string {
+   sum := sha256.Sum256([]byte(queryPage))
+   return hex.EncodeToString(sum[:])
+}
+
 type Metadata struct {
    MpxAccountId    int    `json:"mpxAccountId,string"`
    MpxGuid         int    `json:"mpxGuid,string"`
@@ -93,6 +100,12 @@ func FetchMetadata(name string) (*Metadata, error) {
          "platform": "web",
          "type":     "VIDEO",
          "userId":   "",
+      },
+      "extensions": map[string]any{
+         "persistedQuery": map[string]any{
+            "sha256Hash": pageAPQHash(),
+            "version":    1,
+         },
       },
    }
 
