@@ -46,10 +46,10 @@ func (c *client) do() error {
    if c.settings {
       return maya.CachePrint(c)
    }
-   if flags.IsSet(&c.App) {
+   if c.App != "" {
       return maya.CacheEncode(c)
    }
-   if flags.IsSet(&c.PlayReady) {
+   if c.PlayReady != "" {
       return maya.CacheEncode(c)
    }
    if c.username != "" {
@@ -57,7 +57,7 @@ func (c *client) do() error {
          return c.do_username_password()
       }
    }
-   if flags.IsSet(&c.ContentId) {
+   if c.ContentId != "" {
       return c.do_content_id()
    }
    if c.dash_id != "" {

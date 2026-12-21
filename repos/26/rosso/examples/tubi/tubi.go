@@ -26,6 +26,8 @@ func (*client) Cache() string {
 }
 
 func (c *client) do() error {
+   c.hls_id = -1
+
    flags := maya.FlagSet{
       {Name: "settings", Value: &c.settings},
       {Name: "playReady-folder", Value: &c.PlayReady},
@@ -38,11 +40,11 @@ func (c *client) do() error {
    switch {
    case bool(c.settings):
       return maya.CachePrint(c)
-   case flags.IsSet(&c.PlayReady):
+   case c.PlayReady != "":
       return maya.CacheEncode(c)
    case c.content_id >= 1:
       return c.do_content_id()
-   case flags.IsSet(&c.hls_id):
+   case c.hls_id >= 0:
       return c.do_hls_id()
    }
    return flags.Usage(os.Stderr, "tubi")

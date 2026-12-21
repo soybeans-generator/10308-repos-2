@@ -58,10 +58,10 @@ func (c *client) do() error {
    if err := flags.Parse(os.Args[1:]); err != nil {
       return err
    }
-   if bool(c.settings) {
+   if c.settings {
       return maya.CachePrint(c)
    }
-   if flags.IsSet(&c.Widevine) {
+   if c.Widevine != "" {
       return maya.CacheEncode(c)
    }
    if c.email != "" {
@@ -69,7 +69,7 @@ func (c *client) do() error {
          return c.do_email_password()
       }
    }
-   if flags.IsSet(&c.token) {
+   if c.token {
       return do_token()
    }
    if c.address != "" {

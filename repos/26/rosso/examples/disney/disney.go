@@ -64,9 +64,9 @@ func (c *client) do() error {
    switch {
    case bool(c.settings):
       return maya.CachePrint(c)
-   case flags.IsSet(&c.PlayReady):
+   case c.PlayReady != "":
       return maya.CacheEncode(c)
-   case flags.IsSet(&c.Email):
+   case c.Email != "":
       return c.do_email()
    case c.passcode != "":
       return c.do_passcode()
