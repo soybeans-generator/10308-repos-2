@@ -3,10 +3,8 @@ package main
 import (
    "fmt"
    "log"
-   "os"
    "os/exec"
    "strings"
-   "text/template"
    "time"
 )
 
@@ -15,24 +13,24 @@ const (
    pass = "\x1b[30;102m Pass \x1b[m"
 )
 
-const format = "{{ .AddStatus }} additions\ttarget:{{ .Target }}\tactual:{{ .Add }}\n" +
-   "{{ .DeleteStatus }} deletions\ttarget:{{ .Target }}\tactual:{{ .Delete }}\n" +
-   "{{ .ChangeStatus }} changed files\ttarget:{{ .Target}}\tactual:{{ .Change }}\n" +
-   "{{ .DateStatus }} last commit\ttarget:{{ .Then }}\tactual:{{ .Now }}\n"
-
 func main() {
-   // Updated function call
+   if err := printBoard(); err != nil {
+      log.Fatal(err)
+   }
+}
+
+func printBoard() error {
    board, err := GenerateGitBoard()
    if err != nil {
-      log.Fatal(err)
+      return err
    }
-   template_data, err := new(template.Template).Parse(format)
-   if err != nil {
-      log.Fatal(err)
-   }
-   if err := template_data.Execute(os.Stdout, board); err != nil {
-      log.Fatal(err)
-   }
+
+   fmt.Printf("%s additions\ttarget:%d\tactual:%d\n", board.AddStatus, board.Target, board.Add)
+   fmt.Printf("%s deletions\ttarget:%d\tactual:%d\n", board.DeleteStatus, board.Target, board.Delete)
+   fmt.Printf("%s changed files\ttarget:%d\tactual:%d\n", board.ChangeStatus, board.Target, board.Change)
+   fmt.Printf("%s last commit\ttarget:%s\tactual:%s\n", board.DateStatus, board.Then, board.Now)
+
+   return nil
 }
 
 func run(name string, args ...string) (string, error) {

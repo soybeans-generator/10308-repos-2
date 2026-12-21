@@ -65,7 +65,7 @@ func main() {
 }
 
 func marshal(v any) ([]byte, error) {
-   return json.Marshal(v, jsontext.WithIndent(" "))
+   return json.Marshal(v, jsontext.Multiline(true))
 }
 
 // run orchestrates the loading, validating, and searching of credentials

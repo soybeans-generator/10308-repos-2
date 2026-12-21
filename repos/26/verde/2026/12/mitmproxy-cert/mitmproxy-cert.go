@@ -19,22 +19,31 @@ const (
 )
 
 func main() {
-   var info bool
-   flag.BoolVar(&info, "i", false, "information")
+   // cert
    cert, err := os.UserHomeDir()
    if err != nil {
       log.Fatal(err)
    }
    cert = filepath.ToSlash(cert) + "/.mitmproxy/mitmproxy-ca-cert.pem"
    flag.StringVar(&cert, "c", cert, "certificate")
+   // info
+   var info bool
+   flag.BoolVar(&info, "i", false, "information")
    flag.Parse()
+
+   if err := run(cert, info); err != nil {
+      log.Fatal(err)
+   }
+}
+
+func run(cert string, info bool) error {
    data, err := os.ReadFile(cert)
    if err != nil {
-      log.Fatal(err)
+      return err
    }
    data, err = subject_hash(data)
    if err != nil {
-      log.Fatal(err)
+      return err
    }
    push := hex.EncodeToString(data) + ".0"
    commands := [][]string{
@@ -54,12 +63,12 @@ func main() {
       cmd.Stdout = os.Stdout
       fmt.Println(cmd.Args)
       if !info {
-         err := cmd.Run()
-         if err != nil {
-            log.Fatal(err)
+         if err := cmd.Run(); err != nil {
+            return err
          }
       }
    }
+   return nil
 }
 
 // outputs the MD5 "hash" of the certificate subject name

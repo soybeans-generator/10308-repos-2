@@ -246,7 +246,7 @@ func parseRawRequest(filename string, indentBody, forceForm bool) (*RequestData,
       bodyStr := bodyBytes.String()
       if indentBody {
          body := jsontext.Value(bodyBytes.Bytes())
-         if err := body.Indent(jsontext.WithIndent(" ")); err != nil {
+         if err := body.Indent(jsontext.Multiline(true)); err != nil {
             return nil, fmt.Errorf("failed to indent JSON body: %w", err)
          }
          bodyStr = string(body)
