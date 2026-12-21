@@ -145,6 +145,19 @@ func syntaxHighlight(source string, typeOffsets map[int]struct{}) (template.HTML
          break
       }
       offset := file.Offset(pos)
+      // go/scanner synthesizes a semicolon (with literal "\n") at two
+      // positions that do not correspond to unwritten source text:
+      //
+      //   - inside a multi-line /*...*/ comment, after the COMMENT token
+      //     has already been emitted and lastOffset is past the comment;
+      //   - at EOF, where the "\n" is not present in source at all.
+      //
+      // Writing these tokens and reassigning lastOffset would rewind the
+      // cursor into text that has already been emitted (duplicating the
+      // tail of the comment) or advance it past len(source). Skip them.
+      if offset < lastOffset || offset >= len(source) {
+         continue
+      }
       if lastOffset < offset {
          buf.WriteString(html.EscapeString(source[lastOffset:offset]))
       }
