@@ -15,7 +15,7 @@ const (
 
 func main() {
    if err := printBoard(); err != nil {
-      log.Fatal(err)
+      log.Print(err)
    }
 }
 
