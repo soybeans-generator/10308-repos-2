@@ -4,6 +4,7 @@ import (
    _ "embed"
    "encoding/json/v2"
    "fmt"
+   "net/http"
    "net/url"
 )
 
@@ -159,9 +160,12 @@ type Content struct {
 
 // FetchContent returns the href-lang tags the API knows for path.
 func FetchContent(path string) (*Content, error) {
-   query := url.Values{}
-   query.Set("path", path)
-   body, err := get("/content/urls", query)
+   u, err := url.Parse(apiBase + "/content/urls")
+   if err != nil {
+      return nil, fmt.Errorf("content/urls %s: %w", path, err)
+   }
+   u.RawQuery = url.Values{"path": {path}}.Encode()
+   body, err := send(http.MethodGet, u.String(), nil)
    if err != nil {
       return nil, fmt.Errorf("content/urls %s: %w", path, err)
    }

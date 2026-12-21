@@ -46,7 +46,7 @@ func main() {
    }
 
    if err := reportViews(*videoURL); err != nil {
-      log.Fatal(err)
+      log.Print(err)
    }
 }
 
