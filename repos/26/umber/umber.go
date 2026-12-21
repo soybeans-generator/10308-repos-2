@@ -18,24 +18,28 @@ var files = []string{
    "umber.json",
 }
 
-func main() {
-   err := os.RemoveAll(umber)
-   if err != nil {
-      log.Fatal(err)
+func copyFiles() error {
+   if err := os.RemoveAll(umber); err != nil {
+      return err
    }
-   err = os.MkdirAll(umber, 0755)
-   if err != nil {
-      log.Fatal(err)
+   if err := os.MkdirAll(umber, 0755); err != nil {
+      return err
    }
    for _, f := range files {
       data, err := os.ReadFile(f)
       if err != nil {
-         log.Fatal(err)
+         return err
       }
       dst := filepath.Join(umber, f)
-      err = os.WriteFile(dst, data, 0644)
-      if err != nil {
-         log.Fatal(err)
+      if err := os.WriteFile(dst, data, 0644); err != nil {
+         return err
       }
+   }
+   return nil
+}
+
+func main() {
+   if err := copyFiles(); err != nil {
+      log.Print(err)
    }
 }

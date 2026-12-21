@@ -54,51 +54,54 @@ func main() {
    videoURL := flag.String("y", "", "YouTube video URL")
    flag.Parse()
 
+   if err := run(*bandcampAddr, *fileName, *soundcloudAddr, *videoURL); err != nil {
+      log.Print(err)
+   }
+}
+
+func run(bandcampAddr, fileName, soundcloudAddr, videoURL string) error {
    dir, err := os.UserConfigDir()
    if err != nil {
-      log.Fatalf("locate config dir: %v", err)
+      return fmt.Errorf("locate config dir: %w", err)
    }
    cfgPath := filepath.Join(dir, "umber", "umber.json")
    cfg, err := loadConfig(cfgPath)
    if err != nil {
-      log.Fatal(err)
+      return err
    }
 
    // Only the YouTube path needs a visitor ID, so fetch it on demand and keep
    // it for later runs.
-   if cfg.VisitorID == "" && *videoURL != "" {
+   if cfg.VisitorID == "" && videoURL != "" {
       if cfg.VisitorID, err = fetchVisitorID(); err != nil {
-         log.Fatalf("fetch visitor ID: %v", err)
+         return fmt.Errorf("fetch visitor ID: %w", err)
       }
       log.Print("visitor ID fetched")
       if err := saveConfig(cfgPath, cfg); err != nil {
-         log.Fatal(err)
+         return err
       }
    }
 
-   if *fileName != "" {
-      cfg.InputFile = *fileName
+   if fileName != "" {
+      cfg.InputFile = fileName
       if err := saveConfig(cfgPath, cfg); err != nil {
-         log.Fatal(err)
+         return err
       }
    }
    if cfg.InputFile == "" {
-      log.Fatal("-n is required on the first run")
+      return errors.New("-n is required on the first run")
    }
 
-   var runErr error
    switch {
-   case *bandcampAddr != "":
-      runErr = addBandcamp(*bandcampAddr, cfg.InputFile)
-   case *soundcloudAddr != "":
-      runErr = addSoundcloud(*soundcloudAddr, cfg.InputFile)
-   case *videoURL != "":
-      runErr = addYouTubeURL(*videoURL, cfg.InputFile, cfgPath, cfg)
+   case bandcampAddr != "":
+      return addBandcamp(bandcampAddr, cfg.InputFile)
+   case soundcloudAddr != "":
+      return addSoundcloud(soundcloudAddr, cfg.InputFile)
+   case videoURL != "":
+      return addYouTubeURL(videoURL, cfg.InputFile, cfgPath, cfg)
    default:
       flag.Usage()
-   }
-   if runErr != nil {
-      log.Fatal(runErr)
+      return nil
    }
 }
 
@@ -176,6 +179,7 @@ func newSong(f songFields) *song {
    }
    return &song{A: [2]int64{time.Now().Unix(), int64(f.year)}, B: b}
 }
+
 func (s *song) addedAt() int64 { return s.A[0] }
 
 func (s *song) address() string { return s.B[2] }
