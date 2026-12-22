@@ -37,25 +37,6 @@ func containsControl(s string) bool {
    return false
 }
 
-func generateGoFile(data *RequestData, outputPath string) error {
-   tmpl, err := template.New("request.tmpl").Parse(goCodeTemplate)
-   if err != nil {
-      return err
-   }
-
-   var buf bytes.Buffer
-   if err = tmpl.Execute(&buf, data); err != nil {
-      return err
-   }
-
-   formattedCode, err := format.Source(buf.Bytes())
-   if err != nil {
-      formattedCode = buf.Bytes()
-   }
-
-   return os.WriteFile(outputPath, formattedCode, 0644)
-}
-
 // goStringLiteral returns a Go string literal for s.
 // It prefers a raw string literal (backticks) for readability when s
 // contains no backticks and no problematic control characters; otherwise
@@ -71,25 +52,50 @@ func main() {
    inputFile := flag.String("in", "", "Input HTTP request text file (required)")
    indentJSON := flag.Bool("indent", false, "Pretty-print/indent the JSON body")
    forceForm := flag.Bool("form", false, "Force treating the body as a form-encoded query string (key=value&...)")
-
    flag.Parse()
 
    if *inputFile == "" {
       flag.Usage()
-      os.Exit(1)
+      return
    }
 
-   reqData, err := parseRawRequest(*inputFile, *indentJSON, *forceForm)
+   outputFile, err := run(*inputFile, *indentJSON, *forceForm)
    if err != nil {
-      log.Fatalf("Error parsing request: %v", err)
-   }
-
-   outputFile := *inputFile + ".go"
-   if err = generateGoFile(reqData, outputFile); err != nil {
-      log.Fatalf("Error generating file: %v", err)
+      log.Fatal(err)
    }
 
    log.Printf("Success: Generated Go code written to %s\n", outputFile)
+}
+
+// run parses the raw request file and generates the corresponding Go
+// source file next to it. It returns the path of the generated file.
+func run(inputFile string, indentJSON, forceForm bool) (string, error) {
+   reqData, err := parseRawRequest(inputFile, indentJSON, forceForm)
+   if err != nil {
+      return "", fmt.Errorf("parsing request: %w", err)
+   }
+
+   tmpl, err := template.New("request.tmpl").Parse(goCodeTemplate)
+   if err != nil {
+      return "", fmt.Errorf("parsing template: %w", err)
+   }
+
+   var buf bytes.Buffer
+   if err = tmpl.Execute(&buf, reqData); err != nil {
+      return "", fmt.Errorf("executing template: %w", err)
+   }
+
+   formattedCode, err := format.Source(buf.Bytes())
+   if err != nil {
+      formattedCode = buf.Bytes()
+   }
+
+   outputFile := inputFile + ".go"
+   if err = os.WriteFile(outputFile, formattedCode, 0644); err != nil {
+      return "", fmt.Errorf("generating file: %w", err)
+   }
+
+   return outputFile, nil
 }
 
 type Cookie struct {
