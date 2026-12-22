@@ -14,7 +14,7 @@ const (
 
 func main() {
    if err := printGitStatus(); err != nil {
-      log.Fatal(err)
+      log.Print(err)
    }
 }
 

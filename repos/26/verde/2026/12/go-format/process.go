@@ -145,13 +145,12 @@ func main() {
    flag.Parse()
 
    if *dirFlag == "" {
-      fmt.Println("Error: -dir flag is required")
       flag.Usage()
-      os.Exit(1)
+      return
    }
 
    if err := processDirectory(*dirFlag, *writeFlag); err != nil {
-      log.Fatal(err)
+      log.Print(err)
    }
 }
 

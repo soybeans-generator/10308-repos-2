@@ -84,16 +84,6 @@ func GroupAndSortByUrl(offers []*EnrichedOffer) ([]string, map[string][]*Enriche
    return keys, groups
 }
 
-// get fetches apiBase+path with query.
-func get(path string, query url.Values) ([]byte, error) {
-   u, err := url.Parse(apiBase + path)
-   if err != nil {
-      return nil, err
-   }
-   u.RawQuery = query.Encode()
-   return send(http.MethodGet, u.String(), nil)
-}
-
 func getUrlGroupingKey(rawURL string) string {
    trimmed := strings.TrimSuffix(rawURL, "\n")
    u, err := url.Parse(trimmed)
@@ -137,9 +127,80 @@ func graphql[T any](query string, variables map[string]string) (T, error) {
 
 func main() {
    log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
-      log.Fatal(err)
+   if err := run(); err != nil {
+      log.Print(err)
    }
+}
+
+func run() error {
+   address := flag.String("a", "", "address")
+   sleep := flag.Duration("s", 99*time.Millisecond, "sleep")
+   filtersFlag := flag.String("f", "BUY,CINEMA,FAST,RENT", "filters (use -f= for none)")
+   flag.Parse()
+
+   if *address == "" {
+      flag.Usage()
+      return nil
+   }
+   urlPath, err := GetPath(*address)
+   if err != nil {
+      return err
+   }
+   content, err := FetchContent(urlPath)
+   if err != nil {
+      return err
+   }
+   if len(content.HrefLangTags) == 0 {
+      return fmt.Errorf("no href_lang_tags for %s", urlPath)
+   }
+   var all []*EnrichedOffer
+   for _, tag := range content.HrefLangTags {
+      locale, ok := EnUs.Locale(&tag)
+      if !ok {
+         return fmt.Errorf("no locale for href_lang_tag %q (%s)", tag.Locale, tag.Href)
+      }
+      log.Print(locale)
+      offers, err := tag.Offers(locale)
+      if err != nil {
+         return err
+      }
+      for _, offer := range offers {
+         all = append(all, &EnrichedOffer{Locale: locale, Offer: &offer})
+      }
+      time.Sleep(*sleep)
+   }
+   offers := Deduplicate(all)
+   // An empty filter string means no filtering: keep every offer.
+   var filters []string
+   if *filtersFlag != "" {
+      filters = strings.Split(*filtersFlag, ",")
+   }
+   offers = FilterOffers(offers, filters...)
+   keys, groups := GroupAndSortByUrl(offers)
+   data := &bytes.Buffer{}
+   for i, key := range keys {
+      if i >= 1 {
+         data.WriteString("\n\n")
+      }
+      data.WriteString("## ")
+      data.WriteString(key)
+      for _, enriched := range groups[key] {
+         data.WriteByte('\n')
+         data.WriteString("\ncountry: ")
+         data.WriteString(enriched.Locale.Country)
+         data.WriteString("\nname: ")
+         data.WriteString(enriched.Locale.CountryName)
+         data.WriteString("\nmonetization: ")
+         data.WriteString(enriched.Offer.MonetizationType)
+         if enriched.Offer.ElementCount >= 1 {
+            data.WriteString("\ncount: ")
+            fmt.Fprint(data, enriched.Offer.ElementCount)
+         }
+      }
+   }
+   name := path.Base(urlPath) + ".md"
+   log.Println("WriteFile", name)
+   return os.WriteFile(name, data.Bytes(), 0o644)
 }
 
 // send runs one request and returns the body of a 200 reply.
@@ -214,87 +275,6 @@ func FilterOffers(offers []*EnrichedOffer, unwantedTypes ...string) []*EnrichedO
       }
    }
    return kept
-}
-
-type client struct {
-   address string
-   filters string
-   sleep   time.Duration
-}
-
-func (c *client) do() error {
-   flag.StringVar(&c.address, "a", "", "address")
-   flag.DurationVar(&c.sleep, "s", 99*time.Millisecond, "sleep")
-   flag.StringVar(&c.filters, "f", "BUY,CINEMA,FAST,RENT", "filters (use -f= for none)")
-   flag.Parse()
-
-   if c.address != "" {
-      return c.do_address()
-   }
-   flag.Usage()
-   return nil
-}
-
-func (c *client) do_address() error {
-   urlPath, err := GetPath(c.address)
-   if err != nil {
-      return err
-   }
-   content, err := FetchContent(urlPath)
-   if err != nil {
-      return err
-   }
-   if len(content.HrefLangTags) == 0 {
-      return fmt.Errorf("no href_lang_tags for %s", urlPath)
-   }
-   var all []*EnrichedOffer
-   for _, tag := range content.HrefLangTags {
-      locale, ok := EnUs.Locale(&tag)
-      if !ok {
-         return fmt.Errorf("no locale for href_lang_tag %q (%s)", tag.Locale, tag.Href)
-      }
-      log.Print(locale)
-      offers, err := tag.Offers(locale)
-      if err != nil {
-         return err
-      }
-      for _, offer := range offers {
-         all = append(all, &EnrichedOffer{Locale: locale, Offer: &offer})
-      }
-      time.Sleep(c.sleep)
-   }
-   offers := Deduplicate(all)
-   // An empty filter string means no filtering: keep every offer.
-   var filters []string
-   if c.filters != "" {
-      filters = strings.Split(c.filters, ",")
-   }
-   offers = FilterOffers(offers, filters...)
-   keys, groups := GroupAndSortByUrl(offers)
-   data := &bytes.Buffer{}
-   for i, key := range keys {
-      if i >= 1 {
-         data.WriteString("\n\n")
-      }
-      data.WriteString("## ")
-      data.WriteString(key)
-      for _, enriched := range groups[key] {
-         data.WriteByte('\n')
-         data.WriteString("\ncountry: ")
-         data.WriteString(enriched.Locale.Country)
-         data.WriteString("\nname: ")
-         data.WriteString(enriched.Locale.CountryName)
-         data.WriteString("\nmonetization: ")
-         data.WriteString(enriched.Offer.MonetizationType)
-         if enriched.Offer.ElementCount >= 1 {
-            data.WriteString("\ncount: ")
-            fmt.Fprint(data, enriched.Offer.ElementCount)
-         }
-      }
-   }
-   name := path.Base(urlPath) + ".md"
-   log.Println("WriteFile", name)
-   return os.WriteFile(name, data.Bytes(), 0o644)
 }
 
 type localesReply struct {

@@ -1,32 +1,33 @@
 package main // main.go
 
 import (
+   "cmp"
    "encoding/json/v2"
-   "flag"
    "fmt"
    "log"
    "os"
-   "sort"
+   "slices"
    "strings"
 )
 
 func main() {
-   fileFlag := flag.String("file", "", "Path to JSON file containing an array of objects (required)")
-   flag.Parse()
-
-   if *fileFlag == "" {
-      flag.Usage()
-      log.Fatal("Error: the -file flag is required.")
+   if len(os.Args) < 2 {
+      log.Fatalf("Usage: %s <file.json>", os.Args[0])
    }
+   if err := run(os.Args[1]); err != nil {
+      log.Fatal(err)
+   }
+}
 
-   fileBytes, err := os.ReadFile(*fileFlag)
+func run(filePath string) error {
+   fileBytes, err := os.ReadFile(filePath)
    if err != nil {
-      log.Fatalf("Failed to read file '%s': %v", *fileFlag, err)
+      return fmt.Errorf("failed to read file '%s': %w", filePath, err)
    }
 
    var inputs []ProviderInput
    if err := json.Unmarshal(fileBytes, &inputs); err != nil {
-      log.Fatalf("Failed to parse JSON data: %v", err)
+      return fmt.Errorf("failed to parse JSON data: %w", err)
    }
 
    var results []Result
@@ -44,12 +45,12 @@ func main() {
       // 1. Get Locale from Path
       locale, err := fetchLocaleFromPath(path)
       if err != nil {
-         log.Fatalf("[%s] Failed to get metadata: %v\n", path, err)
+         return fmt.Errorf("[%s] failed to get metadata: %w", path, err)
       }
 
       parts := strings.Split(locale, "_")
       if len(parts) != 2 {
-         log.Fatalf("[%s] Invalid locale format received: %s\n", path, locale)
+         return fmt.Errorf("[%s] invalid locale format received: %s", path, locale)
       }
       // Extract country directly from the path to match user examples (e.g. /uk/ -> UK)
       pathSegments := strings.Split(strings.Trim(path, "/"), "/")
@@ -58,14 +59,14 @@ func main() {
       // 2. Resolve the Package Code & Clear Name using the Locale & Path
       pkgCode, clearName, err := resolvePackageFromPath(path, locale)
       if err != nil {
-         log.Fatalf("[%s] Failed to resolve package code: %v\n", path, err)
+         return fmt.Errorf("[%s] failed to resolve package code: %w", path, err)
       }
 
       // 3. Fetch the Total Count (using the API's actual country code from locale, e.g. US, GB, CZ)
       apiCountry := parts[1]
       totalCount, err := fetchTotalCount(pkgCode, apiCountry)
       if err != nil {
-         log.Fatalf("[%s] Failed to fetch total count: %v\n", path, err)
+         return fmt.Errorf("[%s] failed to fetch total count: %w", path, err)
       }
 
       // Show completion for this item (writes to stderr)
@@ -81,8 +82,8 @@ func main() {
    }
 
    // --- First Table: Sorted by Title Count DESC ---
-   sort.Slice(results, func(i, j int) bool {
-      return results[i].Count > results[j].Count
+   slices.SortFunc(results, func(a, b Result) int {
+      return cmp.Compare(b.Count, a.Count)
    })
 
    fmt.Println("\n| Titles | Country | Provider |")
@@ -94,8 +95,8 @@ func main() {
    // --- Second Table: Sorted by Date DESC with chronological Yearly Count ---
 
    // 1. Sort ASC by Date to assign chronological counts (oldest = 1)
-   sort.Slice(results, func(i, j int) bool {
-      return results[i].Date < results[j].Date
+   slices.SortFunc(results, func(a, b Result) int {
+      return cmp.Compare(a.Date, b.Date)
    })
 
    var currentYear string
@@ -116,8 +117,8 @@ func main() {
    }
 
    // 2. Sort DESC by Date for display
-   sort.Slice(results, func(i, j int) bool {
-      return results[i].Date > results[j].Date
+   slices.SortFunc(results, func(a, b Result) int {
+      return cmp.Compare(b.Date, a.Date)
    })
 
    fmt.Println("\n| Date | Country | Provider | Count |")
@@ -135,6 +136,8 @@ func main() {
    for _, r := range results {
       fmt.Printf("[%s]:https://justwatch.com%s?tomatoMeter=%d\n", r.ClearName, r.Path, TomatoMeterMin)
    }
+
+   return nil
 }
 
 // Struct to read the updated JSON format
