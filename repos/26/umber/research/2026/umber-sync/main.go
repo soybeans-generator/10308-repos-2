@@ -70,7 +70,7 @@ func main() {
       return
    }
    if err := run(*input, *output, *threads, *maxETA); err != nil {
-      log.Fatal(err)
+      log.Print(err)
    }
 }
 
