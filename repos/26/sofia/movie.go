@@ -1,8 +1,6 @@
 package sofia // movie.go
 
-import (
-   "errors"
-)
+import "errors"
 
 // decodeTimes reads the time fields shared by mvhd and mdhd, whose layout
 // differs only by FullBox version.
