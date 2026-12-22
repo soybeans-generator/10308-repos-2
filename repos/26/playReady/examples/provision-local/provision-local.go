@@ -13,7 +13,7 @@ func main() {
    log.SetFlags(log.Ltime)
    err := new(client).do()
    if err != nil {
-      log.Fatal(err)
+      log.Print(err)
    }
 }
 
