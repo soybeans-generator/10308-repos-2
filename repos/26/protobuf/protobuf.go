@@ -23,6 +23,9 @@ import (
 // maxFieldNumber is the largest legal protobuf field number, 2^29-1.
 const maxFieldNumber = 1<<29 - 1
 
+// maxNestingDepth bounds how deeply constructed messages may nest in Encode.
+const maxNestingDepth = 10000
+
 // appendTag writes a field tag.
 func appendTag(b []byte, field int, wireType WireType) []byte {
    return appendVarint(b, uint64(field)<<3|uint64(wireType))
@@ -79,8 +82,29 @@ func Decode(b []byte) (Message, error) {
 // yields an equivalent Message. Fields are emitted in slice order and children
 // are encoded recursively.
 func (m Message) Encode() ([]byte, error) {
-   out := make([]byte, 0, 64)
+   return m.appendEncoded(make([]byte, 0, 64), make(map[*Value]struct{}), 0)
+}
 
+func (m Message) First(field int) (*Value, bool) {
+   for _, v := range m {
+      if v != nil && v.Field == field {
+         return v, true
+      }
+   }
+   return nil, false
+}
+
+func (m Message) Values(field int) []*Value {
+   var out []*Value
+   for _, v := range m {
+      if v != nil && v.Field == field {
+         out = append(out, v)
+      }
+   }
+   return out
+}
+
+func (m Message) appendEncoded(out []byte, path map[*Value]struct{}, depth int) ([]byte, error) {
    for i, v := range m {
       if v == nil {
          return nil, fmt.Errorf("protobuf: index %d: nil value", i)
@@ -104,7 +128,15 @@ func (m Message) Encode() ([]byte, error) {
       case WireBytes:
          payload := v.Bytes
          if v.Children != nil {
-            p, err := v.Children.Encode()
+            if _, ok := path[v]; ok {
+               return nil, fmt.Errorf("protobuf: field %d: cycle in child messages", v.Field)
+            }
+            if depth >= maxNestingDepth {
+               return nil, fmt.Errorf("protobuf: field %d: nesting depth exceeds %d", v.Field, maxNestingDepth)
+            }
+            path[v] = struct{}{}
+            p, err := v.Children.appendEncoded(make([]byte, 0, 64), path, depth+1)
+            delete(path, v)
             if err != nil {
                return nil, fmt.Errorf("protobuf: field %d: %w", v.Field, err)
             }
@@ -118,25 +150,6 @@ func (m Message) Encode() ([]byte, error) {
    }
 
    return out, nil
-}
-
-func (m Message) First(field int) (*Value, bool) {
-   for _, v := range m {
-      if v != nil && v.Field == field {
-         return v, true
-      }
-   }
-   return nil, false
-}
-
-func (m Message) Values(field int) []*Value {
-   var out []*Value
-   for _, v := range m {
-      if v != nil && v.Field == field {
-         out = append(out, v)
-      }
-   }
-   return out
 }
 
 // Value is one field: a leaf payload or a container of child values.
