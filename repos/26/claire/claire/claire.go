@@ -17,7 +17,7 @@ func main() {
    if *name != "" {
       err := new(command).do(*name)
       if err != nil {
-         log.Fatal(err)
+         log.Print(err)
       }
    } else {
       flag.Usage()
