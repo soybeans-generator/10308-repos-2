@@ -29,15 +29,15 @@ func ParsePro(data []byte) (*xml.WrmHeader, error) {
       return nil, errors.New("PRO length exceeds data size")
    }
    recordCount := binary.LittleEndian.Uint16(data[4:6])
-   var offset uint16 = 6
+   offset := 6
    for range recordCount {
-      if int(offset+4) > len(data) {
+      if offset+4 > len(data) {
          break
       }
       recordType := binary.LittleEndian.Uint16(data[offset : offset+2])
-      recordLength := binary.LittleEndian.Uint16(data[offset+2 : offset+4])
+      recordLength := int(binary.LittleEndian.Uint16(data[offset+2 : offset+4]))
       offset += 4
-      if int(offset+recordLength) > len(data) {
+      if offset+recordLength > len(data) {
          return nil, errors.New("record length exceeds data size")
       }
       // Type 1 is the Rights Management (RM) Header which contains the XML
