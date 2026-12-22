@@ -14,7 +14,7 @@ import (
 func main() {
    log.SetFlags(log.Ltime)
    if err := new(configuration).do(os.Args); err != nil {
-      log.Fatal(err)
+      log.Print(err)
    }
 }
 
