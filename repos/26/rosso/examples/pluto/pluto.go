@@ -12,7 +12,7 @@ import (
 func main() {
    log.SetFlags(log.Ltime)
    if err := new(client).do(); err != nil {
-      log.Fatal(err)
+      log.Print(err)
    }
 }
 
