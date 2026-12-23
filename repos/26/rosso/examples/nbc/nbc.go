@@ -11,48 +11,52 @@ import (
    "path/filepath"
 )
 
+type config map[string]string
+
 func main() {
    log.SetFlags(log.Ltime)
-   if err := new(configuration).do(os.Args); err != nil {
+   err := config{}.do(os.Args[1:])
+   if err != nil {
       log.Print(err)
    }
 }
 
-type configuration struct {
-   Address  string
-   Cache    string
-   Dash     string
-   Do       string
-   Widevine string
-}
+///
 
-func (c *configuration) do(args []string) error {
-   if len(args) != 2 {
-      return errors.New("nbc nbc.json")
+func (c config) do(args []string) error {
+   if len(args) == 0 {
+      return errors.New("nbc nbc.txt [write]")
    }
-   name := args[1]
-   data, err := os.ReadFile(name)
-   if err != nil {
-      data, err = json.Marshal(c, jsontext.Multiline(true))
+   name := args[0]
+   // READ
+   if len(args) == 1 {
+      var err error
+      c, err = maya.ConfigRead(name)
       if err != nil {
          return err
       }
-      log.Println("WriteFile", name)
-      return os.WriteFile(name, data, os.ModePerm)
+      
+      switch c.Do {
+      case "Address":
+         return c.do_address()
+      case "Dash":
+         return c.do_dash()
+      }
+      return nil
    }
-   if err = json.Unmarshal(data, c); err != nil {
+   // WRITE
+   
+   
+   
+   data, err := maya.ConfigWrite(c)
+   if err != nil {
       return err
    }
-   switch c.Do {
-   case "Address":
-      return c.do_address()
-   case "Dash":
-      return c.do_dash()
-   }
-   return nil
+   log.Println("WriteFile", name)
+   return os.WriteFile(name, []byte(data), os.ModePerm)
 }
 
-func (c *configuration) do_address() error {
+func (c *config) do_address() error {
    name, err := nbc.GetName(c.Address)
    if err != nil {
       return err
@@ -72,7 +76,7 @@ func (c *configuration) do_address() error {
    return maya.CacheWrite(c.manifest(), manifest)
 }
 
-func (c *configuration) do_dash() error {
+func (c *config) do_dash() error {
    var manifest maya.Manifest
    if err := maya.CacheRead(c.manifest(), &manifest); err != nil {
       return err
@@ -84,6 +88,6 @@ func (c *configuration) do_dash() error {
    })
 }
 
-func (c *configuration) manifest() string {
+func (c *config) manifest() string {
    return filepath.Join(c.Cache, "rosso/research/nbc/manifest")
 }
