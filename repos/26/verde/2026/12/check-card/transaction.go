@@ -18,17 +18,17 @@ var targets = []Target{
    {Name: "CAFE CREAMSTO"},
    {Name: "CHICK-FIL-A"},
    {Name: "DAVES HOT CHICKEN"},
-   {Name: "FIREHOUSE SUBS", Distance: "4.2 mi"},
    {Name: "JASON'S DELI"},
    {Name: "JOES COFFEE SHOP"},
    {Name: "LA MADELEINE"},
    {Name: "MCDONALD'S"},
-   {Name: "ROMANO'S PIZ"},
    {Name: "SCHLOTZSKYS"},
    {Name: "SHAKE SHACK"},
-   {Name: "SHAWARMA PRESS", Distance: "4.5 mi"},
    {Name: "STARBUCKS"},
    {Name: "WHATABURGER"},
+   {Name: "ANGIE"},
+   {Name: "FIREHOUSE SUBS", Distance: "4.2 mi"},
+   {Name: "SHAWARMA PRESS", Distance: "4.5 mi"},
 }
 
 func main() {
