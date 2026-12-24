@@ -13,6 +13,8 @@ MediaFoundationCdmStore\x86_64\0123456789ABCDEF0123456789ABCDEF\
 com.microsoft.playready\Cache\msprcore.bla
 ~~~
 
+<https://dllme.com/dll/files/windows_media_protection_playready>
+
 ## Microsoft Warbird and PMP Security Research
 
 - <https://security-explorations.com/materials/wbpmp_doc.md.txt>
