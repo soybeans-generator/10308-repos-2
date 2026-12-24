@@ -82,10 +82,6 @@ func (l *LicenseServer) AcquireLicense(body []byte) ([]byte, error) {
    return io.ReadAll(resp.Body)
 }
 
-func (*LicenseServer) Cache() string {
-   return "rosso/provider/tubi/LicenseServer"
-}
-
 type Manifest struct {
    Url string `json:"url"`
 }
