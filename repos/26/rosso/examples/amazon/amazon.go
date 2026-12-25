@@ -8,47 +8,23 @@ import (
    "os"
 )
 
+var config = maya.Config{
+   "bitrate adaptation": {"CVBR", "CBR"},
+   "device type id":     {},
+   "do":                 {"initiate login", "complete login"},
+   "playReady":          {},
+   "title id":           {},
+}
+
 func cache(name string) string {
    return fmt.Sprintf("41.neocities.org/rosso/provider/amazon.%s.json", name)
 }
 
-func main() {
-   log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
-      log.Print(err)
-   }
-}
-
-type client struct {
-   settings           maya.FlagBool
-   DeviceTypeId       maya.FlagString
-   PlayReady          maya.FlagString
-   TitleId            maya.FlagString
-   bitrate_adaptation maya.FlagString
-   complete_login     maya.FlagBool
-   dash_id            maya.FlagString
-   dynamic_range      maya.FlagString
-   initiate_login     maya.FlagBool
-   playback           maya.FlagBool
-   video_codec        maya.FlagString
-}
-
-func (*client) Cache() string {
-   return "rosso/examples/amazon/client"
-}
-
-func (c *client) do() error {
-   c.bitrate_adaptation = "CVBR"
+func do(args []string) error {
    c.dynamic_range = "None"
    c.video_codec = "H264"
 
    flags := maya.FlagSet{
-      {Name: "settings", Value: &c.settings},
-      {Name: "device-type-id", Value: &c.DeviceTypeId},
-      {Name: "playReady-folder", Value: &c.PlayReady},
-      {Name: "initiate-login", Value: &c.initiate_login},
-      {Name: "complete-login", Value: &c.complete_login},
-      {Name: "title-id", Value: &c.TitleId},
       {Name: "playback", Value: &c.playback},
       {
          Name:  "bitrate-adaptation",
@@ -92,6 +68,32 @@ func (c *client) do() error {
       return c.do_dash_id()
    }
    return flags.Usage(os.Stderr, "amazon")
+}
+
+func main() {
+   log.SetFlags(log.Ltime)
+   err := do(os.Args[1:])
+   if err != nil {
+      log.Print(err)
+   }
+}
+
+type client struct {
+   settings           maya.FlagBool
+   DeviceTypeId       maya.FlagString
+   PlayReady          maya.FlagString
+   TitleId            maya.FlagString
+   bitrate_adaptation maya.FlagString
+   complete_login     maya.FlagBool
+   dash_id            maya.FlagString
+   dynamic_range      maya.FlagString
+   initiate_login     maya.FlagBool
+   playback           maya.FlagBool
+   video_codec        maya.FlagString
+}
+
+func (*client) Cache() string {
+   return "rosso/examples/amazon/client"
 }
 
 func (c *client) do_complete_login() error {

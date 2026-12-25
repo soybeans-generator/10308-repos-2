@@ -7,13 +7,15 @@ import (
    "os"
 )
 
-var config = maya.Config{
-   "address":  {"https://nbc.com/saturday-night-live/video/december-19-timothee-chalamet/9000484438"},
-   "dash":     {"video/1080_7830k"},
-   "do":       {"address", "dash"},
-   "manifest": {"maya.Manifest.json"},
-   "widevine": {"L3 MIRC ONIDA"},
+func main() {
+   log.SetFlags(log.Ltime)
+   err := do(os.Args[1:])
+   if err != nil {
+      log.Print(err)
+   }
 }
+
+///
 
 func do(args []string) error {
    if len(args) == 0 {
@@ -38,6 +40,13 @@ func do(args []string) error {
    return nil
 }
 
+var config = maya.Config{
+   "address":  {"https://nbc.com/saturday-night-live/video/december-19-timothee-chalamet/9000484438"},
+   "dash":     {"video/1080_7830k"},
+   "do":       {"address", "dash"},
+   "widevine": {"L3 MIRC ONIDA"},
+}
+
 func do_address() error {
    name, err := nbc.GetName(config.Get("address"))
    if err != nil {
@@ -56,12 +65,12 @@ func do_address() error {
    if err != nil {
       return err
    }
-   return maya.CacheWrite(config.Get("manifest"), &manifest)
+   return maya.CacheWrite("maya.Manifest.json", &manifest)
 }
 
 func do_dash() error {
    var manifest maya.Manifest
-   err := maya.CacheRead(config.Get("manifest"), &manifest)
+   err := maya.CacheRead("maya.Manifest.json", &manifest)
    if err != nil {
       return err
    }
@@ -70,12 +79,4 @@ func do_dash() error {
       Drm:     maya.DrmWidevine,
       License: nbc.FetchWidevine,
    })
-}
-
-func main() {
-   log.SetFlags(log.Ltime)
-   err := do(os.Args[1:])
-   if err != nil {
-      log.Print(err)
-   }
 }
