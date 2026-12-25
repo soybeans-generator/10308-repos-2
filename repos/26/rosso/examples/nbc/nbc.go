@@ -7,35 +7,37 @@ import (
    "os"
 )
 
+var config = maya.Config{
+   "address":  {"https://nbc.com/saturday-night-live/video/december-19-timothee-chalamet/9000484438"},
+   "dash":     {"video/1080_7830k"},
+   "do":       {"address", "dash"},
+   "widevine": {"L3 MIRC ONIDA"},
+}
+
 func do(args []string) error {
    if len(args) == 0 {
       log.Print("nbc write")
       log.Print("nbc read")
       return nil
    }
-   config := maya.Config{
-      "address":  {"https://nbc.com/saturday-night-live/video/december-19-timothee-chalamet/9000484438"},
-      "dash":     {"video/1080_7830k"},
-      "do":       {"address", "dash"},
-      "widevine": {"L3 MIRC ONIDA"},
-   }
    if args[0] == "write" {
       return config.Write("nbc.txt")
    }
-   config, err := maya.ConfigRead("nbc.txt")
+   var err error
+   config, err = maya.ConfigRead("nbc.txt")
    if err != nil {
       return err
    }
    switch config.Get("do") {
    case "address":
-      return do_address(config)
+      return do_address()
    case "dash":
-      return do_dash(config)
+      return do_dash()
    }
    return nil
 }
 
-func do_address(config maya.Config) error {
+func do_address() error {
    name, err := nbc.GetName(config.Get("address"))
    if err != nil {
       return err
@@ -53,12 +55,12 @@ func do_address(config maya.Config) error {
    if err != nil {
       return err
    }
-   return maya.CacheWrite("maya/Manifest.json", manifest)
+   return maya.CacheWrite(&manifest)
 }
 
-func do_dash(config maya.Config) error {
+func do_dash() error {
    var manifest maya.Manifest
-   err := maya.CacheRead("maya/Manifest.json", &manifest)
+   err := maya.CacheRead(&manifest)
    if err != nil {
       return err
    }

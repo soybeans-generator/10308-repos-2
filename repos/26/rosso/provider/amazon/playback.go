@@ -128,17 +128,6 @@ type EntitlementMessaging struct {
    } `json:"ENTITLEMENT_MESSAGE_SLOT_DETAIL"`
 }
 
-// PlaybackExperienceMetadata contains the envelope and related data needed for playback requests.
-type PlaybackExperienceMetadata struct {
-   PlaybackEnvelope string `json:"playbackEnvelope"`
-   ExpiryTime       int64  `json:"expiryTime"`
-   CorrelationId    string `json:"correlationId"`
-}
-
-func (*PlaybackExperienceMetadata) Cache() string {
-   return "rosso/provider/amazon/PlaybackExperienceMetadata"
-}
-
 // PlaybackResources is the GetVodPlaybackResources response, trimmed to the
 // fields we use.
 type PlaybackResources struct {
