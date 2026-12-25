@@ -7,15 +7,12 @@ import (
    "os"
 )
 
-func main() {
-   log.SetFlags(log.Ltime)
-   err := do(os.Args[1:])
-   if err != nil {
-      log.Print(err)
-   }
+var config = maya.Config{
+   "address":  {"https://nbc.com/saturday-night-live/video/december-19-timothee-chalamet/9000484438"},
+   "dash":     {"video/1080_7830k"},
+   "do":       {"address", "dash"},
+   "widevine": {"L3 MIRC ONIDA"},
 }
-
-///
 
 func do(args []string) error {
    if len(args) == 0 {
@@ -38,13 +35,6 @@ func do(args []string) error {
       return do_dash()
    }
    return nil
-}
-
-var config = maya.Config{
-   "address":  {"https://nbc.com/saturday-night-live/video/december-19-timothee-chalamet/9000484438"},
-   "dash":     {"video/1080_7830k"},
-   "do":       {"address", "dash"},
-   "widevine": {"L3 MIRC ONIDA"},
 }
 
 func do_address() error {
@@ -79,4 +69,12 @@ func do_dash() error {
       Drm:     maya.DrmWidevine,
       License: nbc.FetchWidevine,
    })
+}
+
+func main() {
+   log.SetFlags(log.Ltime)
+   err := do(os.Args[1:])
+   if err != nil {
+      log.Print(err)
+   }
 }

@@ -8,47 +8,24 @@ import (
    "os"
 )
 
-var config = maya.Config{
-   "bitrate adaptation": {"CVBR", "CBR"},
-   "device type id":     {},
-   "do":                 {"initiate login", "complete login"},
-   "playReady":          {},
-   "title id":           {},
-}
-
 func cache(name string) string {
    return fmt.Sprintf("41.neocities.org/rosso/provider/amazon.%s.json", name)
 }
 
-func do(args []string) error {
-   c.dynamic_range = "None"
-   c.video_codec = "H264"
-
-   flags := maya.FlagSet{
-      {Name: "playback", Value: &c.playback},
-      {
-         Name:  "bitrate-adaptation",
-         Value: &c.bitrate_adaptation,
-         Usage: "CVBR CBR",
-         Needs: []string{"playback"},
-      },
-      {
-         Name:  "dynamic-range",
-         Value: &c.dynamic_range,
-         Usage: "None HDR10 DolbyVision",
-         Needs: []string{"playback"},
-      },
-      {
-         Name:  "video-codec",
-         Value: &c.video_codec,
-         Usage: "H264 H265",
-         Needs: []string{"playback"},
-      },
-      {Name: "dash-id", Value: &c.dash_id},
+func (c *config) do(args []string) error {
+   if len(args) == 0 {
+      log.Print("amazon write")
+      log.Print("amazon read")
+      return nil
    }
-   if err := flags.Parse(os.Args[1:]); err != nil {
+   if args[0] == "write" {
+      return maya.ConfigWrite("amazon.txt", configs)
+   }
+   err := maya.ConfigRead("amazon.txt", c)
+   if err != nil {
       return err
    }
+
    switch {
    case bool(c.settings):
       return maya.CachePrint(c)
@@ -68,28 +45,6 @@ func do(args []string) error {
       return c.do_dash_id()
    }
    return flags.Usage(os.Stderr, "amazon")
-}
-
-func main() {
-   log.SetFlags(log.Ltime)
-   err := do(os.Args[1:])
-   if err != nil {
-      log.Print(err)
-   }
-}
-
-type client struct {
-   settings           maya.FlagBool
-   DeviceTypeId       maya.FlagString
-   PlayReady          maya.FlagString
-   TitleId            maya.FlagString
-   bitrate_adaptation maya.FlagString
-   complete_login     maya.FlagBool
-   dash_id            maya.FlagString
-   dynamic_range      maya.FlagString
-   initiate_login     maya.FlagBool
-   playback           maya.FlagBool
-   video_codec        maya.FlagString
 }
 
 func (*client) Cache() string {
