@@ -107,10 +107,6 @@ func FetchAccount(id, password string) (*Account, error) {
    return &result, nil
 }
 
-func (*Account) Cache() string {
-   return "rosso/provider/rtbf/Account"
-}
-
 func (a *Account) Identity() (*Identity, error) {
    body := url.Values{
       "APIKey":      {api_key},
@@ -144,10 +140,6 @@ type Entitlement struct {
    } `json:"formats"`
    Message   string `json:"message"`
    PlayToken string `json:"playToken"`
-}
-
-func (*Entitlement) Cache() string {
-   return "rosso/provider/rtbf/Entitlement"
 }
 
 func (e *Entitlement) FetchWidevine(body []byte) ([]byte, error) {

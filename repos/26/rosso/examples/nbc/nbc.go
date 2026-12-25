@@ -3,57 +3,43 @@ package main
 import (
    "41.neocities.org/maya"
    "41.neocities.org/rosso/provider/nbc"
-   "encoding/json/jsontext"
-   "encoding/json/v2"
-   "errors"
    "log"
    "os"
-   "path/filepath"
 )
 
-func main() {
-   log.SetFlags(log.Ltime)
-   if err := new(configuration).do(os.Args); err != nil {
-      log.Print(err)
-   }
+var config = maya.Config{
+   "address":  {"https://nbc.com/saturday-night-live/video/december-19-timothee-chalamet/9000484438"},
+   "dash":     {"video/1080_7830k"},
+   "do":       {"address", "dash"},
+   "manifest": {"maya.Manifest.json"},
+   "widevine": {"L3 MIRC ONIDA"},
 }
 
-type configuration struct {
-   Address  string
-   Cache    string
-   Dash     string
-   Do       string
-   Widevine string
-}
-
-func (c *configuration) do(args []string) error {
-   if len(args) != 2 {
-      return errors.New("nbc nbc.json")
+func do(args []string) error {
+   if len(args) == 0 {
+      log.Print("nbc write")
+      log.Print("nbc read")
+      return nil
    }
-   name := args[1]
-   data, err := os.ReadFile(name)
+   if args[0] == "write" {
+      return config.Write("nbc.txt")
+   }
+   var err error
+   config, err = maya.ConfigRead("nbc.txt")
    if err != nil {
-      data, err = json.Marshal(c, jsontext.Multiline(true))
-      if err != nil {
-         return err
-      }
-      log.Println("WriteFile", name)
-      return os.WriteFile(name, data, os.ModePerm)
-   }
-   if err = json.Unmarshal(data, c); err != nil {
       return err
    }
-   switch c.Do {
-   case "Address":
-      return c.do_address()
-   case "Dash":
-      return c.do_dash()
+   switch config.Get("do") {
+   case "address":
+      return do_address()
+   case "dash":
+      return do_dash()
    }
    return nil
 }
 
-func (c *configuration) do_address() error {
-   name, err := nbc.GetName(c.Address)
+func do_address() error {
+   name, err := nbc.GetName(config.Get("address"))
    if err != nil {
       return err
    }
@@ -66,24 +52,30 @@ func (c *configuration) do_address() error {
       return err
    }
    manifest := maya.Manifest{Url: stream.GetManifest()}
-   if err = manifest.DashList(); err != nil {
+   err = manifest.DashList()
+   if err != nil {
       return err
    }
-   return maya.CacheWrite(c.manifest(), manifest)
+   return maya.CacheWrite(config.Get("manifest"), &manifest)
 }
 
-func (c *configuration) do_dash() error {
+func do_dash() error {
    var manifest maya.Manifest
-   if err := maya.CacheRead(c.manifest(), &manifest); err != nil {
+   err := maya.CacheRead(config.Get("manifest"), &manifest)
+   if err != nil {
       return err
    }
-   return manifest.DashDownload(c.Dash, &maya.Options{
-      Device:  c.Widevine,
+   return manifest.DashDownload(config.Get("dash"), &maya.Options{
+      Device:  config.Get("widevine"),
       Drm:     maya.DrmWidevine,
       License: nbc.FetchWidevine,
    })
 }
 
-func (c *configuration) manifest() string {
-   return filepath.Join(c.Cache, "rosso/research/nbc/manifest")
+func main() {
+   log.SetFlags(log.Ltime)
+   err := do(os.Args[1:])
+   if err != nil {
+      log.Print(err)
+   }
 }

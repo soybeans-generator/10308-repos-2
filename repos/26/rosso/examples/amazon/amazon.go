@@ -8,6 +8,10 @@ import (
    "os"
 )
 
+func cache(name string) string {
+   return fmt.Sprintf("41.neocities.org/rosso/provider/amazon.%s.json", name)
+}
+
 func main() {
    log.SetFlags(log.Ltime)
    if err := new(client).do(); err != nil {
@@ -218,4 +222,20 @@ func (c *client) do_title_id() error {
    }
    fmt.Println(resource)
    return maya.CacheEncode(c)
+}
+
+func (*ActorToken) Cache() string {
+   return cache("ActorToken")
+}
+
+func (*CodePair) Cache() string {
+   return cache("CodePair")
+}
+
+func (*PlaybackExperienceMetadata) Cache() string {
+   return cache("PlaybackExperienceMetadata")
+}
+
+func (*TokenPair) Cache() string {
+   return cache("TokenPair")
 }

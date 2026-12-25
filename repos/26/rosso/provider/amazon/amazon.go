@@ -20,10 +20,6 @@ const hostAmazonAPI = "https://api.amazon.com"
 
 // the wrong DTID will fail the license request. if you change the DTID you
 // need to relog. also if you get a failed license request try provision again.
-// this might be UHD also
-// > amazon-device -dtid A3GTP8TAF8V3YG
-// manufacturer name: Hisense TV
-// model number: HU43K3110FW
 var Devices = []Device{
    {
       Manufacturer:  "EXPRESS LUCK TECHNOLOGY LIMITED",
@@ -126,10 +122,6 @@ func GetActorToken(tokens *TokenPair, profile *Profile, deviceTypeID string) (*A
    return &token, nil
 }
 
-func (*ActorToken) Cache() string {
-   return "rosso/provider/amazon/ActorToken"
-}
-
 // CodePair represents the public and private codes used for device linking.
 type CodePair struct {
    PublicCode  string `json:"public_code"`
@@ -180,10 +172,6 @@ func CreateCodePair(deviceTypeID string) (*CodePair, error) {
    return &result, nil
 }
 
-func (*CodePair) Cache() string {
-   return "rosso/provider/amazon/CodePair"
-}
-
 func (c *CodePair) String() string {
    var data strings.Builder
    data.WriteString("Please navigate to https://amazon.com/gp/video/ontv\n")
@@ -198,6 +186,13 @@ type Device struct {
    Model         string
    SecurityLevel int
    DeviceTypeID  string
+}
+
+// PlaybackExperienceMetadata contains the envelope and related data needed for playback requests.
+type PlaybackExperienceMetadata struct {
+   PlaybackEnvelope string `json:"playbackEnvelope"`
+   ExpiryTime       int64  `json:"expiryTime"`
+   CorrelationId    string `json:"correlationId"`
 }
 
 // Profile represents an Amazon actor profile.
@@ -335,10 +330,6 @@ func PollRegister(codes *CodePair, deviceTypeID string) (*TokenPair, error) {
    }
    bearer := result.Response.Success.Tokens.Bearer
    return &bearer, nil
-}
-
-func (*TokenPair) Cache() string {
-   return "rosso/provider/amazon/TokenPair"
 }
 
 // Refresh exchanges the existing refresh token for a new access token

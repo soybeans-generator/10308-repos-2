@@ -53,10 +53,6 @@ func FetchActivationCode() (*ActivationCode, error) {
    return &code, nil
 }
 
-func (*ActivationCode) Cache() string {
-   return "rosso/provider/stan/ActivationCode"
-}
-
 func (a *ActivationCode) FetchToken() (*WebToken, error) {
    req, err := http.NewRequest("GET", a.Url, nil)
    if err != nil {
@@ -114,10 +110,6 @@ type AppSession struct {
    Now     int64     `json:"now"`
    UserId  string    `json:"userId"`
    Errors  ApiErrors `json:"errors"`
-}
-
-func (*AppSession) Cache() string {
-   return "rosso/provider/stan/AppSession"
 }
 
 // DRM options: "widevine" or "playready"
@@ -191,10 +183,6 @@ func (m *Media) BaseUrl(host string) (string, error) {
    return video.String(), nil
 }
 
-func (*Media) Cache() string {
-   return "rosso/provider/stan/Media"
-}
-
 // LicensePlayReady requests a PlayReady license. The response is raw XML.
 func (m *Media) LicensePlayReady(data []byte) ([]byte, error) {
    req, err := http.NewRequest(
@@ -264,10 +252,6 @@ func (q Quality) String() string {
 // It is used as the payload for the session request.
 type WebToken struct {
    JwToken string `json:"jwToken"`
-}
-
-func (*WebToken) Cache() string {
-   return "rosso/provider/stan/WebToken"
 }
 
 // FetchSession exchanges the WebToken for a full AppSession.
