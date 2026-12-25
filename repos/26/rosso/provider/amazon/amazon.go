@@ -60,6 +60,11 @@ func doRequest(req *http.Request) (*http.Response, error) {
    return client.Do(req)
 }
 
+// ActorToken represents an actor-specific access token.
+type ActorToken struct {
+   Token string `json:"token"`
+}
+
 // GetActorToken exchanges the account refresh token and actor ID for an actor-specific access token.
 func GetActorToken(tokens *TokenPair, profile *Profile, deviceTypeID string) (*ActorToken, error) {
 
@@ -117,6 +122,12 @@ func GetActorToken(tokens *TokenPair, profile *Profile, deviceTypeID string) (*A
    return &token, nil
 }
 
+// CodePair represents the public and private codes used for device linking.
+type CodePair struct {
+   PublicCode  string `json:"public_code"`
+   PrivateCode string `json:"private_code"`
+}
+
 // CreateCodePair requests a public and private code pair for device linking.
 func CreateCodePair(deviceTypeID string) (*CodePair, error) {
    if deviceTypeID == "" {
@@ -161,70 +172,12 @@ func CreateCodePair(deviceTypeID string) (*CodePair, error) {
    return &result, nil
 }
 
-// PollRegister attempts to register the device. This should typically be called in a loop
-// until it returns success (after the user links the device on the web).
-func PollRegister(codes *CodePair, deviceTypeID string) (*TokenPair, error) {
-
-   payload := map[string]any{
-      "auth_data": map[string]any{
-         "code_pair": map[string]string{
-            "public_code":  codes.PublicCode,
-            "private_code": codes.PrivateCode,
-         },
-      },
-      "registration_data": map[string]string{
-         "app_name":      app_name,
-         "app_version":   "app_version",
-         "device_model":  "device_model",
-         "device_serial": deviceID,
-         "device_type":   deviceTypeID,
-         "os_version":    "os_version",
-         // if you change deviceID this is required
-         "device_name": time.Now().Format(time.DateTime),
-      },
-      "requested_token_type": []string{"bearer"},
-   }
-   body, err := json.Marshal(payload)
-   if err != nil {
-      return nil, err
-   }
-   req, err := http.NewRequest(
-      "POST", hostAmazonAPI+"/auth/register", bytes.NewBuffer(body),
-   )
-   if err != nil {
-      return nil, err
-   }
-
-   resp, err := doRequest(req)
-   if err != nil {
-      return nil, err
-   }
-   defer resp.Body.Close()
-
-   var result struct {
-      Response struct {
-         Success struct {
-            Tokens struct {
-               Bearer TokenPair `json:"bearer"`
-            } `json:"tokens"`
-         } `json:"success"`
-         Error struct {
-            Code    string `json:"code"`
-            Message string `json:"message"`
-         } `json:"error"`
-      } `json:"response"`
-   }
-   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
-      return nil, err
-   }
-   if result.Response.Error.Code != "" {
-      return nil, fmt.Errorf("amazon API error: %s - %s", result.Response.Error.Code, result.Response.Error.Message)
-   }
-   if resp.StatusCode != http.StatusOK {
-      return nil, fmt.Errorf("unexpected status code: %d", resp.StatusCode)
-   }
-   bearer := result.Response.Success.Tokens.Bearer
-   return &bearer, nil
+func (c *CodePair) String() string {
+   var data strings.Builder
+   data.WriteString("Please navigate to https://amazon.com/gp/video/ontv\n")
+   data.WriteString("Enter the following code: ")
+   data.WriteString(c.PublicCode)
+   return data.String()
 }
 
 // Device represents the metadata for a supported hardware device.
@@ -233,6 +186,13 @@ type Device struct {
    Model         string
    SecurityLevel int
    DeviceTypeID  string
+}
+
+// PlaybackExperienceMetadata contains the envelope and related data needed for playback requests.
+type PlaybackExperienceMetadata struct {
+   PlaybackEnvelope string `json:"playbackEnvelope"`
+   ExpiryTime       int64  `json:"expiryTime"`
+   CorrelationId    string `json:"correlationId"`
 }
 
 // Profile represents an Amazon actor profile.
@@ -299,12 +259,77 @@ func GetPrimaryProfile(tokens *TokenPair, deviceTypeID string) (*Profile, error)
    return nil, fmt.Errorf("default profile not found")
 }
 
-func (c *CodePair) String() string {
-   var data strings.Builder
-   data.WriteString("Please navigate to https://amazon.com/gp/video/ontv\n")
-   data.WriteString("Enter the following code: ")
-   data.WriteString(c.PublicCode)
-   return data.String()
+// TokenPair represents the access and refresh tokens returned upon successful
+// registration
+type TokenPair struct {
+   AccessToken  string `json:"access_token"`
+   RefreshToken string `json:"refresh_token"`
+}
+
+// PollRegister attempts to register the device. This should typically be called in a loop
+// until it returns success (after the user links the device on the web).
+func PollRegister(codes *CodePair, deviceTypeID string) (*TokenPair, error) {
+
+   payload := map[string]any{
+      "auth_data": map[string]any{
+         "code_pair": map[string]string{
+            "public_code":  codes.PublicCode,
+            "private_code": codes.PrivateCode,
+         },
+      },
+      "registration_data": map[string]string{
+         "app_name":      app_name,
+         "app_version":   "app_version",
+         "device_model":  "device_model",
+         "device_serial": deviceID,
+         "device_type":   deviceTypeID,
+         "os_version":    "os_version",
+         // if you change deviceID this is required
+         "device_name": time.Now().Format(time.DateTime),
+      },
+      "requested_token_type": []string{"bearer"},
+   }
+   body, err := json.Marshal(payload)
+   if err != nil {
+      return nil, err
+   }
+   req, err := http.NewRequest(
+      "POST", hostAmazonAPI+"/auth/register", bytes.NewBuffer(body),
+   )
+   if err != nil {
+      return nil, err
+   }
+
+   resp, err := doRequest(req)
+   if err != nil {
+      return nil, err
+   }
+   defer resp.Body.Close()
+
+   var result struct {
+      Response struct {
+         Success struct {
+            Tokens struct {
+               Bearer TokenPair `json:"bearer"`
+            } `json:"tokens"`
+         } `json:"success"`
+         Error struct {
+            Code    string `json:"code"`
+            Message string `json:"message"`
+         } `json:"error"`
+      } `json:"response"`
+   }
+   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
+      return nil, err
+   }
+   if result.Response.Error.Code != "" {
+      return nil, fmt.Errorf("amazon API error: %s - %s", result.Response.Error.Code, result.Response.Error.Message)
+   }
+   if resp.StatusCode != http.StatusOK {
+      return nil, fmt.Errorf("unexpected status code: %d", resp.StatusCode)
+   }
+   bearer := result.Response.Success.Tokens.Bearer
+   return &bearer, nil
 }
 
 // Refresh exchanges the existing refresh token for a new access token

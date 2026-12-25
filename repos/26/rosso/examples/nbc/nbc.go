@@ -11,6 +11,7 @@ var config = maya.Config{
    "address":  {"https://nbc.com/saturday-night-live/video/december-19-timothee-chalamet/9000484438"},
    "dash":     {"video/1080_7830k"},
    "do":       {"address", "dash"},
+   "manifest": {"maya.Manifest.json"},
    "widevine": {"L3 MIRC ONIDA"},
 }
 
@@ -55,12 +56,12 @@ func do_address() error {
    if err != nil {
       return err
    }
-   return maya.CacheWrite(&manifest)
+   return maya.CacheWrite(config.Get("manifest"), &manifest)
 }
 
 func do_dash() error {
    var manifest maya.Manifest
-   err := maya.CacheRead(&manifest)
+   err := maya.CacheRead(config.Get("manifest"), &manifest)
    if err != nil {
       return err
    }
