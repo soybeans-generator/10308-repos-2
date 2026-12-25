@@ -42,11 +42,12 @@ title: molly ringwald annoyed
 title: Paris Hilton Disgusted
   url: https://giphy.com/gifs/paris-hilton-be-like-gif-R0jWWtH1CtFEk
 
-title: Un si grand soleil - no
-  url: https://giphy.com/gifs/unsigrandsoleil-un-si-grand-soleil-ZZkn0rKqyFDJHhqSuZ
-
 title: Un si grand soleil - sad
   url: https://giphy.com/gifs/unsigrandsoleil-sad-annoyed-un-si-grand-soleil-YFEqNRswsqJFHjkIjS
 
 title: vienna blood I concur
   url: https://giphy.com/gifs/pbs-season-3-drama-vienna-blood-dUDNfPL6lGUMZqt8xG
+
+## penelope cruz lying
+
+https://giphy.com/gifs/PBSSoCal-pbs-socal-actors-on-variety-studio-cAInSJPEpVsepsOoPE
