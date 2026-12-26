@@ -8,40 +8,20 @@ import (
    "os"
 )
 
-///
-
-func main() {
-   log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
-      log.Print(err)
+func (c *config) do(args []string) error {
+   if len(args) == 0 {
+      log.Print("amc write")
+      log.Print("amc read")
+      return nil
    }
-}
-
-type client struct {
-   settings maya.FlagBool
-   Widevine maya.FlagString
-   dash_id  maya.FlagString
-   email    maya.FlagString
-   movie    maya.FlagInt
-   password maya.FlagString
-}
-
-func (*client) Cache() string {
-   return "rosso/examples/amc/client"
-}
-
-func (c *client) do() error {
-   flags := maya.FlagSet{
-      {Name: "settings", Value: &c.settings},
-      {Name: "widevine-folder", Value: &c.Widevine},
-      {Name: "email", Value: &c.email, Needs: []string{"password"}},
-      {Name: "password", Value: &c.password, Needs: []string{"email"}},
-      {Name: "movie", Value: &c.movie},
-      {Name: "dash-id", Value: &c.dash_id},
+   if args[0] == "write" {
+      return maya.ConfigWrite("amc.txt", configs)
    }
-   if err := flags.Parse(os.Args[1:]); err != nil {
+   err := maya.ConfigRead("amc.txt", c)
+   if err != nil {
       return err
    }
+
    switch {
    case bool(c.settings):
       return maya.CachePrint(c)
@@ -57,7 +37,7 @@ func (c *client) do() error {
    return flags.Usage(os.Stderr, "amc")
 }
 
-func (c *client) do_dash_id() error {
+func (c *config) do_dash_id() error {
    var (
       manifest maya.Manifest
       stream   amc.Stream
@@ -77,7 +57,7 @@ func (c *client) do_dash_id() error {
    })
 }
 
-func (c *client) do_email_password() error {
+func (c *config) do_email_password() error {
    auth_data, err := amc.Login(string(c.email), string(c.password))
    if err != nil {
       return err
@@ -85,7 +65,7 @@ func (c *client) do_email_password() error {
    return maya.CacheEncode(auth_data)
 }
 
-func (c *client) do_movie() error {
+func (c *config) do_movie() error {
    var auth_data amc.AuthData
    if err := maya.CacheDecode(&auth_data); err != nil {
       return err

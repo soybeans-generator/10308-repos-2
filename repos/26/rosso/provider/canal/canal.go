@@ -143,10 +143,6 @@ type Player struct {
    Url string `json:"url"` // MPD
 }
 
-func (*Player) Cache() string {
-   return "rosso/provider/canal/Player"
-}
-
 func (p *Player) FetchWidevine(body []byte) ([]byte, error) {
    resp, err := doPost(p.Drm.LicenseUrl, nil, body)
    if err != nil {
@@ -186,10 +182,6 @@ func FetchSession(ssoToken string) (*Session, error) {
       return nil, err
    }
    return &result, nil
-}
-
-func (*Session) Cache() string {
-   return "rosso/provider/canal/Session"
 }
 
 func (s *Session) Episodes(tracking string, season int) ([]Episode, error) {

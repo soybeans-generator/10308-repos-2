@@ -114,10 +114,6 @@ func RequestDeviceCode() (*DeviceCode, error) {
    return &result, nil
 }
 
-func (*DeviceCode) Cache() string {
-   return "rosso/provider/criterion/DeviceCode"
-}
-
 // TokenSet is the body of POST /oauth/token. On a non-200 answer the OAuth
 // error fields are filled instead of the tokens.
 type TokenSet struct {
@@ -218,10 +214,6 @@ func postToken(form url.Values) (*TokenSet, error) {
       return nil, fmt.Errorf("token: %v", resp.Status)
    }
    return &result, nil
-}
-
-func (*TokenSet) Cache() string {
-   return "rosso/provider/criterion/Token"
 }
 
 // Expiry is when AccessToken stops being valid, measured from the moment this

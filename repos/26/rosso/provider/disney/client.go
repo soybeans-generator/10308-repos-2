@@ -118,10 +118,6 @@ type Token struct {
    RefreshToken    string `json:"refreshToken"`
 }
 
-func (*Token) Cache() string {
-   return "rosso/provider/disney/Token"
-}
-
 // request: Account
 func (t *Token) FetchPage(entity string) (*Page, error) {
    if err := t.assert("Account"); err != nil {

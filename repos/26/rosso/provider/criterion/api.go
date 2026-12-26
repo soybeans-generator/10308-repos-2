@@ -41,10 +41,6 @@ type Session struct {
    Token string `json:"access_token"`
 }
 
-func (*Session) Cache() string {
-   return "rosso/provider/criterion/Session"
-}
-
 // FetchPlayback returns the signed playback entries for one media id. This is
 // the only authenticated request in the package: the bearer comes straight off
 // Session.Token.
@@ -88,10 +84,6 @@ type Source struct {
          URL string `json:"url"`
       } `json:"playready"`
    } `json:"drm"`
-}
-
-func (*Source) Cache() string {
-   return "rosso/provider/criterion/Source"
 }
 
 // FetchWidevine posts a Widevine challenge to the licence URL from playback and

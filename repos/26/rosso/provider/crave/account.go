@@ -21,9 +21,10 @@ func PerformLogin(username string, password string) (*AccountToken, error) {
    values.Set("password", password)
    values.Set("username", username)
 
-   body := []byte(values.Encode())
-
-   req, err := http.NewRequest(http.MethodPost, "https://account.bellmedia.ca/api/login/v2.1", bytes.NewReader(body))
+   req, err := http.NewRequest(
+      http.MethodPost, "https://account.bellmedia.ca/api/login/v2.1",
+      strings.NewReader(values.Encode()),
+   )
    if err != nil {
       return nil, err
    }
@@ -44,10 +45,6 @@ func PerformLogin(username string, password string) (*AccountToken, error) {
    }
 
    return result, nil
-}
-
-func (*AccountToken) Cache() string {
-   return "rosso/provider/crave/AccountToken"
 }
 
 type Profile struct {
@@ -145,10 +142,6 @@ func SwitchProfile(account *AccountToken, profileId string) (*ProfileToken, erro
    }
 
    return result, nil
-}
-
-func (*ProfileToken) Cache() string {
-   return "rosso/provider/crave/ProfileToken"
 }
 
 type Subscription struct {

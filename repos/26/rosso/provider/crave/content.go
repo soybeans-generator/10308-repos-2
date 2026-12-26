@@ -224,10 +224,6 @@ func ParseMedia(rawUrl string) (*Media, error) {
    return media_data, nil
 }
 
-func (*Media) Cache() string {
-   return "rosso/provider/crave/Media"
-}
-
 type Playback struct {
    ContentId      int            `json:"contentId,string"`
    ContentPackage ContentPackage `json:"contentPackage"`
@@ -261,8 +257,4 @@ func GetPlayback(token *ProfileToken, activeMedia *Media) (*Playback, error) {
       return nil, errors.New(result.Error)
    }
    return &result, nil
-}
-
-func (*Playback) Cache() string {
-   return "rosso/provider/crave/Playback"
 }
