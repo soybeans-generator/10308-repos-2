@@ -8,18 +8,75 @@ import (
    "os"
 )
 
-func (c *config) do_initiate_login() error {
-   codes, err := amazon.CreateCodePair(c.DeviceTypeId)
+var configs = []config{
+   {BitrateAdaptation: "CBR"},
+   {BitrateAdaptation: "CVBR"},
+   {Dash: "video=20000000"},
+   {DeviceTypeId: "A3NM0WFSU3DLT5"},
+   {Do: "complete login"},
+   {Do: "dash"},
+   {Do: "initiate login"},
+   {Do: "playback"},
+   {Do: "title"},
+   {DynamicRange: "DolbyVision"},
+   {DynamicRange: "HDR10"},
+   {DynamicRange: "None"},
+   {PlayReady: "SL3000 EXPRESS LUCK LE-"},
+   {Title: "amzn1.dv.gti.af991753-e4cf-4d28-880d-dfca3d1e8d24"},
+   {VideoCodec: "H264"},
+   {VideoCodec: "H265"},
+}
+
+func main() {
+   log.SetFlags(log.Ltime)
+   err := new(config).do(os.Args[1:])
    if err != nil {
-      return fmt.Errorf("failed to create code pair: %v", err)
+      log.Print(err)
    }
-   fmt.Println(codes)
-   return maya.CacheWrite("41.neocities.org/rosso/provider/amazon.CodePair.json", codes)
+}
+
+type config struct {
+   BitrateAdaptation string
+   DeviceTypeId      string
+   Do                string
+   DynamicRange      string
+   VideoCodec        string
+   PlayReady         string
+   Dash              string
+   Title             string
+}
+
+func (c *config) do(args []string) error {
+   if len(args) == 0 {
+      log.Print("amazon write")
+      log.Print("amazon read")
+      return nil
+   }
+   if args[0] == "write" {
+      return maya.ConfigWrite("amazon.txt", configs)
+   }
+   err := maya.ConfigRead("amazon.txt", c)
+   if err != nil {
+      return err
+   }
+   switch c.Do {
+   case "initiate login":
+      return c.do_initiate_login()
+   case "complete login":
+      return c.do_complete_login()
+   case "title":
+      return c.do_title()
+   case "playback":
+      return c.do_playback()
+   case "dash":
+      return c.do_dash()
+   }
+   return nil
 }
 
 func (c *config) do_complete_login() error {
    code_pair := &amazon.CodePair{}
-   err := maya.CacheRead("41.neocities.org/rosso/provider/amazon.CodePair.json", code_pair)
+   err := maya.CacheRead(code_pair)
    if err != nil {
       return err
    }
@@ -27,22 +84,22 @@ func (c *config) do_complete_login() error {
    if err != nil {
       return err
    }
-   return maya.CacheWrite("41.neocities.org/rosso/provider/amazon.TokenPair.json", token_pair)
+   return maya.CacheWrite(token_pair)
 }
 
 func (c *config) do_dash() error {
    actor_token := &amazon.ActorToken{}
-   err := maya.CacheRead("41.neocities.org/rosso/provider/amazon.ActorToken.json", actor_token)
+   err := maya.CacheRead(actor_token)
    if err != nil {
       return err
    }
    metadata := &amazon.PlaybackExperienceMetadata{}
-   err = maya.CacheRead("41.neocities.org/rosso/provider/amazon.PlaybackExperienceMetadata.json", metadata)
+   err = maya.CacheRead(metadata)
    if err != nil {
       return err
    }
    var manifest maya.Manifest
-   err = maya.CacheRead("41.neocities.org/maya.Manifest.json", &manifest)
+   err = maya.CacheRead(&manifest)
    if err != nil {
       return err
    }
@@ -58,9 +115,18 @@ func (c *config) do_dash() error {
    })
 }
 
+func (c *config) do_initiate_login() error {
+   code_pair, err := amazon.CreateCodePair(c.DeviceTypeId)
+   if err != nil {
+      return fmt.Errorf("failed to create code pair: %v", err)
+   }
+   fmt.Println(code_pair)
+   return maya.CacheWrite(code_pair)
+}
+
 func (c *config) do_playback() error {
    var token_pair amazon.TokenPair
-   err := maya.CacheRead("41.neocities.org/rosso/provider/amazon.TokenPair.json", &token_pair)
+   err := maya.CacheRead(&token_pair)
    if err != nil {
       return err
    }
@@ -108,15 +174,15 @@ func (c *config) do_playback() error {
    if err != nil {
       return err
    }
-   err = maya.CacheWrite("41.neocities.org/maya.Manifest.json", manifest)
+   err = maya.CacheWrite(actor_token)
    if err != nil {
       return err
    }
-   err = maya.CacheWrite("41.neocities.org/rosso/provider/amazon.ActorToken.json", actor_token)
+   err = maya.CacheWrite(&manifest)
    if err != nil {
       return err
    }
-   return maya.CacheWrite("41.neocities.org/rosso/provider/amazon.PlaybackExperienceMetadata.json", metadata)
+   return maya.CacheWrite(metadata)
 }
 
 func (c *config) do_title() error {

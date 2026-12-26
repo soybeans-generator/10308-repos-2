@@ -8,6 +8,8 @@ import (
    "os"
 )
 
+///
+
 func main() {
    log.SetFlags(log.Ltime)
    if err := new(client).do(); err != nil {

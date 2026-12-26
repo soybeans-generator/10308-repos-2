@@ -145,10 +145,6 @@ func FetchStart(marketCode string) (*Start, error) {
    return &result.Data, nil
 }
 
-func (*Start) Cache() string {
-   return "rosso/provider/rakuten/Start"
-}
-
 type StartRequest struct {
    DeviceIdentifier string         `json:"device_identifier"`
    DeviceMetadata   DeviceMetadata `json:"device_metadata"`
@@ -228,10 +224,6 @@ func fetchStreaming(contentId string, contentType string, userClassification Cla
    }
 
    return nil, errors.New("no stream infos found")
-}
-
-func (*StreamInfo) Cache() string {
-   return "rosso/provider/rakuten/StreamInfo"
 }
 
 func (s *StreamInfo) FetchLicense(challenge []byte) ([]byte, error) {

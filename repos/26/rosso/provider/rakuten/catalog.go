@@ -70,10 +70,6 @@ func ParseAddress(targetUrl string) (*Address, error) {
    return parsed, nil
 }
 
-func (*Address) Cache() string {
-   return "rosso/provider/rakuten/Address"
-}
-
 func (a *Address) IsMovie() bool {
    return a.ContentType == "movies"
 }
