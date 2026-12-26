@@ -105,10 +105,6 @@ func FetchLogin(username, password string) (*Login, error) {
    return result, nil
 }
 
-func (*Login) Cache() string {
-   return "rosso/provider/oldflix/Login"
-}
-
 // https://oldflix.com.br/browse/play/5d5d54a4d55dc050f8468513
 func (l *Login) FetchBrowse(id string) (*Browse, error) {
    body := url.Values{"id": {id}}.Encode()

@@ -113,10 +113,6 @@ type Media struct {
    Part     []VodPart `json:"Part"`
 }
 
-func (*Media) Cache() string {
-   return "rosso/provider/plex/Media"
-}
-
 func (m *Media) GetManifest(userData *User) string {
    endpoint := &url.URL{
       Scheme: "https",
@@ -161,10 +157,6 @@ func CreateUser() (*User, error) {
    }
 
    return &result, nil
-}
-
-func (*User) Cache() string {
-   return "rosso/provider/plex/User"
 }
 
 type VodMetadata struct {

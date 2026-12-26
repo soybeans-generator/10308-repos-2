@@ -308,10 +308,6 @@ func playback_request(token, edit_id, drm string) (*Playback, error) {
    return &result, nil
 }
 
-func (*Playback) Cache() string {
-   return "rosso/provider/hboMax/Playback"
-}
-
 // GetManifest returns the MPD location with the "_fallback" marker removed.
 func (p *Playback) GetManifest() string {
    return strings.Replace(p.Fallback.Manifest.Url, "_fallback", "", 1)
@@ -373,8 +369,4 @@ func (i *Initiate) String() string {
    data.WriteString("\nlinking code: ")
    data.WriteString(i.LinkingCode)
    return data.String()
-}
-
-func (*Login) Cache() string {
-   return "rosso/provider/hboMax/Login"
 }

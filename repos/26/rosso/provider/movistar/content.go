@@ -161,10 +161,6 @@ func Details(id int) (*Track, error) {
    return t, nil
 }
 
-func (*Track) Cache() string {
-   return "rosso/provider/movistar/Track"
-}
-
 type detailsData struct {
    VodItems []struct {
       UrlVideo   string `json:"UrlVideo"`

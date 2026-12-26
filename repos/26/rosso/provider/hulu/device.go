@@ -101,10 +101,6 @@ func FetchDevice(email, password string) (*Device, error) {
    return &result.Data, nil
 }
 
-func (*Device) Cache() string {
-   return "rosso/provider/hulu/Device"
-}
-
 func (d *Device) DeepLink(id string) (*DeepLink, error) {
    location := &url.URL{
       Scheme: "https",
