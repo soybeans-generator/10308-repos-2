@@ -22,6 +22,10 @@ var configs = []config{
    {VideoCodec: "H265"},
 }
 
+func cache(s string) string {
+   fmt.Sprintf("41.neocities.org/rosso/provider/amazon.%v.json", s)
+}
+
 func main() {
    log.SetFlags(log.Ltime)
    err := new(config).do(os.Args[1:])
@@ -61,10 +65,103 @@ func (c *config) do(args []string) error {
       return c.do_complete_login()
    case "title":
       return c.do_title()
+
    case "playback":
       return c.do_playback()
    case "dash":
       return c.do_dash()
    }
+   return nil
+}
+
+func (c *config) do_complete_login() error {
+   code_pair := amazon.CodePair{}
+   err := maya.CacheRead(cache("CodePair"), code_pair)
+   if err != nil {
+      return err
+   }
+   token_pair, err := amazon.PollRegister(code_pair, c.DeviceTypeId)
+   if err != nil {
+      return err
+   }
+   return maya.CacheWrite(cache("TokenPair"), token_pair)
+}
+
+func (c *config) do_initiate_login() error {
+   codes, err := amazon.CreateCodePair(c.DeviceTypeId)
+   if err != nil {
+      return fmt.Errorf("failed to create code pair: %v", err)
+   }
+   fmt.Println(codes)
+   return maya.CacheWrite(cache("CodePair"), codes)
+}
+
+func (c *config) do_playback() error {
+   var token_pair amazon.TokenPair
+   err := maya.CacheRead(cache("TokenPair"), &token_pair)
+   if err != nil {
+      return err
+   }
+   err = token_pair.Refresh()
+   if err != nil {
+      return err
+   }
+   profile, err := amazon.GetPrimaryProfile(&token_pair, c.DeviceTypeId)
+   if err != nil {
+      return err
+   }
+   actor_token, err := amazon.GetActorToken(&token_pair, profile, c.DeviceTypeId)
+   if err != nil {
+      return err
+   }
+   resource, err := amazon.GetItemDetails(actor_token, c.Title, c.DeviceTypeId)
+   if err != nil {
+      return err
+   }
+   metadata, err := resource.GetPlaybackExperienceMetadata()
+   if err != nil {
+      return err
+   }
+   playback := amazon.VodPlaybackParams{
+      ActorToken:                 actor_token,
+      BitrateAdaptation:          c.BitrateAdaptation,
+      DRMType:                    "PlayReady",
+      DeviceTypeID:               c.DeviceTypeId,
+      DynamicRangeFormat:         c.DynamicRange,
+      MaxVideoResolution:         "2160p",
+      PlaybackExperienceMetadata: metadata,
+      TitleId:                    c.Title,
+      VideoCodec:                 c.VideoCodec,
+   }
+   resources, err := playback.Fetch()
+   if err != nil {
+      return err
+   }
+   var manifest maya.Manifest
+   manifest.Url, err = resources.PlaybackUrl()
+   if err != nil {
+      return err
+   }
+   err = manifest.DashList()
+   if err != nil {
+      return err
+   }
+   err = maya.CacheWrite("41.neocities.org/maya.Manifest.json", manifest)
+   if err != nil {
+      return err
+   }
+   err = maya.CacheWrite(cache("ActorToken"), actor_token)
+   if err != nil {
+      return err
+   }
+   return maya.CacheWrite(cache("PlaybackExperienceMetadata"), metadata)
+}
+
+func (c *config) do_title() error {
+   resource, err := amazon.GetItemDetails(nil, c.Title, c.DeviceTypeId)
+   if err != nil {
+      return err
+   }
+   fmt.Println(resource)
    return nil
 }
