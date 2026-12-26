@@ -12,46 +12,24 @@ func cache(name string) string {
    return fmt.Sprintf("41.neocities.org/rosso/provider/amazon.%s.json", name)
 }
 
-func (c *config) do(args []string) error {
-   if len(args) == 0 {
-      log.Print("amazon write")
-      log.Print("amazon read")
-      return nil
-   }
-   if args[0] == "write" {
-      return maya.ConfigWrite("amazon.txt", configs)
-   }
-   err := maya.ConfigRead("amazon.txt", c)
+func (c *config) do_initiate_login() error {
+   err := maya.CacheDecode(c)
    if err != nil {
       return err
    }
-
-   switch {
-   case bool(c.settings):
-      return maya.CachePrint(c)
-   case c.DeviceTypeId != "":
-      return maya.CacheEncode(c)
-   case c.PlayReady != "":
-      return maya.CacheEncode(c)
-   case bool(c.initiate_login):
-      return c.do_initiate_login()
-   case bool(c.complete_login):
-      return c.do_complete_login()
-   case c.TitleId != "":
-      return c.do_title_id()
-   case bool(c.playback):
-      return c.do_playback()
-   case c.dash_id != "":
-      return c.do_dash_id()
+   codes, err := amazon.CreateCodePair(string(c.DeviceTypeId))
+   if err != nil {
+      return fmt.Errorf("failed to create code pair: %v", err)
    }
-   return flags.Usage(os.Stderr, "amazon")
+   fmt.Println(codes)
+   return maya.CacheEncode(codes)
 }
 
-func (*client) Cache() string {
-   return "rosso/examples/amazon/client"
+func (*config) Cache() string {
+   return "rosso/examples/amazon/config"
 }
 
-func (c *client) do_complete_login() error {
+func (c *config) do_complete_login() error {
    var code_pair amazon.CodePair
    err := maya.CacheDecode(c, &code_pair)
    if err != nil {
@@ -66,7 +44,7 @@ func (c *client) do_complete_login() error {
    return maya.CacheEncode(tokenPair)
 }
 
-func (c *client) do_dash_id() error {
+func (c *config) do_dash_id() error {
    var (
       actor_token amazon.ActorToken
       manifest    maya.Manifest
@@ -92,20 +70,7 @@ func (c *client) do_dash_id() error {
    })
 }
 
-func (c *client) do_initiate_login() error {
-   err := maya.CacheDecode(c)
-   if err != nil {
-      return err
-   }
-   codes, err := amazon.CreateCodePair(string(c.DeviceTypeId))
-   if err != nil {
-      return fmt.Errorf("failed to create code pair: %v", err)
-   }
-   fmt.Println(codes)
-   return maya.CacheEncode(codes)
-}
-
-func (c *client) do_playback() error {
+func (c *config) do_playback() error {
    var token_pair amazon.TokenPair
    err := maya.CacheDecode(c, &token_pair)
    if err != nil {
@@ -166,7 +131,7 @@ func (c *client) do_playback() error {
    return maya.CacheEncode(actor_token, &manifest, metadata)
 }
 
-func (c *client) do_title_id() error {
+func (c *config) do_title_id() error {
    err := maya.CacheDecode(c)
    if err != nil {
       return err
@@ -179,20 +144,4 @@ func (c *client) do_title_id() error {
    }
    fmt.Println(resource)
    return maya.CacheEncode(c)
-}
-
-func (*ActorToken) Cache() string {
-   return cache("ActorToken")
-}
-
-func (*CodePair) Cache() string {
-   return cache("CodePair")
-}
-
-func (*PlaybackExperienceMetadata) Cache() string {
-   return cache("PlaybackExperienceMetadata")
-}
-
-func (*TokenPair) Cache() string {
-   return cache("TokenPair")
 }
