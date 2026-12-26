@@ -2,7 +2,7 @@ module 41.neocities.org/rosso
 
 go 1.27.0
 
-require 41.neocities.org/maya v1.51.1
+require 41.neocities.org/maya v1.51.2
 
 require (
 	41.neocities.org/luna v1.37.0 // indirect
