@@ -13,49 +13,16 @@
 //
 // Construction never fails; Encode validates the whole tree. The package
 // depends only on the standard library.
-package protobuf
+package protobuf // protobuf.go
 
 import (
    "encoding/binary"
    "fmt"
+   "math"
 )
-
-// maxFieldNumber is the largest legal protobuf field number, 2^29-1.
-const maxFieldNumber = 1<<29 - 1
 
 // maxNestingDepth bounds how deeply constructed messages may nest in Encode.
 const maxNestingDepth = 10000
-
-// appendTag writes a field tag.
-func appendTag(b []byte, field int, wireType WireType) []byte {
-   return appendVarint(b, uint64(field)<<3|uint64(wireType))
-}
-
-// appendVarint writes x in base-128 form.
-func appendVarint(b []byte, x uint64) []byte {
-   for x >= 0x80 {
-      b = append(b, byte(x)|0x80)
-      x >>= 7
-   }
-   return append(b, byte(x))
-}
-
-// consumeVarint decodes a base-128 varint and reports its encoded length.
-func consumeVarint(b []byte) (uint64, int, error) {
-   var x uint64
-
-   for i, c := range b {
-      if i == 9 && c > 1 {
-         return 0, 0, fmt.Errorf("varint overflows 64 bits")
-      }
-      x |= uint64(c&0x7f) << (7 * i)
-      if c < 0x80 {
-         return x, i + 1, nil
-      }
-   }
-
-   return 0, 0, fmt.Errorf("unexpected end of buffer")
-}
 
 // Message is a payload: an ordered list of fields.
 type Message []*Value
@@ -81,8 +48,19 @@ func Decode(b []byte) (Message, error) {
 // Encode writes m in wire format, the inverse of Decode: decoding the result
 // yields an equivalent Message. Fields are emitted in slice order and children
 // are encoded recursively.
+//
+// Encode first validates the tree while measuring each constructed value's
+// encoded payload, then writes every field into one buffer in a single pass.
 func (m Message) Encode() ([]byte, error) {
-   return m.appendEncoded(make([]byte, 0, 64), make(map[*Value]struct{}), 0)
+   sizes := make(map[*Value]uint64)
+   total, err := m.sizeEncoded(make(map[*Value]struct{}), sizes, 0)
+   if err != nil {
+      return nil, err
+   }
+   if total > uint64(math.MaxInt) {
+      return nil, fmt.Errorf("protobuf: encoded message is too large")
+   }
+   return m.appendEncoded(make([]byte, 0, int(total)), sizes), nil
 }
 
 func (m Message) First(field int) (*Value, bool) {
@@ -104,20 +82,11 @@ func (m Message) Values(field int) []*Value {
    return out
 }
 
-func (m Message) appendEncoded(out []byte, path map[*Value]struct{}, depth int) ([]byte, error) {
-   for i, v := range m {
-      if v == nil {
-         return nil, fmt.Errorf("protobuf: index %d: nil value", i)
-      }
-      if v.Field < 1 || v.Field > maxFieldNumber {
-         return nil, fmt.Errorf("protobuf: index %d: invalid field number %d", i, v.Field)
-      }
-      if v.Children != nil && v.Type != WireBytes {
-         return nil, fmt.Errorf("protobuf: field %d: children require wire type %d", v.Field, WireBytes)
-      }
-
+// appendEncoded appends the already-validated m to out. sizes holds the payload
+// size of every constructed value, computed by sizeEncoded.
+func (m Message) appendEncoded(out []byte, sizes map[*Value]uint64) []byte {
+   for _, v := range m {
       out = appendTag(out, v.Field, v.Type)
-
       switch v.Type {
       case WireVarint:
          out = appendVarint(out, v.Uint)
@@ -126,30 +95,66 @@ func (m Message) appendEncoded(out []byte, path map[*Value]struct{}, depth int) 
       case WireI32:
          out = binary.LittleEndian.AppendUint32(out, uint32(v.Uint))
       case WireBytes:
-         payload := v.Bytes
          if v.Children != nil {
-            if _, ok := path[v]; ok {
-               return nil, fmt.Errorf("protobuf: field %d: cycle in child messages", v.Field)
-            }
-            if depth >= maxNestingDepth {
-               return nil, fmt.Errorf("protobuf: field %d: nesting depth exceeds %d", v.Field, maxNestingDepth)
-            }
-            path[v] = struct{}{}
-            p, err := v.Children.appendEncoded(make([]byte, 0, 64), path, depth+1)
-            delete(path, v)
-            if err != nil {
-               return nil, fmt.Errorf("protobuf: field %d: %w", v.Field, err)
-            }
-            payload = p
+            out = appendVarint(out, sizes[v])
+            out = v.Children.appendEncoded(out, sizes)
+         } else {
+            out = appendVarint(out, uint64(len(v.Bytes)))
+            out = append(out, v.Bytes...)
          }
-         out = appendVarint(out, uint64(len(payload)))
-         out = append(out, payload...)
-      default:
-         return nil, fmt.Errorf("protobuf: field %d: unsupported wire type %d", v.Field, v.Type)
       }
    }
+   return out
+}
 
-   return out, nil
+// sizeEncoded validates m and returns its encoded length, recording the encoded
+// payload size of each constructed value in sizes.
+func (m Message) sizeEncoded(path map[*Value]struct{}, sizes map[*Value]uint64, depth int) (uint64, error) {
+   var total uint64
+   for i, v := range m {
+      if v == nil {
+         return 0, fmt.Errorf("protobuf: index %d: nil value", i)
+      }
+      if v.Field < 1 || v.Field > maxFieldNumber {
+         return 0, fmt.Errorf("protobuf: index %d: invalid field number %d", i, v.Field)
+      }
+      if v.Children != nil && v.Type != WireBytes {
+         return 0, fmt.Errorf("protobuf: field %d: children require wire type %d", v.Field, WireBytes)
+      }
+
+      n := uint64(sizeVarint(uint64(v.Field)<<3 | uint64(v.Type)))
+      switch v.Type {
+      case WireVarint:
+         n += uint64(sizeVarint(v.Uint))
+      case WireI64:
+         n += 8
+      case WireI32:
+         n += 4
+      case WireBytes:
+         payload := uint64(len(v.Bytes))
+         if v.Children != nil {
+            if _, ok := path[v]; ok {
+               return 0, fmt.Errorf("protobuf: field %d: cycle in child messages", v.Field)
+            }
+            if depth >= maxNestingDepth {
+               return 0, fmt.Errorf("protobuf: field %d: nesting depth exceeds %d", v.Field, maxNestingDepth)
+            }
+            path[v] = struct{}{}
+            p, err := v.Children.sizeEncoded(path, sizes, depth+1)
+            delete(path, v)
+            if err != nil {
+               return 0, fmt.Errorf("protobuf: field %d: %w", v.Field, err)
+            }
+            sizes[v] = p
+            payload = p
+         }
+         n += uint64(sizeVarint(payload)) + payload
+      default:
+         return 0, fmt.Errorf("protobuf: field %d: unsupported wire type %d", v.Field, v.Type)
+      }
+      total += n
+   }
+   return total, nil
 }
 
 // Value is one field: a leaf payload or a container of child values.
@@ -179,53 +184,6 @@ func NewVarint(field int, n uint64) *Value {
    return &Value{Field: field, Type: WireVarint, Uint: n}
 }
 
-// consume decodes one field from the front of b and reports how many bytes it
-// occupied, tag included.
-func consume(b []byte) (*Value, int, error) {
-   field, wireType, tagLen, err := consumeTag(b)
-   if err != nil {
-      return nil, 0, err
-   }
-
-   rest := b[tagLen:]
-   v := &Value{Field: field, Type: wireType}
-   total := tagLen
-
-   switch wireType {
-   case WireVarint:
-      x, n, err := consumeVarint(rest)
-      if err != nil {
-         return nil, 0, fmt.Errorf("field %d: %w", field, err)
-      }
-      v.Uint, total = x, total+n
-
-   case WireI64:
-      if len(rest) < 8 {
-         return nil, 0, fmt.Errorf("field %d: unexpected end of buffer", field)
-      }
-      v.Uint, total = binary.LittleEndian.Uint64(rest), total+8
-
-   case WireI32:
-      if len(rest) < 4 {
-         return nil, 0, fmt.Errorf("field %d: unexpected end of buffer", field)
-      }
-      v.Uint, total = uint64(binary.LittleEndian.Uint32(rest)), total+4
-
-   case WireBytes:
-      length, n, err := consumeVarint(rest)
-      if err != nil {
-         return nil, 0, fmt.Errorf("field %d: length: %w", field, err)
-      }
-      if length > uint64(len(rest)-n) {
-         return nil, 0, fmt.Errorf("field %d: length %d exceeds %d remaining bytes", field, length, len(rest)-n)
-      }
-      v.Bytes = rest[n : n+int(length)]
-      total += n + int(length)
-   }
-
-   return v, total, nil
-}
-
 // Message returns the value's payload as an embedded message: the children of a
 // constructed value, or the decoded payload of a length-delimited one.
 func (v *Value) Message() (Message, error) {
@@ -239,36 +197,4 @@ func (v *Value) Message() (Message, error) {
       return v.Children, nil
    }
    return Decode(v.Bytes)
-}
-
-// WireType is the encoding of a field's payload on the wire.
-type WireType uint8
-
-const (
-   WireVarint WireType = 0 // base-128 varint
-   WireI64    WireType = 1 // 8 bytes, little-endian
-   WireBytes  WireType = 2 // varint length, then that many bytes
-   WireI32    WireType = 5 // 4 bytes, little-endian
-)
-
-// consumeTag decodes a field tag.
-func consumeTag(b []byte) (int, WireType, int, error) {
-   x, n, err := consumeVarint(b)
-   if err != nil {
-      return 0, 0, 0, fmt.Errorf("tag: %w", err)
-   }
-
-   field := x >> 3
-   if field < 1 || field > maxFieldNumber {
-      return 0, 0, 0, fmt.Errorf("tag: invalid field number %d", field)
-   }
-
-   wireType := WireType(x & 7)
-   switch wireType {
-   case WireVarint, WireI64, WireBytes, WireI32:
-   default:
-      return 0, 0, 0, fmt.Errorf("tag: unsupported wire type %d", wireType)
-   }
-
-   return int(field), wireType, n, nil
 }
