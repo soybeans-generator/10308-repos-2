@@ -9,11 +9,11 @@ import (
 )
 
 var configs = []config{
-   {Widevine: "!"},
+   {Widevine: "L3 MIRC ONIDA"},
    {Email: "!"},
    {Password: "!"},
-   {Movie: 1},
-   {Dash: "!"},
+   {Movie: 1055376},
+   {Dash: "10"},
    {Do: "email password"},
    {Do: "movie"},
    {Do: "dash"},
