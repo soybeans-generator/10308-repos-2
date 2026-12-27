@@ -199,8 +199,8 @@ type Vod struct {
    PlayerURLCallback string `json:"playerUrlCallback"`
 }
 
-func GetVod(a *AuthData, videoID int) (*Vod, error) {
-   rawUrl := fmt.Sprintf("%s/api/v4/vod/%d?includePlaybackDetails=URL", baseURL, videoID)
+func GetVod(a *AuthData, videoId int64) (*Vod, error) {
+   rawUrl := fmt.Sprintf("%s/api/v4/vod/%d?includePlaybackDetails=URL", baseURL, videoId)
    resp, err := request("GET", rawUrl, a.authed(), nil)
    if err != nil {
       return nil, err
@@ -215,7 +215,7 @@ func GetVod(a *AuthData, videoID int) (*Vod, error) {
       return nil, err
    }
    if result.PlayerURLCallback == "" {
-      return nil, fmt.Errorf("no playerUrlCallback for %d", videoID)
+      return nil, fmt.Errorf("no playerUrlCallback for %d", videoId)
    }
    return &result, nil
 }
