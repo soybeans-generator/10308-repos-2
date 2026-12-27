@@ -5,6 +5,7 @@ import (
    "crypto/hmac"
    "crypto/sha256"
    "encoding/base64"
+   "encoding/json/jsontext"
    "encoding/json/v2"
    "errors"
    "fmt"
@@ -25,33 +26,13 @@ const (
 
 const device_serial = "!!!!"
 
+const login_url = "https://m7cp.login.solocoo.tv/login"
+
 const user_agent = "Mozilla/5.0 Windows"
 
 func Do(req *http.Request) (*http.Response, error) {
    log.Println(req.Method, req.URL)
    return http.DefaultClient.Do(req)
-}
-
-func doGet(rawUrl string, headers map[string]string) (*http.Response, error) {
-   req, err := http.NewRequest("GET", rawUrl, nil)
-   if err != nil {
-      return nil, err
-   }
-   for key, val := range headers {
-      req.Header.Set(key, val)
-   }
-   return Do(req)
-}
-
-func doPost(rawUrl string, headers map[string]string, body []byte) (*http.Response, error) {
-   req, err := http.NewRequest("POST", rawUrl, bytes.NewReader(body))
-   if err != nil {
-      return nil, err
-   }
-   for key, val := range headers {
-      req.Header.Set(key, val)
-   }
-   return Do(req)
 }
 
 func get_client(target string, body []byte) (string, error) {
@@ -82,6 +63,10 @@ func get_client(target string, body []byte) (string, error) {
    data.WriteString(",sig=")
    data.WriteString(signature)
    return data.String(), nil
+}
+
+func marshal(value any) ([]byte, error) {
+   return json.Marshal(value, jsontext.WithIndent(" "))
 }
 
 type Asset struct {
@@ -144,7 +129,11 @@ type Player struct {
 }
 
 func (p *Player) FetchWidevine(body []byte) ([]byte, error) {
-   resp, err := doPost(p.Drm.LicenseUrl, nil, body)
+   req, err := http.NewRequest("POST", p.Drm.LicenseUrl, bytes.NewReader(body))
+   if err != nil {
+      return nil, err
+   }
+   resp, err := Do(req)
    if err != nil {
       return nil, err
    }
@@ -158,7 +147,7 @@ type Session struct {
 }
 
 func FetchSession(ssoToken string) (*Session, error) {
-   body, err := json.Marshal(map[string]string{
+   body, err := marshal(map[string]string{
       "brand":        "m7cp",
       "deviceSerial": device_serial,
       "deviceType":   "PC",
@@ -167,11 +156,11 @@ func FetchSession(ssoToken string) (*Session, error) {
    if err != nil {
       return nil, err
    }
-   resp, err := doPost(
-      "https://tvapi-hlm2.solocoo.tv/v1/session",
-      nil,
-      body,
-   )
+   req, err := http.NewRequest("POST", "https://tvapi-hlm2.solocoo.tv/v1/session", bytes.NewReader(body))
+   if err != nil {
+      return nil, err
+   }
+   resp, err := Do(req)
    if err != nil {
       return nil, err
    }
@@ -194,7 +183,12 @@ func (s *Session) Episodes(tracking string, season int) ([]Episode, error) {
          "query": {fmt.Sprintf("episodes,%v,season,%v", tracking, season)},
       }.Encode(),
    }
-   resp, err := doGet(location.String(), map[string]string{"authorization": "Bearer " + s.Token})
+   req, err := http.NewRequest("GET", location.String(), nil)
+   if err != nil {
+      return nil, err
+   }
+   req.Header.Set("authorization", "Bearer "+s.Token)
+   resp, err := Do(req)
    if err != nil {
       return nil, err
    }
@@ -210,7 +204,7 @@ func (s *Session) Episodes(tracking string, season int) ([]Episode, error) {
 }
 
 func (s *Session) Player(tracking string) (*Player, error) {
-   body, err := json.Marshal(map[string]any{
+   body, err := marshal(map[string]any{
       "player": map[string]any{
          "capabilities": map[string]any{
             "drmSystems": []string{"Widevine"},
@@ -221,14 +215,17 @@ func (s *Session) Player(tracking string) (*Player, error) {
    if err != nil {
       return nil, err
    }
-   resp, err := doPost(
+   req, err := http.NewRequest(
+      "POST",
       fmt.Sprintf("https://tvapi-hlm2.solocoo.tv/v1/assets/%v/play", tracking),
-      map[string]string{
-         "authorization": "Bearer " + s.Token,
-         "content-type":  "application/json",
-      },
-      body,
+      bytes.NewReader(body),
    )
+   if err != nil {
+      return nil, err
+   }
+   req.Header.Set("authorization", "Bearer "+s.Token)
+   req.Header.Set("content-type", "application/json")
+   resp, err := Do(req)
    if err != nil {
       return nil, err
    }
@@ -248,7 +245,12 @@ func (s *Session) Search(query string) ([]Asset, error) {
       Path:     "/v1/search",
       RawQuery: url.Values{"query": {query}}.Encode(),
    }
-   resp, err := doGet(location.String(), map[string]string{"authorization": "Bearer " + s.Token})
+   req, err := http.NewRequest("GET", location.String(), nil)
+   if err != nil {
+      return nil, err
+   }
+   req.Header.Set("authorization", "Bearer "+s.Token)
+   resp, err := Do(req)
    if err != nil {
       return nil, err
    }
@@ -273,86 +275,4 @@ func (s *Session) Search(query string) ([]Asset, error) {
       }
    }
    return nil, errors.New("no vod found")
-}
-
-type Ticket struct {
-   Ticket string `json:"ticket"`
-}
-
-func FetchTicket() (*Ticket, error) {
-   body, err := json.Marshal(map[string]any{
-      "deviceInfo": map[string]string{
-         "brand":        "m7cp", // sg.ui.sso.fatal.internal_error
-         "deviceModel":  "Firefox",
-         "deviceOem":    "Firefox",
-         "deviceSerial": device_serial,
-         "deviceType":   "PC",
-         "osVersion":    "Windows 10",
-      },
-   })
-   if err != nil {
-      return nil, err
-   }
-   target := "https://m7cp.login.solocoo.tv/login"
-   client, err := get_client(target, body)
-   if err != nil {
-      return nil, err
-   }
-   resp, err := doPost(
-      target,
-      map[string]string{
-         "authorization": client,
-         "user-agent":    user_agent,
-      },
-      body,
-   )
-   if err != nil {
-      return nil, err
-   }
-   defer resp.Body.Close()
-
-   var result Ticket
-   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
-      return nil, err
-   }
-   return &result, nil
-}
-
-func (t *Ticket) Login(username, password string) (*Login, error) {
-   body, err := json.Marshal(map[string]any{
-      "ticket": t.Ticket,
-      "userInput": map[string]string{
-         "username": username,
-         "password": password,
-      },
-   })
-   if err != nil {
-      return nil, err
-   }
-   target := "https://m7cp.login.solocoo.tv/login"
-   client, err := get_client(target, body)
-   if err != nil {
-      return nil, err
-   }
-   resp, err := doPost(
-      target,
-      map[string]string{
-         "authorization": client,
-         "user-agent":    user_agent,
-      },
-      body,
-   )
-   if err != nil {
-      return nil, err
-   }
-   defer resp.Body.Close()
-
-   var result Login
-   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
-      return nil, err
-   }
-   if resp.StatusCode != http.StatusOK {
-      return nil, errors.New(resp.Status)
-   }
-   return &result, nil
 }

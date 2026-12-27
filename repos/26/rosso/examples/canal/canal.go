@@ -5,20 +5,20 @@ import (
    "41.neocities.org/rosso/provider/canal"
    "fmt"
    "log"
-   "net/http"
    "os"
-   "path"
 )
 
 var configs = []config{
-   {Dash: "!"},
-   {Do: "email password"},
-   {Do: "tracking"},
-   {Do: "dash"},
+   {Widevine: "L3 MIRC ONIDA"},
    {Email: "!"},
    {Password: "!"},
-   {Tracking: "!"},
-   {Widevine: "!"},
+   {Query: "argylle"},
+   {Tracking: "1EBvrU5Q2IFTIWSC2_4cAlD98U0OR0ejZm_dgGJi"},
+   {Dash: "!"},
+   {Do: "email password"},
+   {Do: "query"},
+   {Do: "tracking"},
+   {Do: "dash"},
 }
 
 func main() {
@@ -36,6 +36,7 @@ type config struct {
    Password string
    Tracking string
    Widevine string
+   Query    string
 }
 
 func (c *config) do(args []string) error {
@@ -54,6 +55,8 @@ func (c *config) do(args []string) error {
    switch c.Do {
    case "email password":
       return c.do_email_password()
+   case "query":
+      return c.do_query()
    case "tracking":
       return c.do_tracking()
    case "dash":
@@ -94,6 +97,25 @@ func (c *config) do_email_password() error {
       return err
    }
    return maya.CacheWrite(session)
+}
+
+func (c *config) do_query() error {
+   var session canal.Session
+   err := maya.CacheRead(&session)
+   if err != nil {
+      return err
+   }
+   assets, err := session.Search(c.Query)
+   if err != nil {
+      return err
+   }
+   for i, asset := range assets {
+      if i >= 1 {
+         fmt.Println()
+      }
+      fmt.Println(&asset)
+   }
+   return nil
 }
 
 func (c *config) do_tracking() error {
