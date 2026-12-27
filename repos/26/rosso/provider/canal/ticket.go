@@ -12,7 +12,6 @@ import (
 type Ticket struct {
    Ticket      string   `json:"ticket"`
    Label       string   `json:"label"`
-   LabelParams []string `json:"labelParams"`
    UserCode    string   `json:"userCode"`
    ErrorLevel  string   `json:"errorLevel"`
    Message     string   `json:"Message"`
@@ -61,7 +60,6 @@ func FetchTicket() (*Ticket, error) {
 func (t *Ticket) Error() string {
    data := &strings.Builder{}
    fmt.Fprintln(data, "label:", t.Label)
-   fmt.Fprintln(data, "labelParams:", strings.Join(t.LabelParams, ","))
    fmt.Fprintln(data, "userCode:", t.UserCode)
    fmt.Fprintln(data, "errorLevel:", t.ErrorLevel)
    fmt.Fprintln(data, "message:", t.Message)

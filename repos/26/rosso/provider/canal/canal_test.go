@@ -10,8 +10,7 @@ var tests = []struct {
    url string
 }{
    {
-      id:  "1EBvrU5Q2IFTIWSC2_4cAlD98U0OR0ejZm_dgGJi",
-      url: "https://canalplus.cz/stream/film/argylle-tajny-agent",
+      url: "https://canalplus.com/cz/cs/filmy/balerina/h/43218471_52038",
    },
    {
       id:  "XT0kyelnPAOl3f-Bx7etkj_yX3nDHom_ymdCRK5A",
