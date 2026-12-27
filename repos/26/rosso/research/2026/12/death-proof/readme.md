@@ -1,37 +1,5 @@
 # death-proof
 
-## https://viaplay.se/film/death-proof-2007?partner_id=b36fe4588becb17cf596e9ef41f7530d&partner_name=just_watch&utm_eidr=10.5240%2FB6E6-FEE9-518C-E0D7-558D-V&utm_medium=partner_catalog&utm_source=partner
-
-country: SE
-name: Sweden
-monetization: FLATRATE
-https://justwatch.com/se/provider/viaplay?tomatoMeter=50
-4415
-
-## https://viaplay.fi/leffat/grindhouse-death-proof-2007?partner_id=b36fe4588becb17cf596e9ef41f7530d&partner_name=just_watch&utm_eidr=10.5240%2FB6E6-FEE9-518C-E0D7-558D-V&utm_medium=partner_catalog&utm_source=partner
-
-country: FI
-name: Finland
-monetization: FLATRATE
-https://justwatch.com/fi/provider/viaplay?tomatoMeter=50
-4405
-
-## https://viaplay.dk/film/grindhouse-death-proof-2007?partner_id=b36fe4588becb17cf596e9ef41f7530d&partner_name=just_watch&utm_eidr=10.5240%2FB6E6-FEE9-518C-E0D7-558D-V&utm_medium=partner_catalog&utm_source=partner
-
-country: DK
-name: Denmark
-monetization: FLATRATE
-https://justwatch.com/dk/provider/viaplay?tomatoMeter=50
-4368
-
-## https://viaplay.no/filmer/death-proof-2007?partner_id=b36fe4588becb17cf596e9ef41f7530d&partner_name=just_watch&utm_eidr=10.5240%2FB6E6-FEE9-518C-E0D7-558D-V&utm_medium=partner_catalog&utm_source=partner
-
-country: NO
-name: Norway
-monetization: FLATRATE
-https://justwatch.com/no/provider/viaplay?tomatoMeter=50
-4338
-
 ## https://filmin.es/pelicula/death-proof
 
 country: ES

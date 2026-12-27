@@ -1,5 +1,29 @@
 # no
 
+## https://viaplay.no/filmer/death-proof-2007
+
+country: NO
+name: Norway
+monetization: FLATRATE
+
+## https://viaplay.dk/film/grindhouse-death-proof-2007
+
+country: DK
+name: Denmark
+monetization: FLATRATE
+
+## https://viaplay.fi/leffat/grindhouse-death-proof-2007
+
+country: FI
+name: Finland
+monetization: FLATRATE
+
+## https://viaplay.se/film/death-proof-2007
+
+country: SE
+name: Sweden
+monetization: FLATRATE
+
 ## https://movistarplay.co/details/movie/24066430
 
 country: CO
