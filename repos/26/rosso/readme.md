@@ -11,31 +11,30 @@ streaming API authentication, metadata, and DRM playback
 
 | Titles | Country | Provider |
 |---|---|---|
-| 7645 | US | [Tubi TV] |
-| 6629 | US | [Kanopy] |
-| 5427 | US | [Plex] |
-| 5371 | UK | [Rakuten TV] |
-| 5069 | US | [Amazon Prime Video] |
-| 3710 | US | [The Roku Channel] |
-| 1963 | CA | [Crave] |
+| 7709 | US | [Tubi TV] |
+| 6648 | US | [Kanopy] |
+| 5443 | US | [Plex] |
+| 5381 | UK | [Rakuten TV] |
+| 5098 | US | [Amazon Prime Video] |
+| 3756 | US | [The Roku Channel] |
+| 1968 | CA | [Crave] |
 | 1763 | US | [Pluto TV] |
-| 1350 | US | [HBO Max] |
-| 1315 | FR | [Molotov TV] |
-| 1159 | ES | [Movistar Plus+] |
-| 1138 | US | [Criterion Channel] |
-| 1108 | AU | [Stan] |
-| 932 | US | [Hulu] |
+| 1392 | FR | [Molotov TV] |
+| 1331 | US | [HBO Max] |
+| 1183 | ES | [Movistar Plus+] |
+| 1139 | US | [Criterion Channel] |
+| 1093 | AU | [Stan] |
+| 927 | US | [Hulu] |
 | 883 | SE | [Draken Film] |
-| 817 | NL | [CineMember] |
-| 656 | US | [Paramount Plus Premium] |
-| 600 | US | [Disney Plus] |
-| 542 | US | [Peacock Premium] |
+| 819 | NL | [CineMember] |
+| 660 | US | [Paramount Plus Premium] |
+| 598 | US | [Disney Plus] |
+| 595 | US | [AMC+] |
+| 570 | US | [Peacock Premium] |
+| 408 | UK | [ITVX] |
 | 392 | BR | [Oldflix] |
-| 390 | CZ | [Canal+] |
-| 373 | UK | [ITVX] |
-| 346 | US | [AMC+] |
-| 309 | US | [MUBI] |
-| 305 | BE | [RTBF Auvio] |
+| 317 | BE | [RTBF Auvio] |
+| 310 | US | [MUBI] |
 | 10 | US | [NBC] |
 
 [Movistar Plus+]:https://justwatch.com/es/proveedor/movistar-plus-eu9-99?tomatoMeter=50
@@ -50,7 +49,6 @@ streaming API authentication, metadata, and DRM playback
 [Peacock Premium]:https://justwatch.com/us/provider/peacock?tomatoMeter=50
 [Disney Plus]:https://justwatch.com/us/provider/disney-plus?tomatoMeter=50
 [Molotov TV]:https://justwatch.com/fr/plateforme/molotov-tv?tomatoMeter=50
-[Canal+]:https://justwatch.com/cz/poskytovatel/canal-plus?tomatoMeter=50
 [ITVX]:https://justwatch.com/uk/provider/itvx?tomatoMeter=50
 [HBO Max]:https://justwatch.com/us/provider/hbo-max?tomatoMeter=50
 [RTBF Auvio]:https://justwatch.com/be/plateforme/rtbf-auvio?tomatoMeter=50
