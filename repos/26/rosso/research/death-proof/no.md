@@ -1,5 +1,17 @@
 # no
 
+## https://movistarplay.co/details/movie/24066430
+
+country: CO
+name: Colombia
+monetization: FLATRATE
+
+## https://movistarplay.cl/details/movie/23483939
+
+country: CL
+name: Chile
+monetization: FLATRATE
+
 ## https://watch.amazon.de/detail?gti=amzn1.dv.gti.a5a77380-e677-44db-8cc8-f2a9e05b57fa
 
 country: DE
