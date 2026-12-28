@@ -12,7 +12,7 @@ var configs = []config{
    {PlayReady: "!"},
    {Username: "!"},
    {Password: "!"},
-   {Profile: "!"},
+   {Profile: "69970efa73176d2b2e53a5a3"},
    {Address: "!"},
    {Dash: "!"},
    {Do: "username password"},
