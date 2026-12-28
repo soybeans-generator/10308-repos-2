@@ -72,8 +72,8 @@ func do(req *http.Request) (*http.Response, error) {
 }
 
 type Cookie struct {
-   Name  string `json:"name"`
-   Value string `json:"value"`
+   Name  string
+   Value string
 }
 
 func GetPhpSessId() (*Cookie, error) {
@@ -101,12 +101,10 @@ func (c *Cookie) String() string {
 }
 
 type Stream struct {
-   Error string `json:"error"`
    Links []struct {
-      MimeType string `json:"mimeType"`
-      Url      string `json:"url"`
-   } `json:"links"`
-   NoAccess bool `json:"noAccess"`
+      MimeType string `json:"MIMETYPE"`
+      Url      string `json:"URL"`
+   } `json:"LINKS"`
 }
 
 // must run login first
@@ -130,12 +128,6 @@ func FetchStream(phpSessId *Cookie, id int) (*Stream, error) {
    var result Stream
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
-   }
-   if result.Error != "" {
-      return nil, errors.New(result.Error)
-   }
-   if result.NoAccess {
-      return nil, errors.New("no access")
    }
    return &result, nil
 }

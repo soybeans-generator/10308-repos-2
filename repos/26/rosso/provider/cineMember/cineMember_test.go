@@ -2,11 +2,8 @@ package cineMember
 
 import "testing"
 
-var tests = []string{
-   "https://cinemember.nl/nl/title/468845/the-worst-person-in-the-world",
-   "https://cinemember.nl/nl/title/469991/knives-out", // buffer too small
-}
+const nl_title = "https://cinemember.nl/nl/title/468845/the-worst-person-in-the-world"
 
 func Test(t *testing.T) {
-   t.Log(tests)
+   t.Log(nl_title)
 }

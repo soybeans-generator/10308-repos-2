@@ -10,8 +10,8 @@ import (
 var configs = []config{
    {Email: "!"},
    {Password: "!"},
-   {Address: "!"},
-   {Dash: "!"},
+   {Address: "https://cinemember.nl/nl/title/468845/the-worst-person-in-the-world"},
+   {Dash: "p0va0br6000000"},
    {Do: "email password"},
    {Do: "address"},
    {Do: "dash"},
@@ -40,7 +40,7 @@ func (c *config) do(args []string) error {
       return nil
    }
    if args[0] == "write" {
-      return maya.ConfigWrite("cineMember.txt", c)
+      return maya.ConfigWrite("cineMember.txt", configs)
    }
    err := maya.ConfigRead("cineMember.txt", c)
    if err != nil {
@@ -52,9 +52,44 @@ func (c *config) do(args []string) error {
    case "address":
       return c.do_address()
    case "dash":
-      return c.do_dash_id()
+      return c.do_dash()
    }
    return nil
+}
+
+func (c *config) do_address() error {
+   phpSessId := &cineMember.Cookie{}
+   err := maya.CacheRead(phpSessId)
+   if err != nil {
+      return err
+   }
+   id, err := cineMember.FetchId(c.Address)
+   if err != nil {
+      return err
+   }
+   stream, err := cineMember.FetchStream(phpSessId, id)
+   if err != nil {
+      return err
+   }
+   var manifest maya.Manifest
+   manifest.Url, err = stream.GetDash()
+   if err != nil {
+      return err
+   }
+   err = manifest.DashList()
+   if err != nil {
+      return err
+   }
+   return maya.CacheWrite(&manifest)
+}
+
+func (c *config) do_dash() error {
+   var manifest maya.Manifest
+   err := maya.CacheRead(&manifest)
+   if err != nil {
+      return err
+   }
+   return manifest.DashDownload(c.Dash, nil)
 }
 
 func (c *config) do_email_password() error {

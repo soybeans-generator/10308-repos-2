@@ -25,10 +25,6 @@ type client struct {
    dash_id   maya.FlagString
 }
 
-func (*client) Cache() string {
-   return "rosso/examples/crave/client"
-}
-
 func (c *client) do() error {
    flags := maya.FlagSet{
       {Name: "settings", Value: &c.settings},
