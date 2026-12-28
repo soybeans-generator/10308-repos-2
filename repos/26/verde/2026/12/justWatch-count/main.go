@@ -102,6 +102,8 @@ func run(filePath string) error {
    var currentYear string
    var yearCount int
    for i := range results {
+      results[i].TotalRank = i + 1
+
       year := ""
       if len(results[i].Date) >= 4 {
          year = results[i].Date[:4]
@@ -121,12 +123,12 @@ func run(filePath string) error {
       return cmp.Compare(b.Date, a.Date)
    })
 
-   fmt.Println("\n| Date | Country | Provider | Count |")
-   fmt.Println("|---|---|---|---|")
+   fmt.Println("\n| Date | Country | Provider | Count Year | Count |")
+   fmt.Println("|---|---|---|---|---|")
 
    for _, r := range results {
       // Printed without Markdown link brackets for the provider
-      fmt.Printf("| %s | %s | %s | %d |\n", r.Date, r.Country, r.ClearName, r.YearRank)
+      fmt.Printf("| %s | %s | %s | %d | %d |\n", r.Date, r.Country, r.ClearName, r.YearRank, r.TotalRank)
    }
 
    fmt.Println()
@@ -154,4 +156,5 @@ type Result struct {
    Path      string
    Date      string
    YearRank  int
+   TotalRank int
 }
