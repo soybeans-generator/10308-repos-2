@@ -1,9 +1,6 @@
-// extract.go — extract-text: read an OpenRouter orpg.3 export, order messages by
-// createdAt, unnest the oldest, drop reasoning parts, write a flat array of
+// extract.go — extract-text: read an OpenRouter orpg.3 export, order messages
+// by createdAt, unpack embedded output, drop reasoning, and write flat
 // {type,text} objects.
-//
-// Rules, in order: order by message createdAt; unpack the oldest message if it
-// holds a previous run's output; drop reasoning from every message.
 package main
 
 import (
@@ -17,55 +14,54 @@ import (
    "time"
 )
 
-// compact drops reasoning parts, skips messages that end up empty, and writes
-// the flat result. Messages arrive chronological.
-func compact(msgs []msg, outPath string) error {
-   // The part is the unit, so a message mixing reasoning and content keeps the
-   // content and goes only once empty.
-   rParts := 0
-   kept := msgs[:0]
+// extract unpacks wrapper text in every message part (one level), drops
+// reasoning parts, and writes the flat result.
+func extract(msgs []msg, outPath string) error {
+   var out []textPart
+   removed := 0
+   keptMsgs := 0
    for _, m := range msgs {
-      out := m.parts[:0]
+      kept := false
       for _, p := range m.parts {
-         if !isReasoningPart(p) {
-            out = append(out, p)
+         parts, wrapped := splitExport(p.Text)
+         if !wrapped {
+            parts = []textPart{p}
+         }
+         for _, q := range parts {
+            if wrapped && q.Type == "" {
+               return fmt.Errorf("message %s: inner part has no type", m.key)
+            }
+            if isReasoningPart(q) {
+               removed++
+               continue
+            }
+            out = append(out, q)
+            kept = true
          }
       }
-      rParts += len(m.parts) - len(out)
-      m.parts = out
-      if len(m.parts) == 0 {
-         continue
+      if kept {
+         keptMsgs++
       }
-      kept = append(kept, m)
    }
-   fmt.Printf("Reasoning parts removed: %d\n", rParts)
-   if len(kept) == 0 {
-      return fmt.Errorf("no text left after dropping reasoning")
+   fmt.Printf("Reasoning parts removed: %d\n", removed)
+   if len(out) == 0 {
+      return fmt.Errorf("no text left")
    }
-   fmt.Printf("Kept %d message(s)\n", len(kept))
-
-   out := make([]textPart, 0, len(kept))
-   for _, m := range kept {
-      out = append(out, m.parts...)
-   }
+   fmt.Printf("Kept %d message(s)\n", keptMsgs)
 
    finalBytes, err := json.Marshal(out)
    if err != nil {
-      return fmt.Errorf("marshaling final output: %w", err)
+      return fmt.Errorf("marshaling output: %w", err)
    }
    if err := os.WriteFile(outPath, finalBytes, 0o644); err != nil {
       return fmt.Errorf("writing output: %w", err)
    }
    fmt.Printf("Output: %d text object(s) from %d message(s), %d bytes\n",
-      len(out), len(kept), len(finalBytes))
+      len(out), keptMsgs, len(finalBytes))
    fmt.Printf("Wrote %s\n", outPath)
    return nil
 }
 
-// isReasoningPart reports whether a part's type marks it as chain-of-thought:
-// reasoning_text, reasoning, reasoning.summary, thinking, ... Matching is by
-// substring, and never fires on an absent type or on plain "text"/"input_text"/
-// "output_text".
 func isReasoningPart(p textPart) bool {
    t := strings.ToLower(p.Type)
    return t != "" && (strings.Contains(t, "reason") || strings.Contains(t, "think"))
@@ -87,62 +83,51 @@ func main() {
       fmt.Fprintf(os.Stderr, "error: %v\n", err)
       os.Exit(1)
    }
-   msgs, err = unnestOldest(msgs)
-   if err != nil {
-      fmt.Fprintf(os.Stderr, "error: %v\n", err)
-      os.Exit(1)
-   }
-   if err := compact(msgs, *outPath); err != nil {
+   if err := extract(msgs, *outPath); err != nil {
       fmt.Fprintf(os.Stderr, "error: %v\n", err)
       os.Exit(1)
    }
 }
 
-// export is the top-level document. Only the two maps that carry the chat are
-// read; the rest of the export is metadata this tool has no business reading.
+func roleTextType(role string) string {
+   if strings.EqualFold(role, "assistant") || strings.EqualFold(role, "model") {
+      return "output_text"
+   }
+   return "input_text"
+}
+
 type export struct {
    Messages map[string]message `json:"messages"`
    Items    map[string]item    `json:"items"`
 }
 
-// item is one piece of a message: a message body or a reasoning block.
 type item struct {
    Data itemData `json:"data"`
 }
 
-// itemData holds an item's content parts. Status, role and id are not needed:
-// the message carries the role and the timestamp, and the part carries its type.
-// Content stays a jsontext.Value because the export writes it in more than one
-// shape: an array of parts for ordinary messages, a bare string for some items,
-// and no content at all for others (the st_* ones).
+// Content stays raw: an item holds an array of parts, a bare string, or nothing.
 type itemData struct {
    Content jsontext.Value `json:"content"`
 }
 
-// itemRef points at an item by id. The array order is the order the parts belong
-// in, so nothing else on the reference is read.
 type itemRef struct {
    ID string `json:"id"`
 }
 
-// message is one turn. It holds no text itself: its items do. createdAt is what
-// "oldest" means, and type is "user" or "assistant".
 type message struct {
    Type      string    `json:"type"`
    CreatedAt string    `json:"createdAt"`
    Items     []itemRef `json:"items"`
 }
 
-// msg is one message with its text parts.
 type msg struct {
-   key   string    // message key
-   label string    // message label
-   at    time.Time // creation time
+   key   string
+   at    time.Time
    parts []textPart
 }
 
-// readMsgs reads the export and returns one message per chat turn, ordered by
-// createdAt. The message id breaks ties so a shared timestamp cannot reorder runs.
+// readMsgs reads the export and returns messages ordered by createdAt, with the
+// id breaking timestamp ties.
 func readMsgs(inPath string) ([]msg, error) {
    raw, err := os.ReadFile(inPath)
    if err != nil {
@@ -178,17 +163,14 @@ func readMsgs(inPath string) ([]msg, error) {
          if !ok {
             return nil, fmt.Errorf("message %q references missing item %q", id, ref.ID)
          }
-         // No content key at all: the item holds no text, so it contributes none.
          if len(it.Data.Content) == 0 {
             continue
          }
          var content []textPart
-         errArray := json.Unmarshal(it.Data.Content, &content)
-         if errArray != nil {
-            // A bare string becomes one untyped part, taken exactly as it decodes.
+         if err := json.Unmarshal(it.Data.Content, &content); err != nil {
             var s string
             if err := json.Unmarshal(it.Data.Content, &s); err != nil {
-               return nil, fmt.Errorf("item %q content: %w", ref.ID, errArray)
+               return nil, fmt.Errorf("item %q content: %w", ref.ID, err)
             }
             content = []textPart{{Text: s}}
          }
@@ -198,7 +180,7 @@ func readMsgs(inPath string) ([]msg, error) {
             }
          }
       }
-      msgs = append(msgs, msg{key: id, label: m.Type, at: at, parts: parts})
+      msgs = append(msgs, msg{key: id, at: at, parts: parts})
    }
 
    slices.SortStableFunc(msgs, func(a, b msg) int {
@@ -210,104 +192,133 @@ func readMsgs(inPath string) ([]msg, error) {
    return msgs, nil
 }
 
-// unnestOldest expands the oldest message if it carries a previous run's output
-// and drops textless messages.
-func unnestOldest(msgs []msg) ([]msg, error) {
-   first := msgs[0]
-   flat, nested := unnestFirst(first.parts)
-   if nested {
-      fmt.Printf("Oldest message %s [%s]: previous run's output unpacked into %d object(s)\n",
-         first.key, first.label, len(flat))
-      expanded := make([]msg, 0, len(msgs)+len(flat)-1)
-      for i, p := range flat {
-         key := first.key
-         if i > 0 {
-            key = fmt.Sprintf("%s:inner[%d]", first.key, i)
-         }
-         if p.Type == "" {
-            return nil, fmt.Errorf("message %s: inner part has no type", key)
-         }
-         expanded = append(expanded, msg{key: key, label: p.Type, at: first.at, parts: []textPart{p}})
-      }
-      msgs = append(expanded, msgs[1:]...)
-   }
-
-   nonEmpty := msgs[:0]
-   for _, m := range msgs {
-      if len(m.parts) > 0 {
-         nonEmpty = append(nonEmpty, m)
-      }
-   }
-   msgs = nonEmpty
-   if len(msgs) == 0 {
-      return nil, fmt.Errorf("no text found in any message")
-   }
-   return msgs, nil
+// nestedEntry is one element of an embedded wrapper array: a flat {type,text}
+// part or an OpenAI-style {role,content} message.
+type nestedEntry struct {
+   Type    string         `json:"type"`
+   Text    *string        `json:"text"`
+   Role    string         `json:"role"`
+   Content jsontext.Value `json:"content"`
 }
 
-// textPart is one piece of text pulled out of an item, plus the "type" that
-// accompanied it in the source. Type is omitted when the source had none.
 type textPart struct {
    Type string `json:"type,omitempty"`
    Text string `json:"text"`
 }
 
-// parseExportArray parses s as this tool's flat output: a non-empty array of text
-// parts. Extra keys are ignored; a missing text field means it is not our output.
-func parseExportArray(s string) ([]textPart, bool) {
-   var elems []struct {
-      Type string  `json:"type"`
-      Text *string `json:"text"`
+// contentPart converts one content entry. Typed non-text parts (images, files)
+// are skipped.
+func contentPart(v any, defType string) ([]textPart, bool) {
+   if s, ok := v.(string); ok {
+      return []textPart{{Type: defType, Text: s}}, true
    }
-   if err := json.Unmarshal([]byte(s), &elems); err != nil || len(elems) == 0 {
+   obj, ok := v.(map[string]any)
+   if !ok {
       return nil, false
    }
-   parts := make([]textPart, 0, len(elems))
-   for _, e := range elems {
-      if e.Text == nil {
+   if tv, has := obj["text"]; has {
+      text, ok := tv.(string)
+      if !ok {
          return nil, false
       }
-      parts = append(parts, textPart{Type: e.Type, Text: *e.Text})
+      typ := defType
+      if tv, has := obj["type"]; has {
+         s, ok := tv.(string)
+         if !ok {
+            return nil, false
+         }
+         if s != "" {
+            typ = s
+         }
+      }
+      return []textPart{{Type: typ, Text: text}}, true
+   }
+   if _, has := obj["type"]; has {
+      return nil, true
+   }
+   return nil, false
+}
+
+// convertContent converts a nested message's content: a string, a content part
+// object, or an array of those. Untyped text inherits the role's text type.
+func convertContent(raw jsontext.Value, role string) ([]textPart, bool) {
+   if len(raw) == 0 {
+      return nil, true
+   }
+   var v any
+   if err := json.Unmarshal(raw, &v); err != nil {
+      return nil, false
+   }
+   defType := roleTextType(role)
+   switch c := v.(type) {
+   case nil:
+      return nil, true
+   case string:
+      return []textPart{{Type: defType, Text: c}}, true
+   case []any:
+      parts := make([]textPart, 0, len(c))
+      for _, e := range c {
+         ps, ok := contentPart(e, defType)
+         if !ok {
+            return nil, false
+         }
+         parts = append(parts, ps...)
+      }
+      return parts, true
+   default:
+      return contentPart(v, defType)
+   }
+}
+
+// parseExportArray parses a wrapper array. Nested message content is text only
+// and is not scanned for another wrapper.
+func parseExportArray(s jsontext.Value) ([]textPart, bool) {
+   var entries []nestedEntry
+   if err := json.Unmarshal(s, &entries); err != nil || len(entries) == 0 {
+      return nil, false
+   }
+   parts := make([]textPart, 0, len(entries))
+   for _, e := range entries {
+      switch {
+      case e.Text != nil:
+         parts = append(parts, textPart{Type: e.Type, Text: *e.Text})
+      case e.Role != "":
+         ps, ok := convertContent(e.Content, e.Role)
+         if !ok {
+            return nil, false
+         }
+         parts = append(parts, ps...)
+      default:
+         return nil, false
+      }
    }
    return parts, true
 }
 
-// splitExport reports whether s is output written by this tool and, if so, returns
-// its elements as text parts. The array may arrive bare, as a JSON string literal,
-// or padded with prose or a markdown fence; only the bracketed region is parsed,
-// taken from the string as given. Nothing is trimmed, collapsed, or rewritten.
-// False means s is ordinary text, i.e. the original prompt.
+// splitExport reports whether s is, or contains, a supported wrapper and returns
+// its parts. A wrapper is a non-empty JSON array of {type,text} parts or
+// {role,content} messages, bare, JSON-string encoded, or surrounded by prose or
+// a markdown fence.
 func splitExport(s string) ([]textPart, bool) {
-   if len(s) > 0 && s[0] == '"' {
+   if t := strings.TrimSpace(s); strings.HasPrefix(t, "\"") {
       var u string
-      if err := json.Unmarshal([]byte(s), &u); err != nil {
-         // Quoted but not a JSON string literal: ordinary text, so
-         // "not our output" is the answer, not a failure to report.
-         return nil, false
+      if err := json.Unmarshal([]byte(t), &u); err == nil {
+         s = u
       }
-      s = u
    }
-   start := strings.IndexByte(s, '[')
-   end := strings.LastIndexByte(s, ']')
-   if start < 0 || end <= start {
-      return nil, false
-   }
-   return parseExportArray(s[start : end+1])
-}
-
-// unnestFirst expands every part of the oldest message that is a previous run's
-// output into the messages it holds, in place, so index 0 stays the original
-// prompt. The result is always flat, so one pass is enough.
-func unnestFirst(ps []textPart) (flat []textPart, nested bool) {
-   flat = make([]textPart, 0, len(ps)+8)
-   for _, p := range ps {
-      msgs, ok := splitExport(p.Text)
-      if !ok {
-         flat = append(flat, p)
-         continue
+   for pos := 0; pos < len(s); {
+      rel := strings.IndexByte(s[pos:], '[')
+      if rel < 0 {
+         break
       }
-      nested = true
-      flat = append(flat, msgs...)
+      start := pos + rel
+      dec := jsontext.NewDecoder(strings.NewReader(s[start:]))
+      if v, err := dec.ReadValue(); err == nil {
+         if parts, ok := parseExportArray(v); ok {
+            return parts, true
+         }
+      }
+      pos = start + 1
    }
-   return flat, nested
+   return nil, false
 }
