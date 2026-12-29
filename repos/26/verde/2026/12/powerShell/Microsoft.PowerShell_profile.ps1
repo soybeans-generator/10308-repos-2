@@ -10,8 +10,8 @@ $androidPath = @()
 # Section 2 — Environment variables, array items & core behavior (can expire — dated)
 # ────────────────────────────────────────────────────────────────────
 
-# 2026-12-17
-$env:MAYA_CACHE = 'D:\'
+# 2026-12-28
+$basePath += 'C:\ImageMagick'
 
 # 2026-11-01
 $basePath += 'C:\msvc\autoenv\x64'
