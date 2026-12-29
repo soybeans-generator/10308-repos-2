@@ -23,24 +23,18 @@ func write_file(name string, data []byte) error {
 }
 
 type client struct {
-   // 1
    certificate string
-   // 2
    key string
 }
 
 func (c *client) do() error {
-   // 1
    flag.StringVar(&c.certificate, "c", "", "certificate")
-   // 2
    flag.StringVar(&c.key, "k", "", "key")
    flag.Parse()
    if c.certificate != "" {
-      // 2
       if c.key != "" {
          return c.do_certificate_key()
       }
-      // 1
       return c.do_certificate()
    }
    flag.Usage()
