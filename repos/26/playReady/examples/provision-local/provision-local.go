@@ -1,12 +1,12 @@
 package main
 
 import (
+   "41.neocities.org/playReady"
    "flag"
    "fmt"
    "log"
+   "net/url"
    "os"
-
-   "41.neocities.org/playReady"
 )
 
 func main() {
@@ -24,7 +24,7 @@ func write_file(name string, data []byte) error {
 
 type client struct {
    certificate string
-   key string
+   key         string
 }
 
 func (c *client) do() error {
@@ -50,13 +50,16 @@ func (c *client) do_certificate() error {
    if err != nil {
       return err
    }
-   for i, certificate := range chain.Certificates {
-      if i >= 1 {
-         fmt.Println()
-      }
-      fmt.Println(&certificate)
-   }
-   return nil
+   certificate := chain.Certificates[0]
+   model_number := certificate.ManufacturerInfo.ManufacturerStrings.ModelNumber.String()
+
+   dir := fmt.Sprintf("SL%v %v %v",
+      certificate.BasicInfo.SecurityLevel,
+      certificate.ManufacturerInfo.ManufacturerStrings.ManufacturerName,
+      url.QueryEscape(model_number),
+   )
+   fmt.Printf("%q\n", dir)
+   return os.Mkdir(dir, 0o755)
 }
 
 func (c *client) do_certificate_key() error {
