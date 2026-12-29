@@ -217,7 +217,7 @@ func (l Locales) Locale(tag *HrefLangTag) (*Locale, bool) {
 type Offer struct {
    ElementCount     int    `json:"elementCount"`
    MonetizationType string `json:"monetizationType"`
-   StandardWebUrl   string `json:"standardWebUrl"`
+   StandardWebUrl   string `json:"standardWebURL"`
 }
 
 // titleDetailsReply mirrors the shape of the GetUrlTitleDetails query. v2
