@@ -21,7 +21,7 @@ var configs = []config{
    {DynamicRange: "DolbyVision"},
    {DynamicRange: "HDR10"},
    {DynamicRange: "None"},
-   {PlayReady: "SL3000 EXPRESS LUCK LE-"},
+   {PlayReady: "SL3000 EXPRESS LUCK TECHNOLOGY LIMITED LE-%2A"},
    {Title: "amzn1.dv.gti.af991753-e4cf-4d28-880d-dfca3d1e8d24"},
    {VideoCodec: "H264"},
    {VideoCodec: "H265"},
