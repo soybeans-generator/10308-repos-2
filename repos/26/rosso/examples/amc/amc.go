@@ -9,7 +9,7 @@ import (
 )
 
 var configs = []config{
-   {Widevine: "L3 MIRC ONIDA"},
+   {Widevine: "L3 MIRC Electronics Ltd. ONIDA - Android TV"},
    {Email: "!"},
    {Password: "!"},
    {Movie: 1055376},

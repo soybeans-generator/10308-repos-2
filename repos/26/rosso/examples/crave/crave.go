@@ -9,12 +9,12 @@ import (
 )
 
 var configs = []config{
-   {PlayReady: "!"},
+   {PlayReady: "SL3000 EXPRESS LUCK LE-"},
    {Username: "!"},
    {Password: "!"},
    {Profile: "69970efa73176d2b2e53a5a3"},
-   {Address: "!"},
-   {Dash: "!"},
+   {Address: "https://crave.ca/play/heated-rivalry/ill-believe-in-anything-s1e5-3233873"},
+   {Dash: "hevc-ffa6v2-24p-primary-14400000"},
    {Do: "username password"},
    {Do: "profile"},
    {Do: "address"},
