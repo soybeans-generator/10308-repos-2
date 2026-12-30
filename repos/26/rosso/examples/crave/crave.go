@@ -9,7 +9,6 @@ import (
 )
 
 var configs = []config{
-   {PlayReady: "SL3000 EXPRESS LUCK TECHNOLOGY LIMITED LE-%2A"},
    {Username: "!"},
    {Password: "!"},
    {Profile: "69970efa73176d2b2e53a5a3"},
@@ -19,6 +18,7 @@ var configs = []config{
    {Do: "profile"},
    {Do: "address"},
    {Do: "dash"},
+   {PlayReady: "SL3000 SQY SMART+TV"},
 }
 
 func main() {

@@ -12,7 +12,6 @@ var configs = []config{
    {BitrateAdaptation: "CBR"},
    {BitrateAdaptation: "CVBR"},
    {Dash: "video=20000000"},
-   {DeviceTypeId: "A3NM0WFSU3DLT5"},
    {Do: "complete login"},
    {Do: "dash"},
    {Do: "initiate login"},
@@ -21,10 +20,11 @@ var configs = []config{
    {DynamicRange: "DolbyVision"},
    {DynamicRange: "HDR10"},
    {DynamicRange: "None"},
-   {PlayReady: "SL3000 EXPRESS LUCK TECHNOLOGY LIMITED LE-%2A"},
    {Title: "amzn1.dv.gti.af991753-e4cf-4d28-880d-dfca3d1e8d24"},
    {VideoCodec: "H264"},
    {VideoCodec: "H265"},
+   {PlayReady: "SL3000 SQY SMART+TV"},
+   {DeviceTypeId: "A2RGJ95OVLR12U"},
 }
 
 func main() {
