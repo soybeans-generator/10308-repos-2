@@ -60,15 +60,19 @@ func (s *Session) FetchPlayback(mediaID string) (*Playback, error) {
    }
    defer resp.Body.Close()
 
-   if resp.StatusCode != http.StatusOK {
-      return nil, fmt.Errorf("playback: %v", resp.Status)
+   var result struct {
+      Playback
+      Code    string `json:"code"`
+      Message string `json:"message"`
    }
-
-   var result Playback
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
-   return &result, nil
+
+   if result.Code != "" {
+      return nil, fmt.Errorf("playback: %s: %s", result.Code, result.Message)
+   }
+   return &result.Playback, nil
 }
 
 // Source is one playback variant from /api/playback. File is the signed

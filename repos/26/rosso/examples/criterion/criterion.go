@@ -9,13 +9,13 @@ import (
 )
 
 var configs = []config{
-   {Widevine: "L3 MIRC Electronics Ltd. ONIDA - Android TV"},
-   {Media: "!"},
    {Dash: "!"},
-   {Do: "device code"},
-   {Do: "token"},
-   {Do: "media"},
    {Do: "dash"},
+   {Do: "device code"},
+   {Do: "media"},
+   {Do: "token"},
+   {Media: "cnStYoEF"},
+   {Widevine: "L3 MIRC Electronics Ltd. ONIDA - Android TV"},
 }
 
 // do_device_code is step one of the login: it asks login.criterion.com for a
