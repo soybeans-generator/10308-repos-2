@@ -23,14 +23,11 @@ func extract(msgs []msg, outPath string) error {
    for _, m := range msgs {
       kept := false
       for _, p := range m.parts {
-         parts, wrapped := splitExport(p.Text)
-         if !wrapped {
+         parts, ok := splitExport(p.Text)
+         if !ok {
             parts = []textPart{p}
          }
          for _, q := range parts {
-            if wrapped && q.Type == "" {
-               return fmt.Errorf("message %s: inner part has no type", m.key)
-            }
             if isReasoningPart(q) {
                removed++
                continue
