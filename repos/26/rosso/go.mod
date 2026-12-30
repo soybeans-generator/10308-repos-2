@@ -2,10 +2,10 @@ module 41.neocities.org/rosso
 
 go 1.27.0
 
-require 41.neocities.org/maya v1.51.5
+require 41.neocities.org/maya v1.51.6
 
 require (
-	41.neocities.org/luna v1.37.0 // indirect
+	41.neocities.org/luna v1.37.1 // indirect
 	41.neocities.org/playReady v1.1.3 // indirect
 	41.neocities.org/protobuf v1.8.5 // indirect
 	41.neocities.org/sofia v1.16.5 // indirect

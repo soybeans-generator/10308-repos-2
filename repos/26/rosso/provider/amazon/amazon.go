@@ -22,34 +22,40 @@ const hostAmazonAPI = "https://api.amazon.com"
 // need to relog. also if you get a failed license request try provision again.
 var Devices = []Device{
    {
-      Manufacturer:  "EXPRESS LUCK TECHNOLOGY LIMITED",
-      Model:         "LE-*",
-      SecurityLevel: 3000,
-      DeviceTypeID:  "A3NM0WFSU3DLT5",
-   },
-   {
+      DeviceTypeID:  "A1O8X8DB5MU0B2",
       Manufacturer:  "Hisense",
-      Model:         "HE55A7000EUWTS",
+      Model:         "HU50A6800FUW",
       SecurityLevel: 3000,
-      DeviceTypeID:  "A3REWRVYBYPKUM",
    },
    {
+      DeviceTypeID:  "A2RGJ95OVLR12U",
       Manufacturer:  "Hisense",
       Model:         "HU32E5600FHWV",
       SecurityLevel: 3000,
+   },
+   {
       DeviceTypeID:  "A2RGJ95OVLR12U",
-   },
-   {
-      Manufacturer:  "Hisense",
-      Model:         "HU50A6100UW",
-      SecurityLevel: 3000,
-      DeviceTypeID:  "AAJ692ZPT1X85",
-   },
-   {
       Manufacturer:  "SQY",
       Model:         "SMART TV",
       SecurityLevel: 3000,
-      DeviceTypeID:  "A2RGJ95OVLR12U",
+   },
+   {
+      DeviceTypeID:  "A3NM0WFSU3DLT5",
+      Manufacturer:  "EXPRESS LUCK TECHNOLOGY LIMITED",
+      Model:         "LE-*",
+      SecurityLevel: 3000,
+   },
+   {
+      DeviceTypeID:  "A3REWRVYBYPKUM",
+      Manufacturer:  "Hisense",
+      Model:         "HE55A7000EUWTS",
+      SecurityLevel: 3000,
+   },
+   {
+      DeviceTypeID:  "AAJ692ZPT1X85",
+      Manufacturer:  "Hisense",
+      Model:         "HU50A6100UW",
+      SecurityLevel: 3000,
    },
 }
 
