@@ -10,6 +10,9 @@ $androidPath = @()
 # Section 2 — Environment variables, array items & core behavior (can expire — dated)
 # ────────────────────────────────────────────────────────────────────
 
+# 2026-12-29
+$basePath += 'C:\node'
+
 # 2026-12-28
 $basePath += 'C:\ImageMagick'
 
