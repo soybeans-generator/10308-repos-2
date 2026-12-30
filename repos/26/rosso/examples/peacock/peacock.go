@@ -9,13 +9,13 @@ import (
 )
 
 var configs = []config{
-   {Widevine: "!"},
-   {Email: "!"},
-   {Password: "!"},
    {Do: "email password"},
    {Do: "token"},
    {Do: "address"},
    {Do: "dash"},
+   {Email: "!"},
+   {Password: "!"},
+   {Widevine: "L3 MIRC Electronics Ltd. ONIDA - Android TV"},
 }
 
 func do_token() error {
@@ -60,7 +60,7 @@ func (c *config) do(args []string) error {
       return nil
    }
    if args[0] == "write" {
-      return maya.CacheWrite("peacock.txt", configs)
+      return maya.ConfigWrite("peacock.txt", configs)
    }
    err := maya.ConfigRead("peacock.txt", c)
    if err != nil {
@@ -103,6 +103,24 @@ func (c *config) do_address() error {
       return err
    }
    return maya.CacheWrite(playout)
+}
+
+func (c *config) do_dash() error {
+   var manifest maya.Manifest
+   err := maya.CacheRead(&manifest)
+   if err != nil {
+      return err
+   }
+   var playout peacock.PlayoutVodResponse
+   err = maya.CacheRead(&playout)
+   if err != nil {
+      return err
+   }
+   return manifest.DashDownload(c.Dash, &maya.Options{
+      Drm:     maya.DrmWidevine,
+      License: playout.AcquireLicense,
+      Device:  c.Widevine,
+   })
 }
 
 func (c *config) do_email_password() error {

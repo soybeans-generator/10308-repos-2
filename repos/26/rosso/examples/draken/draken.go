@@ -13,7 +13,7 @@ var configs = []config{
    {Dash: "!"},
    {Email: "!"},
    {Password: "!"},
-   {Widevine: "!"},
+   {Widevine: "L3 MIRC Electronics Ltd. ONIDA - Android TV"},
    {Do: "email password"},
    {Do: "address"},
    {Do: "dash"},
