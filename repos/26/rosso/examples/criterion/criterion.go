@@ -9,13 +9,13 @@ import (
 )
 
 var configs = []config{
-   {Dash: "!"},
    {Do: "dash"},
    {Do: "device code"},
    {Do: "media"},
    {Do: "token"},
    {Media: "cnStYoEF"},
    {Widevine: "L3 MIRC Electronics Ltd. ONIDA - Android TV"},
+   {Dash: "video_avc1_2001=2242103"},
 }
 
 // do_device_code is step one of the login: it asks login.criterion.com for a

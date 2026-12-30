@@ -1,12 +1,10 @@
-# 7-DAY FREE TRIAL
-
-## privacy.com
+# subscribe
 
 1. criterionchannel.com/subscribe
 2. monthly
 3. continue
 4. email
-   - mail.tm
+   - no trial so just use primary email
 5. continue
 6. password
 7. continue
@@ -16,6 +14,7 @@
    - no
 11. agree and continue
 12. CARD NUMBER (MUST USE NEW CARD EACH TIME)
+   - privacy.com
 13. expiration
 14. security code
 15. name on card
