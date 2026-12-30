@@ -8,6 +8,13 @@ import (
    "path"
 )
 
+var configs = []config{
+   {Widevine: "!"},
+   {Email: "!"},
+   {Password: "!"},
+   {Do: "token"},
+}
+
 func do_token() error {
    var (
       authResp peacock.OAuthAuthorize
@@ -26,26 +33,12 @@ func do_token() error {
 
 func main() {
    log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
+   if err := new(config).do(); err != nil {
       log.Print(err)
    }
 }
 
-type client struct {
-   settings maya.FlagBool
-   Widevine maya.FlagString
-   email    maya.FlagString
-   password maya.FlagString
-   token    maya.FlagBool
-   address  maya.FlagString
-   dash_id  maya.FlagString
-}
-
-func (*client) Cache() string {
-   return "rosso/examples/peacock/client"
-}
-
-func (c *client) do() error {
+func (c *config) do() error {
    flags := maya.FlagSet{
       {Name: "settings", Value: &c.settings},
       {Name: "widevine-folder", Value: &c.Widevine},
@@ -81,7 +74,7 @@ func (c *client) do() error {
    return flags.Usage(os.Stderr, "peacock")
 }
 
-func (c *client) do_address() error {
+func (c *config) do_address() error {
    var token peacock.TokenResponse
    err := maya.CacheDecode(&token)
    if err != nil {
@@ -103,7 +96,7 @@ func (c *client) do_address() error {
    return maya.CacheEncode(&manifest, playout)
 }
 
-func (c *client) do_dash_id() error {
+func (c *config) do_dash_id() error {
    var (
       manifest maya.Manifest
       playout  peacock.PlayoutVodResponse
@@ -118,7 +111,7 @@ func (c *client) do_dash_id() error {
    })
 }
 
-func (c *client) do_email_password() error {
+func (c *config) do_email_password() error {
    signIn, cookie, err := peacock.SignIn(&peacock.SignInParams{
       UserIdentifier: string(c.email),
       Password:       string(c.password),
