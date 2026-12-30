@@ -127,10 +127,6 @@ func AccountInfo(g *GrantResult) (*Account, error) {
    return &Account{Number: result.Ofertas[0].AccountNumber}, nil
 }
 
-func (*Account) Cache() string {
-   return "rosso/provider/movistar/Account"
-}
-
 // Device is devices' result: the 32-hex id the grant was not signed with. Only
 // initData's body needs it, so it is not cached.
 type Device struct {
@@ -252,8 +248,4 @@ func InitData(g *GrantResult, d *Device) (*LoginResult, error) {
       return nil, errors.New("initData: empty accessToken")
    }
    return &LoginResult{Token: result.AccessToken}, nil
-}
-
-func (*LoginResult) Cache() string {
-   return "rosso/provider/movistar/Login"
 }

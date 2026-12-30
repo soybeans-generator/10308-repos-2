@@ -94,10 +94,6 @@ func LoginUser(email string, password string) (*Login, error) {
    return &result, nil
 }
 
-func (*Login) Cache() string {
-   return "rosso/provider/kanopy/Login"
-}
-
 type Manifest struct {
    Url            string `json:"url"`
    ManifestType   string `json:"manifestType"`
@@ -149,10 +145,6 @@ func GetMemberships(loginData *Login) ([]Membership, error) {
       return nil, err
    }
    return result.List, nil
-}
-
-func (*Membership) Cache() string {
-   return "rosso/provider/kanopy/Membership"
 }
 
 type PlayRequest struct {
@@ -306,8 +298,4 @@ func ParseVideo(rawUrl string) (*Video, error) {
       video.Alias = slug
    }
    return video, nil
-}
-
-func (v *Video) Cache() string {
-   return "rosso/provider/kanopy/Video"
 }

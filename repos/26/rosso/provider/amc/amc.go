@@ -107,10 +107,6 @@ func Login(email, password string) (*AuthData, error) {
    return &result, nil
 }
 
-func (*AuthData) Cache() string {
-   return "rosso/provider/amc/AuthData"
-}
-
 // Expired reads exp from the authorisation token (1h lifetime in the capture).
 // There is no refresh endpoint, so the caller re-logs in instead.
 func (a *AuthData) Expired() bool {
@@ -192,10 +188,6 @@ func GetStream(a *AuthData, playbackURL string) (*Stream, error) {
    return &stream, nil
 }
 
-func (*Stream) Cache() string {
-   return "rosso/provider/amc/Stream"
-}
-
 // The manifest endpoint (/api/v5/manifest/video) hands back a MediaTailor SSAI
 // url that answers 504 "Unable to obtain template manifest", so playback is
 // resolved through /api/v4/vod: its playerUrlCallback serves the same asset
@@ -207,8 +199,8 @@ type Vod struct {
    PlayerURLCallback string `json:"playerUrlCallback"`
 }
 
-func GetVod(a *AuthData, videoID int) (*Vod, error) {
-   rawUrl := fmt.Sprintf("%s/api/v4/vod/%d?includePlaybackDetails=URL", baseURL, videoID)
+func GetVod(a *AuthData, videoId int64) (*Vod, error) {
+   rawUrl := fmt.Sprintf("%s/api/v4/vod/%d?includePlaybackDetails=URL", baseURL, videoId)
    resp, err := request("GET", rawUrl, a.authed(), nil)
    if err != nil {
       return nil, err
@@ -223,11 +215,7 @@ func GetVod(a *AuthData, videoID int) (*Vod, error) {
       return nil, err
    }
    if result.PlayerURLCallback == "" {
-      return nil, fmt.Errorf("no playerUrlCallback for %d", videoID)
+      return nil, fmt.Errorf("no playerUrlCallback for %d", videoId)
    }
    return &result, nil
-}
-
-func (*Vod) Cache() string {
-   return "rosso/provider/amc/Vod"
 }

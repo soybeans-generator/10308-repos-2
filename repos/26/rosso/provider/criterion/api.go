@@ -41,10 +41,6 @@ type Session struct {
    Token string `json:"access_token"`
 }
 
-func (*Session) Cache() string {
-   return "rosso/provider/criterion/Session"
-}
-
 // FetchPlayback returns the signed playback entries for one media id. This is
 // the only authenticated request in the package: the bearer comes straight off
 // Session.Token.
@@ -64,15 +60,19 @@ func (s *Session) FetchPlayback(mediaID string) (*Playback, error) {
    }
    defer resp.Body.Close()
 
-   if resp.StatusCode != http.StatusOK {
-      return nil, fmt.Errorf("playback: %v", resp.Status)
+   var result struct {
+      Playback
+      Code    string `json:"code"`
+      Message string `json:"message"`
    }
-
-   var result Playback
    if err = json.UnmarshalRead(resp.Body, &result); err != nil {
       return nil, err
    }
-   return &result, nil
+
+   if result.Code != "" {
+      return nil, fmt.Errorf("playback: %s: %s", result.Code, result.Message)
+   }
+   return &result.Playback, nil
 }
 
 // Source is one playback variant from /api/playback. File is the signed
@@ -88,10 +88,6 @@ type Source struct {
          URL string `json:"url"`
       } `json:"playready"`
    } `json:"drm"`
-}
-
-func (*Source) Cache() string {
-   return "rosso/provider/criterion/Source"
 }
 
 // FetchWidevine posts a Widevine challenge to the licence URL from playback and

@@ -8,6 +8,16 @@ import (
    "os"
 )
 
+var configs = []config{
+   {Do: "dash"},
+   {Do: "device code"},
+   {Do: "media"},
+   {Do: "token"},
+   {Media: "cnStYoEF"},
+   {Widevine: "L3 MIRC Electronics Ltd. ONIDA - Android TV"},
+   {Dash: "video_avc1_2001=2242103"},
+}
+
 // do_device_code is step one of the login: it asks login.criterion.com for a
 // code pair, shows it, and caches the DeviceCode so do_token can pick it up.
 func do_device_code() error {
@@ -18,123 +28,113 @@ func do_device_code() error {
    fmt.Fprintf(os.Stderr, "open %v\n", code.VerificationURIComplete)
    fmt.Fprintf(os.Stderr, "or open %v and enter %v\n", code.VerificationURI, code.UserCode)
    fmt.Fprintf(os.Stderr, "then run -token, code expires in %v seconds\n", code.ExpiresIn)
-   return maya.CacheEncode(code)
+   return maya.CacheWrite(code)
 }
 
 // do_token is step two: one POST with the cached device code, once the request
 // has been approved.
 func do_token() error {
    var code criterion.DeviceCode
-   if err := maya.CacheDecode(&code); err != nil {
+   err := maya.CacheRead(&code)
+   if err != nil {
       return err
    }
    token, err := criterion.RequestToken(code.DeviceCode)
    if err != nil {
       return err
    }
-   return maya.CacheEncode(token)
+   return maya.CacheWrite(token)
 }
 
 func main() {
    log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
+   err := new(config).do(os.Args[1:])
+   if err != nil {
       log.Print(err)
    }
 }
 
-type client struct {
-   settings    maya.FlagBool
-   Widevine    maya.FlagString
-   device_code maya.FlagBool
-   token       maya.FlagBool
-   media_id    maya.FlagString
-   dash_id     maya.FlagString
+type config struct {
+   Dash     string
+   Do       string
+   Media    string
+   Widevine string
 }
 
-func (*client) Cache() string {
-   return "rosso/examples/criterion/client"
-}
-
-func (c *client) do() error {
-   flags := maya.FlagSet{
-      {Name: "settings", Value: &c.settings},
-      {Name: "widevine-folder", Value: &c.Widevine},
-      {Name: "device-code", Value: &c.device_code},
-      {Name: "token", Value: &c.token},
-      {Name: "media-id", Value: &c.media_id},
-      {Name: "dash-id", Value: &c.dash_id},
+func (c *config) do(args []string) error {
+   if len(args) == 0 {
+      log.Print("criterion write")
+      log.Print("criterion read")
+      return nil
    }
-   if err := flags.Parse(os.Args[1:]); err != nil {
-      return err
+   if args[0] == "write" {
+      return maya.ConfigWrite("criterion.txt", configs)
    }
-   switch {
-   case bool(c.settings):
-      return maya.CachePrint(c)
-   case c.Widevine != "":
-      return maya.CacheEncode(c)
-   case bool(c.device_code):
-      return do_device_code()
-   case bool(c.token):
-      return do_token()
-   case c.media_id != "":
-      return c.do_media_id()
-   case c.dash_id != "":
-      return c.do_dash_id()
-   }
-   return flags.Usage(os.Stderr, "criterion")
-}
-
-func (c *client) do_dash_id() error {
-   var (
-      source   criterion.Source
-      manifest maya.Manifest
-   )
-   err := maya.CacheDecode(c, &source, &manifest)
+   err := maya.ConfigRead("criterion.txt", c)
    if err != nil {
       return err
    }
-   return manifest.DashDownload(string(c.dash_id), &maya.Options{
-      Device:  string(c.Widevine),
+   switch c.Do {
+   case "device code":
+      return do_device_code()
+   case "token":
+      return do_token()
+   case "media":
+      return c.do_media()
+   case "dash":
+      return c.do_dash()
+   }
+   return nil
+}
+func (c *config) do_dash() error {
+   var manifest maya.Manifest
+   err := maya.CacheRead(&manifest)
+   if err != nil {
+      return err
+   }
+   var source criterion.Source
+   err = maya.CacheRead(&source)
+   if err != nil {
+      return err
+   }
+   return manifest.DashDownload(c.Dash, &maya.Options{
       Drm:     maya.DrmWidevine,
       License: source.FetchWidevine,
+      Device:  c.Widevine,
    })
 }
 
-// do_media_id goes from a media id to a parsed manifest: refresh for a live
-// access token, playback for the signed MPD, then maya reads the manifest.
-//
-// The refresh is unconditional because the access token only lasts about an
-// hour and TokenSet.Expiry is measured from the moment it is called, so a cached
-// set cannot report whether it has already gone stale.
-func (c *client) do_media_id() error {
+func (c *config) do_media() error {
    var token criterion.TokenSet
-   if err := maya.CacheDecode(&token); err != nil {
+   err := maya.CacheRead(&token)
+   if err != nil {
       return err
    }
    next, err := criterion.RequestRefresh(token.RefreshToken)
    if err != nil {
-      return fmt.Errorf("%w (run -device-code then -token)", err)
-   }
-   // Persist before the network calls: the refresh token rotates on every
-   // exchange, so the old one is already spent by the time this returns.
-   if err := maya.CacheEncode(next); err != nil {
       return err
    }
    session := criterion.Session{Token: next.AccessToken}
-   playback, err := session.FetchPlayback(string(c.media_id))
+   playback, err := session.FetchPlayback(c.Media)
    if err != nil {
       return err
-   }
-   for _, item := range playback.Playlist {
-      log.Println(item.Title)
    }
    source, err := playback.GetDash()
    if err != nil {
       return err
    }
    manifest := maya.Manifest{Url: source.File}
-   if err = manifest.DashList(); err != nil {
+   err = manifest.DashList()
+   if err != nil {
       return err
    }
-   return maya.CacheEncode(&manifest, source)
+   err = maya.CacheWrite(&manifest)
+   if err != nil {
+      return err
+   }
+   err = maya.CacheWrite(next)
+   if err != nil {
+      return err
+   }
+   return maya.CacheWrite(source)
 }

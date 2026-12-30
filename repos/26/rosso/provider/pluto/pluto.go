@@ -101,10 +101,6 @@ func FetchSeries(movieShow string) (*Series, error) {
    return &result, nil
 }
 
-func (*Series) Cache() string {
-   return "rosso/provider/pluto/Series"
-}
-
 func (s *Series) GetEpisodeUrl(episodeId string) (string, error) {
    // Iterate through all seasons and episodes to find the matching ID
    for _, season := range s.Vod[0].Seasons {

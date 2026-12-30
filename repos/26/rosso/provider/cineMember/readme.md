@@ -6,18 +6,19 @@
 4. first name
 5. last name
 6. e-mail
-   - mail.tm
+   - 2timemail.com
 7. password
    - password is at least 8 characters long and contains 1 letter, 1 digit and 1
    special character
 8. sign up
 9. monthly subscription
 10. creditcard
-11. card number
-12. Kaarthouder (cardholder)
-13. expiration
-14. CVV
-15. Betaal (pay)
+11. ENABLE JAVASCRIPT
+12. card number
+13. Kaarthouder (cardholder)
+14. expiration
+15. CVV
+16. Betaal (pay)
 
 ## android
 

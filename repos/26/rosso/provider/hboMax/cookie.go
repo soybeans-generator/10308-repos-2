@@ -80,10 +80,6 @@ func StRequest() (*Cookie, error) {
    return nil, errors.New("named cookie not present")
 }
 
-func (*Cookie) Cache() string {
-   return "rosso/provider/hboMax/Cookie"
-}
-
 // you must
 // /authentication/linkDevice/initiate
 // first or this will always fail

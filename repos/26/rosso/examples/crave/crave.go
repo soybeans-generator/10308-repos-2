@@ -8,70 +8,70 @@ import (
    "os"
 )
 
+var configs = []config{
+   {Username: "!"},
+   {Password: "!"},
+   {Profile: "69970efa73176d2b2e53a5a3"},
+   {Address: "https://crave.ca/play/heated-rivalry/ill-believe-in-anything-s1e5-3233873"},
+   {Dash: "hevc-ffa6v2-24p-primary-14400000"},
+   {Do: "username password"},
+   {Do: "profile"},
+   {Do: "address"},
+   {Do: "dash"},
+   {PlayReady: "SL3000 SQY SMART+TV"},
+}
+
 func main() {
    log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
+   err := new(config).do(os.Args[1:])
+   if err != nil {
       log.Print(err)
    }
 }
 
-type client struct {
-   settings  maya.FlagBool
-   PlayReady maya.FlagString
-   username  maya.FlagString
-   password  maya.FlagString
-   profile   maya.FlagString
-   address   maya.FlagString
-   dash_id   maya.FlagString
+type config struct {
+   PlayReady string
+   Username  string
+   Password  string
+   Profile   string
+   Address   string
+   Dash      string
+   Do        string
 }
 
-func (*client) Cache() string {
-   return "rosso/examples/crave/client"
-}
-
-func (c *client) do() error {
-   flags := maya.FlagSet{
-      {Name: "settings", Value: &c.settings},
-      {Name: "playReady-folder", Value: &c.PlayReady},
-      {Name: "username", Value: &c.username, Needs: []string{"password"}},
-      {Name: "password", Value: &c.password, Needs: []string{"username"}},
-      {Name: "profile-id", Value: &c.profile},
-      {Name: "address", Value: &c.address},
-      {Name: "dash-id", Value: &c.dash_id},
+func (c *config) do(args []string) error {
+   if len(args) == 0 {
+      log.Print("crave write")
+      log.Print("crave read")
+      return nil
    }
-   if err := flags.Parse(os.Args[1:]); err != nil {
-      return err
+   if args[0] == "write" {
+      return maya.ConfigWrite("crave.txt", configs)
    }
-   if c.settings {
-      return maya.CachePrint(c)
-   }
-   if c.PlayReady != "" {
-      return maya.CacheEncode(c)
-   }
-   if c.username != "" {
-      if c.password != "" {
-         return c.do_username_password()
-      }
-   }
-   if c.profile != "" {
-      return c.do_profile()
-   }
-   if c.address != "" {
-      return c.do_address()
-   }
-   if c.dash_id != "" {
-      return c.do_dash_id()
-   }
-   return flags.Usage(os.Stderr, "crave")
-}
-
-func (c *client) do_address() error {
-   profile_token := &crave.ProfileToken{}
-   err := maya.CacheDecode(profile_token)
+   err := maya.ConfigRead("crave.txt", c)
    if err != nil {
       return err
    }
-   media, err := crave.ParseMedia(string(c.address))
+   switch c.Do {
+   case "username password":
+      return c.do_username_password()
+   case "profile":
+      return c.do_profile()
+   case "address":
+      return c.do_address()
+   case "dash":
+      return c.do_dash()
+   }
+   return nil
+}
+
+func (c *config) do_address() error {
+   profile_token := &crave.ProfileToken{}
+   err := maya.CacheRead(profile_token)
+   if err != nil {
+      return err
+   }
+   media, err := crave.ParseMedia(c.Address)
    if err != nil {
       return err
    }
@@ -90,39 +90,53 @@ func (c *client) do_address() error {
    if err != nil {
       return err
    }
-   if err = manifest.DashList(); err != nil {
-      return err
-   }
-   return maya.CacheEncode(&manifest, media, playback)
-}
-
-func (c *client) do_dash_id() error {
-   var (
-      manifest      maya.Manifest
-      playback      crave.Playback
-      profile_token crave.ProfileToken
-   )
-   err := maya.CacheDecode(c, &manifest, &playback, &profile_token)
+   err = manifest.DashList()
    if err != nil {
       return err
    }
-   license := func(body []byte) ([]byte, error) {
-      return crave.AcquireLicense(body, &profile_token, &playback)
+   err = maya.CacheWrite(&manifest)
+   if err != nil {
+      return err
    }
-   return manifest.DashDownload(string(c.dash_id), &maya.Options{
-      Device:  string(c.PlayReady),
-      Drm:     maya.DrmPlayReady,
-      License: license,
+   err = maya.CacheWrite(media)
+   if err != nil {
+      return err
+   }
+   return maya.CacheWrite(playback)
+}
+
+func (c *config) do_dash() error {
+   var manifest maya.Manifest
+   err := maya.CacheRead(&manifest)
+   if err != nil {
+      return err
+   }
+   playback := &crave.Playback{}
+   err = maya.CacheRead(playback)
+   if err != nil {
+      return err
+   }
+   profile_token := &crave.ProfileToken{}
+   err = maya.CacheRead(profile_token)
+   if err != nil {
+      return err
+   }
+   return manifest.DashDownload(c.Dash, &maya.Options{
+      Drm: maya.DrmPlayReady,
+      License: func(body []byte) ([]byte, error) {
+         return crave.AcquireLicense(body, profile_token, playback)
+      },
+      Device: c.PlayReady,
    })
 }
 
-func (c *client) do_profile() error {
+func (c *config) do_profile() error {
    account_token := &crave.AccountToken{}
-   err := maya.CacheDecode(account_token)
+   err := maya.CacheRead(account_token)
    if err != nil {
       return err
    }
-   profile_token, err := crave.SwitchProfile(account_token, string(c.profile))
+   profile_token, err := crave.SwitchProfile(account_token, c.Profile)
    if err != nil {
       return err
    }
@@ -136,13 +150,11 @@ func (c *client) do_profile() error {
       }
       fmt.Println(&sub)
    }
-   return maya.CacheEncode(profile_token)
+   return maya.CacheWrite(profile_token)
 }
 
-func (c *client) do_username_password() error {
-   account_token, err := crave.PerformLogin(
-      string(c.username), string(c.password),
-   )
+func (c *config) do_username_password() error {
+   account_token, err := crave.PerformLogin(c.Username, c.Password)
    if err != nil {
       return err
    }
@@ -156,5 +168,5 @@ func (c *client) do_username_password() error {
       }
       fmt.Println(&profile)
    }
-   return maya.CacheEncode(account_token)
+   return maya.CacheWrite(account_token)
 }

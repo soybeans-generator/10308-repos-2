@@ -8,90 +8,78 @@ import (
    "os"
 )
 
-func do_refresh() error {
-   var token disney.Token
-   err := maya.CacheDecode(&token)
-   if err != nil {
-      return err
-   }
-   err = token.Refresh()
-   if err != nil {
-      return err
-   }
-   return maya.CacheEncode(&token)
+var configs = []config{
+   {PlayReady: "!"},
+   {Email: "!"},
+   {Passcode: "!"},
+   {Profile: "!"},
+   {Address: "!"},
+   {Media: "!"},
+   {Hls: 1},
+   {Do: "email"},
+   {Do: "passcode"},
+   {Do: "profile"},
+   {Do: "address"},
+   {Do: "media"},
+   {Do: "hls"},
 }
 
 func main() {
    log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
+   err := new(config).do(os.Args[1:])
+   if err != nil {
       log.Print(err)
    }
 }
 
-type client struct {
-   settings   maya.FlagBool
-   PlayReady  maya.FlagString
-   Email      maya.FlagString
-   passcode   maya.FlagString
-   profile_id maya.FlagString
-   refresh    maya.FlagBool
-   address    maya.FlagString
-   season     maya.FlagString
-   media      maya.FlagString
-   hls_id     maya.FlagInt
+type config struct {
+   Address   string
+   Do        string
+   Email     string
+   Hls       int64
+   Media     string
+   Passcode  string
+   PlayReady string
+   Profile   string
 }
 
-func (*client) Cache() string {
-   return "rosso/examples/disney/client"
-}
-
-func (c *client) do() error {
-   flags := maya.FlagSet{
-      {Name: "settings", Value: &c.settings},
-      {Name: "playReady-folder", Value: &c.PlayReady},
-      {Name: "email", Value: &c.Email},
-      {Name: "passcode", Value: &c.passcode},
-      {Name: "profile-id", Value: &c.profile_id},
-      {Name: "refresh", Value: &c.refresh},
-      {Name: "address", Value: &c.address},
-      {Name: "season-id", Value: &c.season},
-      {Name: "media-id", Value: &c.media},
-      {Name: "hls-id", Value: &c.hls_id},
+func (c *config) do(args []string) error {
+   if len(args) == 0 {
+      log.Print("disney write")
+      log.Print("disney read")
+      return nil
    }
-   if err := flags.Parse(os.Args[1:]); err != nil {
+   if args[0] == "write" {
+      return maya.ConfigWrite("disney.txt", configs)
+   }
+   err := maya.ConfigRead("disney.txt", c)
+   if err != nil {
       return err
    }
-   switch {
-   case bool(c.settings):
-      return maya.CachePrint(c)
-   case c.PlayReady != "":
-      return maya.CacheEncode(c)
-   case c.Email != "":
+   switch c.Do {
+   case "email":
       return c.do_email()
-   case c.passcode != "":
+   case "passcode":
       return c.do_passcode()
-   case c.profile_id != "":
-      return c.do_profile_id()
-   case bool(c.refresh):
-      return do_refresh()
-   case c.address != "":
+   case "profile":
+      return c.do_profile()
+   case "address":
       return c.do_address()
-   case c.season != "":
-      return c.do_season()
-   case c.media != "":
+   case "media":
       return c.do_media()
-   case c.hls_id >= 1:
-      return c.do_hls_id()
+   case "hls":
+      return c.do_hls()
    }
-   return flags.Usage(os.Stderr, "disney")
+   return nil
 }
 
-func (c *client) do_address() error {
+func (c *config) do_address() error {
    var token disney.Token
-   if err := maya.CacheDecode(&token); err != nil {
+   err := maya.CacheRead(&token)
+   if err != nil {
       return err
    }
-   entity_id, err := disney.GetEntityId(string(c.address))
+   entity_id, err := disney.GetEntityId(c.Address)
    if err != nil {
       return err
    }
@@ -103,59 +91,61 @@ func (c *client) do_address() error {
    return nil
 }
 
-func (c *client) do_email() error {
+func (c *config) do_email() error {
    token, err := disney.RegisterDevice()
    if err != nil {
       return err
    }
-   request_otp, err := token.RequestOtp(string(c.Email))
+   request_otp, err := token.RequestOtp(c.Email)
    if err != nil {
       return err
    }
    fmt.Println(request_otp)
-   return maya.CacheEncode(c, token)
+   return maya.CacheWrite(token)
 }
-
-func (c *client) do_hls_id() error {
-   var (
-      manifest maya.Manifest
-      token    disney.Token
-   )
-   err := maya.CacheDecode(c, &manifest, &token)
+func (c *config) do_hls() error {
+   var manifest maya.Manifest
+   err := maya.CacheRead(&manifest)
    if err != nil {
       return err
    }
-   return manifest.HlsDownload(int(c.hls_id), &maya.Options{
-      Device:  string(c.PlayReady),
+   var token disney.Token
+   err = maya.CacheRead(&token)
+   if err != nil {
+      return err
+   }
+   return manifest.HlsDownload(c.Hls, &maya.Options{
       Drm:     maya.DrmPlayReady,
       License: token.FetchPlayReady,
+      Device:  c.PlayReady,
    })
 }
 
-func (c *client) do_media() error {
+func (c *config) do_media() error {
    var token disney.Token
-   err := maya.CacheDecode(&token)
+   err := maya.CacheRead(&token)
    if err != nil {
       return err
    }
    var manifest maya.Manifest
-   manifest.Url, err = token.FetchStream(string(c.media))
+   manifest.Url, err = token.FetchStream(c.Media)
    if err != nil {
       return err
    }
-   if err = manifest.HlsList(); err != nil {
+   err = manifest.HlsList()
+   if err != nil {
       return err
    }
-   return maya.CacheEncode(&manifest)
+   return maya.CacheWrite(&manifest)
 }
 
-func (c *client) do_passcode() error {
+func (c *config) do_passcode() error {
    var token disney.Token
-   err := maya.CacheDecode(c, &token)
+   err := maya.CacheRead(&token)
    if err != nil {
       return err
    }
-   otp, err := token.AuthenticateWithOtp(string(c.Email), string(c.passcode))
+   otp, err := token.AuthenticateWithOtp(c.Email, c.Passcode)
    if err != nil {
       return err
    }
@@ -169,32 +159,18 @@ func (c *client) do_passcode() error {
       }
       fmt.Println(&profile)
    }
-   return maya.CacheEncode(&token)
+   return maya.CacheWrite(&token)
 }
 
-func (c *client) do_profile_id() error {
+func (c *config) do_profile() error {
    var token disney.Token
-   err := maya.CacheDecode(&token)
+   err := maya.CacheRead(&token)
    if err != nil {
       return err
    }
-   err = token.SwitchProfile(string(c.profile_id))
+   err = token.SwitchProfile(c.Profile)
    if err != nil {
       return err
    }
-   return maya.CacheEncode(&token)
-}
-
-func (c *client) do_season() error {
-   var token disney.Token
-   err := maya.CacheDecode(&token)
-   if err != nil {
-      return err
-   }
-   season, err := token.FetchSeason(string(c.season))
-   if err != nil {
-      return err
-   }
-   fmt.Println(season)
-   return nil
+   return maya.CacheWrite(&token)
 }

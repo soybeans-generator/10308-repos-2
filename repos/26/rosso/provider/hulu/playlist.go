@@ -65,10 +65,6 @@ type Playlist struct {
    WvServer     string `json:"wv_server"`
 }
 
-func (*Playlist) Cache() string {
-   return "rosso/provider/hulu/Playlist"
-}
-
 func (p *Playlist) FetchPlayReady(body []byte) ([]byte, error) {
    resp, err := doPost(p.DashPrServer, nil, body)
    if err != nil {

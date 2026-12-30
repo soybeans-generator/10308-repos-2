@@ -7,51 +7,63 @@ import (
    "os"
 )
 
+var configs = []config{
+   {Email: "!"},
+   {Password: "!"},
+   {Address: "https://cinemember.nl/nl/title/468845/the-worst-person-in-the-world"},
+   {Dash: "p0va0br6000000"},
+   {Do: "email password"},
+   {Do: "address"},
+   {Do: "dash"},
+}
+
 func main() {
    log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
+   err := new(config).do(os.Args[1:])
+   if err != nil {
       log.Print(err)
    }
 }
 
-type client struct {
-   email    maya.FlagString
-   password maya.FlagString
-   address  maya.FlagString
-   dash_id  maya.FlagString
+type config struct {
+   Email    string
+   Password string
+   Address  string
+   Dash     string
+   Do       string
 }
 
-func (c *client) do() error {
-   flags := maya.FlagSet{
-      {Name: "email", Value: &c.email, Needs: []string{"password"}},
-      {Name: "password", Value: &c.password, Needs: []string{"email"}},
-      {Name: "address", Value: &c.address},
-      {Name: "dash-id", Value: &c.dash_id},
+func (c *config) do(args []string) error {
+   if len(args) == 0 {
+      log.Print("cineMember write")
+      log.Print("cineMember read")
+      return nil
    }
-   if err := flags.Parse(os.Args[1:]); err != nil {
-      return err
+   if args[0] == "write" {
+      return maya.ConfigWrite("cineMember.txt", configs)
    }
-   if c.email != "" {
-      if c.password != "" {
-         return c.do_email_password()
-      }
-   }
-   if c.address != "" {
-      return c.do_address()
-   }
-   if c.dash_id != "" {
-      return c.do_dash_id()
-   }
-   return flags.Usage(os.Stderr, "cineMember")
-}
-
-func (c *client) do_address() error {
-   phpSessId := &cineMember.Cookie{}
-   err := maya.CacheDecode(phpSessId)
+   err := maya.ConfigRead("cineMember.txt", c)
    if err != nil {
       return err
    }
-   id, err := cineMember.FetchId(string(c.address))
+   switch c.Do {
+   case "email password":
+      return c.do_email_password()
+   case "address":
+      return c.do_address()
+   case "dash":
+      return c.do_dash()
+   }
+   return nil
+}
+
+func (c *config) do_address() error {
+   phpSessId := &cineMember.Cookie{}
+   err := maya.CacheRead(phpSessId)
+   if err != nil {
+      return err
+   }
+   id, err := cineMember.FetchId(c.Address)
    if err != nil {
       return err
    }
@@ -64,29 +76,30 @@ func (c *client) do_address() error {
    if err != nil {
       return err
    }
-   if err = manifest.DashList(); err != nil {
-      return err
-   }
-   return maya.CacheEncode(&manifest)
-}
-
-func (c *client) do_dash_id() error {
-   var manifest maya.Manifest
-   err := maya.CacheDecode(&manifest)
+   err = manifest.DashList()
    if err != nil {
       return err
    }
-   return manifest.DashDownload(string(c.dash_id), nil)
+   return maya.CacheWrite(&manifest)
 }
 
-func (c *client) do_email_password() error {
+func (c *config) do_dash() error {
+   var manifest maya.Manifest
+   err := maya.CacheRead(&manifest)
+   if err != nil {
+      return err
+   }
+   return manifest.DashDownload(c.Dash, nil)
+}
+
+func (c *config) do_email_password() error {
    phpSessId, err := cineMember.GetPhpSessId()
    if err != nil {
       return err
    }
-   err = cineMember.FetchLogin(phpSessId, string(c.email), string(c.password))
+   err = cineMember.FetchLogin(phpSessId, c.Email, c.Password)
    if err != nil {
       return err
    }
-   return maya.CacheEncode(phpSessId)
+   return maya.CacheWrite(phpSessId)
 }

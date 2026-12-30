@@ -8,7 +8,7 @@ var tests = []struct {
 }{
    {
       content: "movie",
-      url:     "https://amcplus.com/movies/nocebo--1061554",
+      url:     "https://watch.amcplus.com/video/1055376",
    },
    {
       content: "season",

@@ -8,168 +8,141 @@ import (
    "os"
 )
 
-func cache(name string) string {
-   return fmt.Sprintf("41.neocities.org/rosso/provider/amazon.%s.json", name)
+var configs = []config{
+   {BitrateAdaptation: "CBR"},
+   {BitrateAdaptation: "CVBR"},
+   {Dash: "video=20000000"},
+   {Do: "complete login"},
+   {Do: "dash"},
+   {Do: "initiate login"},
+   {Do: "playback"},
+   {Do: "title"},
+   {DynamicRange: "DolbyVision"},
+   {DynamicRange: "HDR10"},
+   {DynamicRange: "None"},
+   {Title: "amzn1.dv.gti.af991753-e4cf-4d28-880d-dfca3d1e8d24"},
+   {VideoCodec: "H264"},
+   {VideoCodec: "H265"},
+   {PlayReady: "SL3000 SQY SMART+TV"},
+   {DeviceTypeId: "A2RGJ95OVLR12U"},
 }
 
 func main() {
    log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
+   err := new(config).do(os.Args[1:])
+   if err != nil {
       log.Print(err)
    }
 }
 
-type client struct {
-   settings           maya.FlagBool
-   DeviceTypeId       maya.FlagString
-   PlayReady          maya.FlagString
-   TitleId            maya.FlagString
-   bitrate_adaptation maya.FlagString
-   complete_login     maya.FlagBool
-   dash_id            maya.FlagString
-   dynamic_range      maya.FlagString
-   initiate_login     maya.FlagBool
-   playback           maya.FlagBool
-   video_codec        maya.FlagString
+type config struct {
+   BitrateAdaptation string
+   DeviceTypeId      string
+   Do                string
+   DynamicRange      string
+   VideoCodec        string
+   PlayReady         string
+   Dash              string
+   Title             string
 }
 
-func (*client) Cache() string {
-   return "rosso/examples/amazon/client"
-}
-
-func (c *client) do() error {
-   c.bitrate_adaptation = "CVBR"
-   c.dynamic_range = "None"
-   c.video_codec = "H264"
-
-   flags := maya.FlagSet{
-      {Name: "settings", Value: &c.settings},
-      {Name: "device-type-id", Value: &c.DeviceTypeId},
-      {Name: "playReady-folder", Value: &c.PlayReady},
-      {Name: "initiate-login", Value: &c.initiate_login},
-      {Name: "complete-login", Value: &c.complete_login},
-      {Name: "title-id", Value: &c.TitleId},
-      {Name: "playback", Value: &c.playback},
-      {
-         Name:  "bitrate-adaptation",
-         Value: &c.bitrate_adaptation,
-         Usage: "CVBR CBR",
-         Needs: []string{"playback"},
-      },
-      {
-         Name:  "dynamic-range",
-         Value: &c.dynamic_range,
-         Usage: "None HDR10 DolbyVision",
-         Needs: []string{"playback"},
-      },
-      {
-         Name:  "video-codec",
-         Value: &c.video_codec,
-         Usage: "H264 H265",
-         Needs: []string{"playback"},
-      },
-      {Name: "dash-id", Value: &c.dash_id},
+func (c *config) do(args []string) error {
+   if len(args) == 0 {
+      log.Print("amazon write")
+      log.Print("amazon read")
+      return nil
    }
-   if err := flags.Parse(os.Args[1:]); err != nil {
+   if args[0] == "write" {
+      return maya.ConfigWrite("amazon.txt", configs)
+   }
+   err := maya.ConfigRead("amazon.txt", c)
+   if err != nil {
       return err
    }
-   switch {
-   case bool(c.settings):
-      return maya.CachePrint(c)
-   case c.DeviceTypeId != "":
-      return maya.CacheEncode(c)
-   case c.PlayReady != "":
-      return maya.CacheEncode(c)
-   case bool(c.initiate_login):
+   switch c.Do {
+   case "initiate login":
       return c.do_initiate_login()
-   case bool(c.complete_login):
+   case "complete login":
       return c.do_complete_login()
-   case c.TitleId != "":
-      return c.do_title_id()
-   case bool(c.playback):
+   case "title":
+      return c.do_title()
+   case "playback":
       return c.do_playback()
-   case c.dash_id != "":
-      return c.do_dash_id()
+   case "dash":
+      return c.do_dash()
    }
-   return flags.Usage(os.Stderr, "amazon")
+   return nil
 }
 
-func (c *client) do_complete_login() error {
-   var code_pair amazon.CodePair
-   err := maya.CacheDecode(c, &code_pair)
+func (c *config) do_complete_login() error {
+   code_pair := &amazon.CodePair{}
+   err := maya.CacheRead(code_pair)
    if err != nil {
       return err
    }
-   tokenPair, err := amazon.PollRegister(
-      &code_pair, string(c.DeviceTypeId),
-   )
+   token_pair, err := amazon.PollRegister(code_pair, c.DeviceTypeId)
    if err != nil {
-      return fmt.Errorf("login incomplete or failed: %v", err)
+      return err
    }
-   return maya.CacheEncode(tokenPair)
+   return maya.CacheWrite(token_pair)
 }
 
-func (c *client) do_dash_id() error {
-   var (
-      actor_token amazon.ActorToken
-      manifest    maya.Manifest
-      metadata    amazon.PlaybackExperienceMetadata
-   )
-   err := maya.CacheDecode(&actor_token, c, &manifest, &metadata)
+func (c *config) do_dash() error {
+   actor_token := &amazon.ActorToken{}
+   err := maya.CacheRead(actor_token)
+   if err != nil {
+      return err
+   }
+   metadata := &amazon.PlaybackExperienceMetadata{}
+   err = maya.CacheRead(metadata)
+   if err != nil {
+      return err
+   }
+   var manifest maya.Manifest
+   err = maya.CacheRead(&manifest)
    if err != nil {
       return err
    }
    // Fetch the license from Amazon
-   license := func(signedRequest []byte) ([]byte, error) {
-      return amazon.GetPlayReadyLicense(
-         &actor_token,
-         &metadata,
-         signedRequest,
-         string(c.DeviceTypeId),
-      )
-   }
-   return manifest.DashDownload(string(c.dash_id), &maya.Options{
-      Device:  string(c.PlayReady),
-      Drm:     maya.DrmPlayReady,
-      License: license,
+   return manifest.DashDownload(c.Dash, &maya.Options{
+      Drm: maya.DrmPlayReady,
+      License: func(signedRequest []byte) ([]byte, error) {
+         return amazon.GetPlayReadyLicense(
+            actor_token, metadata, signedRequest, c.DeviceTypeId,
+         )
+      },
+      Device: c.PlayReady,
    })
 }
 
-func (c *client) do_initiate_login() error {
-   err := maya.CacheDecode(c)
-   if err != nil {
-      return err
-   }
-   codes, err := amazon.CreateCodePair(string(c.DeviceTypeId))
+func (c *config) do_initiate_login() error {
+   code_pair, err := amazon.CreateCodePair(c.DeviceTypeId)
    if err != nil {
       return fmt.Errorf("failed to create code pair: %v", err)
    }
-   fmt.Println(codes)
-   return maya.CacheEncode(codes)
+   fmt.Println(code_pair)
+   return maya.CacheWrite(code_pair)
 }
 
-func (c *client) do_playback() error {
+func (c *config) do_playback() error {
    var token_pair amazon.TokenPair
-   err := maya.CacheDecode(c, &token_pair)
+   err := maya.CacheRead(&token_pair)
    if err != nil {
       return err
    }
-   if err = token_pair.Refresh(); err != nil {
+   err = token_pair.Refresh()
+   if err != nil {
       return err
    }
-   profile, err := amazon.GetPrimaryProfile(&token_pair, string(c.DeviceTypeId))
+   profile, err := amazon.GetPrimaryProfile(&token_pair, c.DeviceTypeId)
    if err != nil {
-      return fmt.Errorf("failed to get primary profile: %v", err)
+      return err
    }
-   actor_token, err := amazon.GetActorToken(
-      &token_pair, profile, string(c.DeviceTypeId),
-   )
+   actor_token, err := amazon.GetActorToken(&token_pair, profile, c.DeviceTypeId)
    if err != nil {
-      return fmt.Errorf("failed to get actor token: %v", err)
+      return err
    }
-   resource, err := amazon.GetItemDetails(
-      actor_token, string(c.TitleId), string(c.DeviceTypeId),
-   )
+   resource, err := amazon.GetItemDetails(actor_token, c.Title, c.DeviceTypeId)
    if err != nil {
       return err
    }
@@ -178,64 +151,45 @@ func (c *client) do_playback() error {
       return err
    }
    playback := amazon.VodPlaybackParams{
-      DRMType:                    "PlayReady",
-      MaxVideoResolution:         "2160p",
-      BitrateAdaptation:          string(c.bitrate_adaptation),
-      DynamicRangeFormat:         string(c.dynamic_range),
-      VideoCodec:                 string(c.video_codec),
-      DeviceTypeID:               string(c.DeviceTypeId),
-      TitleId:                    string(c.TitleId),
       ActorToken:                 actor_token,
+      BitrateAdaptation:          c.BitrateAdaptation,
+      DRMType:                    "PlayReady",
+      DeviceTypeID:               c.DeviceTypeId,
+      DynamicRangeFormat:         c.DynamicRange,
+      MaxVideoResolution:         "2160p",
       PlaybackExperienceMetadata: metadata,
+      TitleId:                    c.Title,
+      VideoCodec:                 c.VideoCodec,
    }
    resources, err := playback.Fetch()
    if err != nil {
-      return fmt.Errorf("failed to get VOD playback resources: %v", err)
-   }
-   for i, subtitle := range resources.SubtitleUrls() {
-      if i >= 1 {
-         fmt.Println()
-      }
-      fmt.Println(&subtitle)
+      return err
    }
    var manifest maya.Manifest
    manifest.Url, err = resources.PlaybackUrl()
    if err != nil {
       return err
    }
-   if err = manifest.DashList(); err != nil {
-      return err
-   }
-   return maya.CacheEncode(actor_token, &manifest, metadata)
-}
-
-func (c *client) do_title_id() error {
-   err := maya.CacheDecode(c)
+   err = manifest.DashList()
    if err != nil {
       return err
    }
-   resource, err := amazon.GetItemDetails(
-      nil, string(c.TitleId), string(c.DeviceTypeId),
-   )
+   err = maya.CacheWrite(actor_token)
+   if err != nil {
+      return err
+   }
+   err = maya.CacheWrite(&manifest)
+   if err != nil {
+      return err
+   }
+   return maya.CacheWrite(metadata)
+}
+
+func (c *config) do_title() error {
+   resource, err := amazon.GetItemDetails(nil, c.Title, c.DeviceTypeId)
    if err != nil {
       return err
    }
    fmt.Println(resource)
-   return maya.CacheEncode(c)
-}
-
-func (*ActorToken) Cache() string {
-   return cache("ActorToken")
-}
-
-func (*CodePair) Cache() string {
-   return cache("CodePair")
-}
-
-func (*PlaybackExperienceMetadata) Cache() string {
-   return cache("PlaybackExperienceMetadata")
-}
-
-func (*TokenPair) Cache() string {
-   return cache("TokenPair")
+   return nil
 }

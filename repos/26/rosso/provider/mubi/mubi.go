@@ -101,10 +101,6 @@ func FetchLinkCode() (*LinkCode, error) {
    return result, nil
 }
 
-func (*LinkCode) Cache() string {
-   return "rosso/provider/mubi/LinkCode"
-}
-
 func (l *LinkCode) FetchSession() (*Session, error) {
    body, err := json.Marshal(map[string]string{"auth_token": l.AuthToken})
    if err != nil {
@@ -162,10 +158,6 @@ type Session struct {
    User  struct {
       Id int `json:"id"`
    } `json:"user"`
-}
-
-func (*Session) Cache() string {
-   return "rosso/provider/mubi/Session"
 }
 
 func (s *Session) FetchSecureUrl(id int) (*SecureUrl, error) {

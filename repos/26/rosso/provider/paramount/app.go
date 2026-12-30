@@ -165,10 +165,6 @@ type Cookie struct {
    Value string `json:"value"`
 }
 
-func (*Cookie) Cache() string {
-   return "rosso/provider/paramount/Cookie"
-}
-
 func (c *Cookie) String() string {
    return fmt.Sprintf("%v=%v", c.Name, c.Value)
 }
