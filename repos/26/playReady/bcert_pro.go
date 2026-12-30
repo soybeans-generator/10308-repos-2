@@ -3,9 +3,7 @@ package playReady // bcert_pro.go
 import (
    "41.neocities.org/playReady/xml"
    "encoding/binary"
-   "encoding/hex"
    "errors"
-   "fmt"
    "strings"
    "unicode/utf16"
 )
@@ -107,10 +105,6 @@ type CertId struct {
    Rgb [16]byte
 }
 
-func (c CertId) String() string {
-   return hex.EncodeToString(c.Rgb[:])
-}
-
 type CertKey struct {
    Type     uint16
    Length   uint16
@@ -132,15 +126,6 @@ type Certificate struct {
    UnknownRecords map[uint16][]UnknownRecord
 }
 
-func (c *Certificate) String() string {
-   data := &strings.Builder{}
-   if c.ManufacturerInfo != nil {
-      fmt.Fprintln(data, &c.ManufacturerInfo.ManufacturerStrings)
-   }
-   fmt.Fprint(data, "security level: ", c.BasicInfo.SecurityLevel)
-   return data.String()
-}
-
 type Chain struct {
    Header       ChainHeader
    Certificates []Certificate
@@ -156,10 +141,6 @@ type ChainHeader struct {
 
 type ClientId struct {
    Rgb [16]byte
-}
-
-func (c ClientId) String() string {
-   return hex.EncodeToString(c.Rgb[:])
 }
 
 type DeviceInfo struct {
@@ -191,13 +172,6 @@ type ManufacturerStrings struct {
    ManufacturerName PaddedString
    ModelName        PaddedString
    ModelNumber      PaddedString
-}
-
-func (m *ManufacturerStrings) String() string {
-   var data []byte
-   data = fmt.Appendln(data, "manufacturer name:", m.ManufacturerName)
-   data = fmt.Append(data, "model number: ", m.ModelNumber)
-   return string(data)
 }
 
 type ObjectHeader struct {
