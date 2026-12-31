@@ -11,17 +11,17 @@ import (
 )
 
 // GetPlayReadyLicense fetches the PlayReady DRM license for the given title.
-func GetPlayReadyLicense(actorToken *ActorToken, metadata *PlaybackExperienceMetadata, licenseChallenge []byte, deviceTypeID string) ([]byte, error) {
-   return fetchDRMLicense("/playback/drm-vod/GetPlayReadyLicense", actorToken, metadata, licenseChallenge, deviceTypeID)
+func GetPlayReadyLicense(actorToken *ActorToken, metadata *PlaybackExperienceMetadata, licenseChallenge []byte, deviceTypeId string) ([]byte, error) {
+   return fetchDRMLicense("/playback/drm-vod/GetPlayReadyLicense", actorToken, metadata, licenseChallenge, deviceTypeId)
 }
 
 // GetWidevineLicense requests a Widevine DRM license from the Amazon endpoint.
-func GetWidevineLicense(actorToken *ActorToken, metadata *PlaybackExperienceMetadata, licenseChallenge []byte, deviceTypeID string) ([]byte, error) {
-   return fetchDRMLicense("/playback/drm-vod/GetWidevineLicense", actorToken, metadata, licenseChallenge, deviceTypeID)
+func GetWidevineLicense(actorToken *ActorToken, metadata *PlaybackExperienceMetadata, licenseChallenge []byte, deviceTypeId string) ([]byte, error) {
+   return fetchDRMLicense("/playback/drm-vod/GetWidevineLicense", actorToken, metadata, licenseChallenge, deviceTypeId)
 }
 
 // fetchDRMLicense is the shared base function for making DRM requests
-func fetchDRMLicense(path string, actorToken *ActorToken, metadata *PlaybackExperienceMetadata, licenseChallenge []byte, deviceTypeID string) ([]byte, error) {
+func fetchDRMLicense(path string, actorToken *ActorToken, metadata *PlaybackExperienceMetadata, licenseChallenge []byte, deviceTypeId string) ([]byte, error) {
    payload := map[string]any{
       "playbackEnvelope": metadata.PlaybackEnvelope,
       "licenseChallenge": licenseChallenge,
@@ -37,7 +37,7 @@ func fetchDRMLicense(path string, actorToken *ActorToken, metadata *PlaybackExpe
    }
 
    query := url.Values{}
-   query.Set("deviceTypeID", deviceTypeID)
+   query.Set("deviceTypeID", deviceTypeId)
    query.Set("deviceID", deviceID)
    req.URL.RawQuery = query.Encode()
    req.Header.Set("Authorization", "Bearer "+actorToken.Token)
@@ -216,7 +216,7 @@ type Resource struct {
 
 // GetItemDetails uses the actor access token to get metadata for a specific title.
 // It explicitly passes UI schema flags to ensure the server returns the PlaybackEnvelope.
-func GetItemDetails(token *ActorToken, itemId, deviceTypeID string) (*Resource, error) {
+func GetItemDetails(token *ActorToken, itemId, deviceTypeId string) (*Resource, error) {
    req, err := http.NewRequest(
       "GET",
       hostATVPS+"/lrcedge/getDataByJavaTransform/v1/lr/detailsPage/detailsPageATF",
@@ -229,7 +229,7 @@ func GetItemDetails(token *ActorToken, itemId, deviceTypeID string) (*Resource, 
    query.Set("itemId", itemId)
    query.Set("presentationScheme", "android-tv-react")
    // Device parameters
-   query.Set("deviceTypeID", deviceTypeID)
+   query.Set("deviceTypeID", deviceTypeId)
    query.Set("deviceID", deviceID)
 
    if token != nil {
@@ -342,7 +342,7 @@ type VodPlaybackParams struct {
    ActorToken                 *ActorToken
    TitleId                    string
    PlaybackExperienceMetadata *PlaybackExperienceMetadata
-   DeviceTypeID               string
+   DeviceTypeId               string
    VideoCodec                 string // e.g., "H264" or "H265"
    DRMType                    string // e.g., "Widevine" or "PlayReady"
    BitrateAdaptation          string // e.g., "CBR" or "CVBR"
@@ -394,7 +394,7 @@ func (p *VodPlaybackParams) Fetch() (*PlaybackResources, error) {
    }
    query := url.Values{}
    query.Set("deviceID", deviceID)
-   query.Set("deviceTypeID", p.DeviceTypeID)
+   query.Set("deviceTypeID", p.DeviceTypeId)
    req.URL.RawQuery = query.Encode()
    req.Header.Set("Authorization", "Bearer "+p.ActorToken.Token)
 
