@@ -9,6 +9,7 @@ import (
 )
 
 var configs = []config{
+   {ColorSpace: "hdr10"},
    {Dash: "!"},
    {Do: "activation"},
    {Do: "dash"},
@@ -18,7 +19,6 @@ var configs = []config{
    {Program: 1},
    {Quality: "high"},
    {Quality: "ultra"},
-   {ColorSpace: "hdr10"},
 }
 
 func do_activation() error {
@@ -78,11 +78,57 @@ func (c *config) do(args []string) error {
       return do_activation()
    case "token":
       return do_token()
-
    case "program":
       return c.do_program()
    case "dash":
       return c.do_dash()
    }
    return nil
+}
+func (c *config) do_dash() error {
+   var manifest maya.Manifest
+   err := maya.CacheRead(&manifest)
+   if err != nil {
+      return err
+   }
+   var media stan.Media
+   err = maya.CacheRead(&media)
+   if err != nil {
+      return err
+   }
+   return manifest.DashDownload(c.Dash, &maya.Options{
+      Drm:     maya.DrmPlayReady,
+      License: media.LicensePlayReady,
+      Device:  c.PlayReady,
+   })
+}
+
+func (c *config) do_program() error {
+   var token stan.WebToken
+   err := maya.CacheRead(&token)
+   if err != nil {
+      return err
+   }
+   session, err := token.FetchSession(c.Quality, c.ColorSpace)
+   if err != nil {
+      return err
+   }
+   media, err := session.FetchMedia(c.Program, c.Quality, "playready")
+   if err != nil {
+      return err
+   }
+   var manifest maya.Manifest
+   manifest.Url, err = media.BaseUrl(stan.BaseUrl[0])
+   if err != nil {
+      return err
+   }
+   err = manifest.DashList()
+   if err != nil {
+      return err
+   }
+   err = maya.CacheWrite(&manifest)
+   if err != nil {
+      return err
+   }
+   return maya.CacheWrite(media)
 }

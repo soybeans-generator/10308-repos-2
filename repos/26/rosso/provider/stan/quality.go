@@ -2,11 +2,11 @@ package stan
 
 import (
    "encoding/json/v2"
+   "errors"
    "fmt"
    "log"
    "net/http"
    "net/url"
-   "strconv"
    "strings"
 )
 
@@ -47,7 +47,7 @@ type AppSession struct {
 
 // DRM options: "widevine" or "playready"
 // Quality options: "high", "ultra"
-func (a *AppSession) FetchMedia(id int, quality, drm string) (*Media, error) {
+func (a *AppSession) FetchMedia(id int64, quality, drm string) (*Media, error) {
    req, err := http.NewRequest(
       "GET", "https://api.stan.com.au/concurrency/v1/streams", nil,
    )
@@ -59,8 +59,8 @@ func (a *AppSession) FetchMedia(id int, quality, drm string) (*Media, error) {
       "capabilities.drm": {drm},
       "format":           {"dash"}, // hls
       "jwToken":          {a.JwToken},
-      "programId":        {strconv.Itoa(id)},
       "quality":          {quality},
+      "programId":        {fmt.Sprint(id)},
    }.Encode()
    resp, err := do(req)
    if err != nil {
@@ -82,7 +82,7 @@ func (a *AppSession) FetchMedia(id int, quality, drm string) (*Media, error) {
 
    // Fail if the stream response didn't include DRM info
    if result.Media.Drm == nil {
-      return nil, fmt.Errorf("stan: no DRM data in stream response")
+      return nil, errors.New("stan: no DRM data in stream response")
    }
 
    return &result.Media, nil

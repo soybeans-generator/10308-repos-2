@@ -24,6 +24,19 @@ var configs = []config{
    {PlayReady: "!"},
 }
 
+func do_login() error {
+   var st hboMax.Cookie
+   err := maya.CacheRead(&st)
+   if err != nil {
+      return err
+   }
+   login, err := st.LoginRequest()
+   if err != nil {
+      return err
+   }
+   return maya.CacheWrite(login)
+}
+
 func main() {
    log.SetFlags(log.Ltime)
    err := new(config).do(os.Args[1:])
@@ -57,19 +70,40 @@ func (c *config) do(args []string) error {
    switch c.Do {
    case "initiate":
       return c.do_initiate()
-
    case "login":
       return do_login()
    case "movie":
       return c.do_movie()
    case "edit":
       return c.do_edit()
+
    case "dash":
       return c.do_dash()
    }
    return nil
 }
 
+func (c *config) do_edit() error {
+   var login hboMax.Login
+   err := maya.CacheRead(&login)
+   if err != nil {
+      return err
+   }
+   playback, err := hboMax.PlayReadyRequest(login.Token, c.Edit)
+   if err != nil {
+      return err
+   }
+   manifest := maya.Manifest{Url: playback.GetManifest()}
+   err = manifest.DashList()
+   if err != nil {
+      return err
+   }
+   err = maya.CacheWrite(&manifest)
+   if err != nil {
+      return err
+   }
+   return maya.CacheWrite(playback)
+}
 func (c *config) do_initiate() error {
    st, err := hboMax.StRequest()
    if err != nil {
@@ -81,4 +115,23 @@ func (c *config) do_initiate() error {
    }
    fmt.Println(initiate)
    return maya.CacheWrite(st)
+}
+
+func (c *config) do_movie() error {
+   var login hboMax.Login
+   err := maya.CacheRead(&login)
+   if err != nil {
+      return err
+   }
+   results, err := hboMax.MovieRequest(login.Token, c.Movie)
+   if err != nil {
+      return err
+   }
+   for i, result := range hboMax.MovieResults(results) {
+      if i >= 1 {
+         fmt.Println()
+      }
+      fmt.Println(result)
+   }
+   return nil
 }
