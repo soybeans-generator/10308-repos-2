@@ -9,19 +9,19 @@ import (
 )
 
 var configs = []config{
-   {Dash: "!"},
    {Do: "initiate"},
    {Do: "login"},
    {Do: "movie"},
    {Do: "edit"},
    {Do: "dash"},
-   {Edit: "!"},
+   {Dash: "!"},
    {Initiate: "amer"},
    {Initiate: "apac"},
    {Initiate: "emea"},
    {Initiate: "latam"},
-   {Movie: "!"},
-   {PlayReady: "!"},
+   {PlayReady: "SL3000 SQY SMART+TV"},
+   {Movie: "bebe611d-8178-481a-a4f2-de743b5b135a"},
+   {Edit: "!"},
 }
 
 func do_login() error {
@@ -76,11 +76,27 @@ func (c *config) do(args []string) error {
       return c.do_movie()
    case "edit":
       return c.do_edit()
-
    case "dash":
       return c.do_dash()
    }
    return nil
+}
+func (c *config) do_dash() error {
+   var manifest maya.Manifest
+   err := maya.CacheRead(&manifest)
+   if err != nil {
+      return err
+   }
+   var playback hboMax.Playback
+   err = maya.CacheRead(&playback)
+   if err != nil {
+      return err
+   }
+   return manifest.DashDownload(c.Dash, &maya.Options{
+      Drm:     maya.DrmPlayReady,
+      License: playback.PlayReadyRequest,
+      Device:  c.PlayReady,
+   })
 }
 
 func (c *config) do_edit() error {
