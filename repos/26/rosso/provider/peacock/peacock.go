@@ -314,9 +314,7 @@ func (r *PlayoutVodResponse) Fastly() (string, error) {
    return "", fmt.Errorf("fastly cdn endpoint not found")
 }
 
-// AcquireLicense sends a Widevine license acquisition request to the licence acquisition URL
-// and returns the raw license bytes. The licenceAcquisitionUrl is the full URL returned in
-// the PlayoutVod response.
+// The licenceAcquisitionUrl is the full URL returned in the PlayoutVod response
 func (p *PlayoutVodResponse) AcquireLicense(challenge []byte) ([]byte, error) {
    if p == nil {
       return nil, fmt.Errorf("acquire license: nil playout")

@@ -9,13 +9,20 @@ import (
 )
 
 var configs = []config{
-   {Do: "email password"},
-   {Do: "token"},
+   {Address: "https://peacocktv.com/watch/asset/movies/disclosure-day/a0146f55-07b6-3d02-a597-d9089a367165"},
+   {ColourSpace: "DolbyVision"},
+   {ColourSpace: "HDR10"},
+   {ColourSpace: "SDR"},
    {Do: "address"},
    {Do: "dash"},
+   {Do: "email password"},
+   {Do: "token"},
    {Email: "!"},
    {Password: "!"},
-   {Widevine: "L3 MIRC Electronics Ltd. ONIDA - Android TV"},
+   {Vcodec: "H264"},
+   {Vcodec: "H265"},
+   {Dash: "video/2160_15000k"},
+   {PlayReady: "SL3000 LG ELECTRONICS INC. RTD2874"},
 }
 
 func do_token() error {
@@ -45,12 +52,14 @@ func main() {
 }
 
 type config struct {
-   Widevine string
-   Email    string
-   Password string
-   Do       string
-   Address  string
-   Dash     string
+   Address     string
+   ColourSpace string
+   Dash        string
+   Do          string
+   Email       string
+   Password    string
+   PlayReady   string
+   Vcodec      string
 }
 
 func (c *config) do(args []string) error {
@@ -85,7 +94,9 @@ func (c *config) do_address() error {
    if err != nil {
       return err
    }
-   playout, err := peacock.PlayoutVod(token, path.Base(c.Address), "WIDEVINE")
+   playout, err := peacock.PlayoutVod(
+      token, path.Base(c.Address), c.Vcodec, "PLAYREADY", c.ColourSpace,
+   )
    if err != nil {
       return err
    }
@@ -117,9 +128,9 @@ func (c *config) do_dash() error {
       return err
    }
    return manifest.DashDownload(c.Dash, &maya.Options{
-      Drm:     maya.DrmWidevine,
+      Drm:     maya.DrmPlayReady,
       License: playout.AcquireLicense,
-      Device:  c.Widevine,
+      Device:  c.PlayReady,
    })
 }
 
