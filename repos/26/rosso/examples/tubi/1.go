@@ -9,23 +9,12 @@ import (
 
 func main() {
    log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
+   if err := new(config).do(); err != nil {
       log.Print(err)
    }
 }
 
-type client struct {
-   settings   maya.FlagBool
-   PlayReady  maya.FlagString
-   content_id maya.FlagInt
-   hls_id     maya.FlagInt
-}
-
-func (*client) Cache() string {
-   return "rosso/examples/tubi/client"
-}
-
-func (c *client) do() error {
+func (c *config) do() error {
    c.hls_id = -1
 
    flags := maya.FlagSet{
@@ -50,7 +39,7 @@ func (c *client) do() error {
    return flags.Usage(os.Stderr, "tubi")
 }
 
-func (c *client) do_content_id() error {
+func (c *config) do_content_id() error {
    device := tubi.NewDevice()
    signingKey, err := device.RequestSigningKey()
    if err != nil {
@@ -72,7 +61,7 @@ func (c *client) do_content_id() error {
    return maya.CacheEncode(&manifest, &video.LicenseServer)
 }
 
-func (c *client) do_hls_id() error {
+func (c *config) do_hls_id() error {
    var (
       manifest maya.Manifest
       server   tubi.LicenseServer
