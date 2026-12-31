@@ -14,14 +14,14 @@ var configs = []config{
    {Do: "movie"},
    {Do: "edit"},
    {Do: "dash"},
-   {Dash: "!"},
    {Initiate: "amer"},
    {Initiate: "apac"},
    {Initiate: "emea"},
    {Initiate: "latam"},
    {PlayReady: "SL3000 SQY SMART+TV"},
    {Movie: "bebe611d-8178-481a-a4f2-de743b5b135a"},
-   {Edit: "!"},
+   {Edit: "e11906cd-ace6-4365-aeb5-88396d53610b"},
+   {Dash: "v18"},
 }
 
 func do_login() error {
