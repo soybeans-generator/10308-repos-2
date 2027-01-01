@@ -7,17 +7,6 @@ import (
    "os"
 )
 
-func (c *config) do() error {
-   switch {
-   case c.email != "":
-      return c.do_email_password()
-   case c.content != 0:
-      return c.do_content()
-   case c.dash_id != "":
-      return c.do_dash_id()
-   }
-}
-
 func (c *config) do_content() error {
    var (
       a movistar.Account
