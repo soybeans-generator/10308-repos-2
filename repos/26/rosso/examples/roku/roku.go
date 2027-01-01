@@ -12,9 +12,9 @@ var configs = []config{
    {Widevine: "!"},
    {Do: "account activation"},
    {Do: "activation status"},
-   {Do: "dash"},
    {Do: "roku"},
-   {Do: "roku account"},
+   {Do: "dash"},
+   {Account: true},
 }
 
 func do_account_activation() error {
@@ -61,10 +61,11 @@ func main() {
 }
 
 type config struct {
-   Widevine string
-   Roku     string
    Dash     string
+   Roku     string
+   Widevine string
    Do       string
+   Account  bool
 }
 
 func (c *config) do(args []string) error {
@@ -86,10 +87,7 @@ func (c *config) do(args []string) error {
    case "activation status":
       return do_activation_status()
    case "roku":
-      return c.do_roku(false)
-   case "roku account":
-      return c.do_roku(true)
-
+      return c.do_roku()
    case "dash":
       return c.do_dash()
    }
@@ -113,9 +111,9 @@ func (c *config) do_dash() error {
    })
 }
 
-func (c *config) do_roku(account bool) error {
+func (c *config) do_roku() error {
    var status *roku.ActivationStatus
-   if account {
+   if c.Account {
       status = &roku.ActivationStatus{}
       err := maya.CacheRead(status)
       if err != nil {
