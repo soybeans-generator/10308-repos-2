@@ -7,48 +7,7 @@ import (
    "os"
 )
 
-func main() {
-   log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
-      log.Print(err)
-   }
-}
-
-type client struct {
-   settings maya.FlagBool
-   Widevine maya.FlagString
-   address  maya.FlagString
-   dash_id  maya.FlagString
-}
-
-func (*client) Cache() string {
-   return "rosso/examples/plex/client"
-}
-
-func (c *client) do() error {
-   flags := maya.FlagSet{
-      {Name: "settings", Value: &c.settings},
-      {Name: "widevine-folder", Value: &c.Widevine},
-      {Name: "address", Value: &c.address},
-      {Name: "dash-id", Value: &c.dash_id},
-   }
-   if err := flags.Parse(os.Args[1:]); err != nil {
-      return err
-   }
-   switch {
-   case bool(c.settings):
-      return maya.CachePrint(c)
-   case c.Widevine != "":
-      return maya.CacheEncode(c)
-   case c.address != "":
-      return c.do_address()
-   case c.dash_id != "":
-      return c.do_dash_id()
-   }
-   return flags.Usage(os.Stderr, "plex")
-}
-
-func (c *client) do_address() error {
+func (c *config) do_address() error {
    path, err := plex.ParsePath(string(c.address))
    if err != nil {
       return err
@@ -76,7 +35,7 @@ func (c *client) do_address() error {
    return maya.CacheEncode(&manifest, media, user)
 }
 
-func (c *client) do_dash_id() error {
+func (c *config) do_dash_id() error {
    var (
       manifest maya.Manifest
       media    plex.Media
