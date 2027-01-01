@@ -96,7 +96,7 @@ func (c *config) do_address() error {
    return nil
 }
 
-func (c *config) do_dash_id() error {
+func (c *config) do_dash() error {
    var manifest maya.Manifest
    err := maya.CacheRead(&manifest)
    if err != nil {
