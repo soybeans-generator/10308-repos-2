@@ -47,7 +47,6 @@ func (c *config) do(args []string) error {
       return err
    }
    switch c.Do {
-
    case "username password":
       return c.do_username_password()
    case "browse":
@@ -56,4 +55,47 @@ func (c *config) do(args []string) error {
       return c.do_hls()
    }
    return nil
+}
+
+func (c *config) do_browse() error {
+   var login oldflix.Login
+   err := maya.CacheRead(&login)
+   if err != nil {
+      return err
+   }
+   browse, err := login.FetchBrowse(c.Browse)
+   if err != nil {
+      return err
+   }
+   original, err := browse.GetOriginal()
+   if err != nil {
+      return err
+   }
+   watch, err := browse.FetchWatch(original.Id, login.Token)
+   if err != nil {
+      return err
+   }
+   manifest := maya.Manifest{Url: watch.Playlist[0].File}
+   err = manifest.HlsList()
+   if err != nil {
+      return err
+   }
+   return maya.CacheWrite(&manifest)
+}
+
+func (c *config) do_hls() error {
+   var manifest maya.Manifest
+   err := maya.CacheRead(&manifest)
+   if err != nil {
+      return err
+   }
+   return manifest.HlsDownload(c.Hls, nil)
+}
+
+func (c *config) do_username_password() error {
+   login, err := oldflix.FetchLogin(c.Username, c.Password)
+   if err != nil {
+      return err
+   }
+   return maya.CacheWrite(login)
 }

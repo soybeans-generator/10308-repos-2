@@ -72,3 +72,16 @@ func (c *config) do_address() error {
    }
    return maya.CacheWrite(&manifest)
 }
+
+func (c *config) do_dash() error {
+   var manifest maya.Manifest
+   err := maya.CacheRead(&manifest)
+   if err != nil {
+      return err
+   }
+   return manifest.DashDownload(c.Dash, &maya.Options{
+      Drm:     maya.DrmWidevine,
+      License: nbc.FetchWidevine,
+      Device:  c.Widevine,
+   })
+}

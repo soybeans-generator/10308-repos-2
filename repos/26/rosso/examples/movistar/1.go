@@ -1,50 +1,14 @@
 package main
 
 import (
-   "log"
-   "os"
-
    "41.neocities.org/maya"
    "41.neocities.org/rosso/provider/movistar"
+   "log"
+   "os"
 )
 
-func main() {
-   log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
-      log.Print(err)
-   }
-}
-
-type client struct {
-   settings maya.FlagBool
-   Widevine maya.FlagString
-   email    maya.FlagString
-   password maya.FlagString
-   content  maya.FlagInt
-   dash_id  maya.FlagString
-}
-
-func (*client) Cache() string {
-   return "rosso/examples/movistar/client"
-}
-
-func (c *client) do() error {
-   flags := maya.FlagSet{
-      {Name: "settings", Value: &c.settings},
-      {Name: "widevine-folder", Value: &c.Widevine},
-      {Name: "email", Value: &c.email, Needs: []string{"password"}},
-      {Name: "password", Value: &c.password, Needs: []string{"email"}},
-      {Name: "content", Value: &c.content},
-      {Name: "dash-id", Value: &c.dash_id},
-   }
-   if err := flags.Parse(os.Args[1:]); err != nil {
-      return err
-   }
+func (c *config) do() error {
    switch {
-   case bool(c.settings):
-      return maya.CachePrint(c)
-   case c.Widevine != "":
-      return maya.CacheEncode(c)
    case c.email != "":
       return c.do_email_password()
    case c.content != 0:
@@ -52,10 +16,9 @@ func (c *client) do() error {
    case c.dash_id != "":
       return c.do_dash_id()
    }
-   return flags.Usage(os.Stderr, "movistar")
 }
 
-func (c *client) do_content() error {
+func (c *config) do_content() error {
    var (
       a movistar.Account
       l movistar.LoginResult
@@ -80,7 +43,7 @@ func (c *client) do_content() error {
    return maya.CacheEncode(&manifest, t)
 }
 
-func (c *client) do_dash_id() error {
+func (c *config) do_dash_id() error {
    var (
       login    movistar.LoginResult
       manifest maya.Manifest
@@ -102,7 +65,7 @@ func (c *client) do_dash_id() error {
    })
 }
 
-func (c *client) do_email_password() error {
+func (c *config) do_email_password() error {
    g, err := movistar.Login(string(c.email), string(c.password))
    if err != nil {
       return err
