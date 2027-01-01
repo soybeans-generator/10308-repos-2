@@ -101,6 +101,45 @@ func (c *config) do_address() error {
    return maya.CacheWrite(video)
 }
 
+func (c *config) do_dash() error {
+   login := &kanopy.Login{}
+   err := maya.CacheRead(login)
+   if err != nil {
+      return err
+   }
+   membership := &kanopy.Membership{}
+   err = maya.CacheRead(membership)
+   if err != nil {
+      return err
+   }
+   video := &kanopy.Video{}
+   err = maya.CacheRead(video)
+   if err != nil {
+      return err
+   }
+   play, err := kanopy.CreatePlay(login, membership, video) // PLAY IS POISONED
+   if err != nil {
+      return err
+   }
+   manifest, err := play.GetDash() // MANIFEST IS POISONED
+   if err != nil {
+      return err
+   }
+   maya_manifest := maya.Manifest{Url: manifest.Url}
+   err = maya_manifest.Fetch()
+   if err != nil {
+      return err
+   }
+   http.DefaultTransport = &kanopy.Transport{Base: http.DefaultTransport}
+   return maya_manifest.DashDownload(c.Dash, &maya.Options{
+      Drm: maya.DrmWidevine,
+      License: func(body []byte) ([]byte, error) {
+         return kanopy.CreateLicense(login, manifest, body)
+      },
+      Device: c.Widevine,
+   })
+}
+
 func (c *config) do_email_password() error {
    login, err := kanopy.LoginUser(c.Email, c.Password)
    if err != nil {
