@@ -7,50 +7,52 @@ import (
    "os"
 )
 
+var configs = []config{
+   {PlayReady: "!"},
+   {Content: 1},
+   {Hls: 1},
+   {Do: "content"},
+   {Do: "hls"},
+}
+
 func main() {
    log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
+   err := new(config).do(os.Args[1:])
+   if err != nil {
       log.Print(err)
    }
 }
 
-type client struct {
-   settings   maya.FlagBool
-   PlayReady  maya.FlagString
-   content_id maya.FlagInt
-   hls_id     maya.FlagInt
+type config struct {
+   PlayReady string
+   Content   int64
+   Hls       int64
+   Do        string
 }
 
-func (*client) Cache() string {
-   return "rosso/examples/tubi/client"
-}
-
-func (c *client) do() error {
-   c.hls_id = -1
-
-   flags := maya.FlagSet{
-      {Name: "settings", Value: &c.settings},
-      {Name: "playReady-folder", Value: &c.PlayReady},
-      {Name: "content-id", Value: &c.content_id},
-      {Name: "hls-id", Value: &c.hls_id},
+func (c *config) do(args []string) error {
+   if len(args) == 0 {
+      log.Print("tubi write")
+      log.Print("tubi read")
+      return nil
    }
-   if err := flags.Parse(os.Args[1:]); err != nil {
+   if args[0] == "write" {
+      return maya.ConfigWrite("tubi.txt", configs)
+   }
+   err := maya.ConfigRead("tubi.txt", c)
+   if err != nil {
       return err
    }
-   switch {
-   case bool(c.settings):
-      return maya.CachePrint(c)
-   case c.PlayReady != "":
-      return maya.CacheEncode(c)
-   case c.content_id >= 1:
-      return c.do_content_id()
-   case c.hls_id >= 0:
-      return c.do_hls_id()
+   switch c.Do {
+   case "content":
+      return c.do_content()
+   case "hls":
+      return c.do_hls()
    }
-   return flags.Usage(os.Stderr, "tubi")
+   return nil
 }
 
-func (c *client) do_content_id() error {
+func (c *config) do_content() error {
    device := tubi.NewDevice()
    signingKey, err := device.RequestSigningKey()
    if err != nil {
@@ -60,30 +62,37 @@ func (c *client) do_content_id() error {
    if err != nil {
       return err
    }
-   content, err := token.GetContent(int(c.content_id))
+   content, err := token.GetContent(c.Content)
    if err != nil {
       return err
    }
    video := content.PlayReady()
    manifest := maya.Manifest{Url: video.Manifest.Url}
-   if err = manifest.HlsList(); err != nil {
-      return err
-   }
-   return maya.CacheEncode(&manifest, &video.LicenseServer)
-}
-
-func (c *client) do_hls_id() error {
-   var (
-      manifest maya.Manifest
-      server   tubi.LicenseServer
-   )
-   err := maya.CacheDecode(&manifest, &server)
+   err = manifest.HlsList()
    if err != nil {
       return err
    }
-   return manifest.HlsDownload(int(c.hls_id), &maya.Options{
-      Device:  string(c.PlayReady),
+   err = maya.CacheWrite(&manifest)
+   if err != nil {
+      return err
+   }
+   return maya.CacheWrite(&video.LicenseServer)
+}
+
+func (c *config) do_hls() error {
+   var manifest maya.Manifest
+   err := maya.CacheRead(&manifest)
+   if err != nil {
+      return err
+   }
+   var server tubi.LicenseServer
+   err = maya.CacheRead(&server)
+   if err != nil {
+      return err
+   }
+   return manifest.HlsDownload(c.Hls, &maya.Options{
       Drm:     maya.DrmPlayReady,
       License: server.AcquireLicense,
+      Device:  c.PlayReady,
    })
 }

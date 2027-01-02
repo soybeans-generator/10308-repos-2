@@ -9,13 +9,13 @@ import (
 )
 
 var configs = []config{
-   {PlayReady: "!"},
    {Email: "!"},
    {Passcode: "!"},
    {Profile: "!"},
-   {Address: "!"},
-   {Media: "!"},
-   {Hls: 1},
+   {PlayReady: "SL3000 SQY SMART+TV"},
+   {Address: "https://disneyplus.com/browse/entity-e7487044-477c-4a57-ae45-afc689f2a346"},
+   {Media: "051f0a5e-6ce3-4eb6-b3a0-1c372556fa51"},
+   {Hls: 118},
    {Do: "email"},
    {Do: "passcode"},
    {Do: "profile"},

@@ -7,38 +7,53 @@ import (
    "os"
 )
 
-var config = maya.Config{
-   "address":  {"https://nbc.com/saturday-night-live/video/december-19-timothee-chalamet/9000484438"},
-   "dash":     {"video/1080_7830k"},
-   "do":       {"address", "dash"},
-   "widevine": {"L3 MIRC ONIDA"},
+var configs = []config{
+   {Address: "https://nbc.com/saturday-night-live/video/december-19-timothee-chalamet/9000484438"},
+   {Dash: "video/1080_7830k"},
+   {Do: "address"},
+   {Do: "dash"},
+   {Widevine: "L3 MIRC Electronics Ltd. ONIDA - Android TV"},
 }
 
-func do(args []string) error {
+func main() {
+   log.SetFlags(log.Ltime)
+   err := new(config).do(os.Args[1:])
+   if err != nil {
+      log.Print(err)
+   }
+}
+
+type config struct {
+   Address  string
+   Dash     string
+   Do       string
+   Widevine string
+}
+
+func (c *config) do(args []string) error {
    if len(args) == 0 {
       log.Print("nbc write")
       log.Print("nbc read")
       return nil
    }
    if args[0] == "write" {
-      return config.Write("nbc.txt")
+      return maya.ConfigWrite("nbc.txt", configs)
    }
-   var err error
-   config, err = maya.ConfigRead("nbc.txt")
+   err := maya.ConfigRead("nbc.txt", c)
    if err != nil {
       return err
    }
-   switch config.Get("do") {
+   switch c.Do {
    case "address":
-      return do_address()
+      return c.do_address()
    case "dash":
-      return do_dash()
+      return c.do_dash()
    }
    return nil
 }
 
-func do_address() error {
-   name, err := nbc.GetName(config.Get("address"))
+func (c *config) do_address() error {
+   name, err := nbc.GetName(c.Address)
    if err != nil {
       return err
    }
@@ -55,26 +70,18 @@ func do_address() error {
    if err != nil {
       return err
    }
-   return maya.CacheWrite("maya.Manifest.json", &manifest)
+   return maya.CacheWrite(&manifest)
 }
 
-func do_dash() error {
+func (c *config) do_dash() error {
    var manifest maya.Manifest
-   err := maya.CacheRead("maya.Manifest.json", &manifest)
+   err := maya.CacheRead(&manifest)
    if err != nil {
       return err
    }
-   return manifest.DashDownload(config.Get("dash"), &maya.Options{
-      Device:  config.Get("widevine"),
+   return manifest.DashDownload(c.Dash, &maya.Options{
       Drm:     maya.DrmWidevine,
       License: nbc.FetchWidevine,
+      Device:  c.Widevine,
    })
-}
-
-func main() {
-   log.SetFlags(log.Ltime)
-   err := do(os.Args[1:])
-   if err != nil {
-      log.Print(err)
-   }
 }

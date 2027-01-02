@@ -8,87 +8,95 @@ import (
    "path"
 )
 
+var configs = []config{
+   {Address: "https://peacocktv.com/watch/asset/movies/disclosure-day/a0146f55-07b6-3d02-a597-d9089a367165"},
+   {ColourSpace: "DolbyVision"},
+   {ColourSpace: "HDR10"},
+   {ColourSpace: "SDR"},
+   {Do: "address"},
+   {Do: "dash"},
+   {Do: "email password"},
+   {Do: "token"},
+   {Email: "!"},
+   {Password: "!"},
+   {Vcodec: "H264"},
+   {Vcodec: "H265"},
+   {Dash: "video/2160_15000k"},
+   {PlayReady: "SL3000 LG ELECTRONICS INC. RTD2874"},
+}
+
 func do_token() error {
-   var (
-      authResp peacock.OAuthAuthorize
-      signIn   peacock.SignInResponse
-   )
-   err := maya.CacheDecode(&authResp, &signIn)
+   authResp := &peacock.OAuthAuthorize{}
+   err := maya.CacheRead(authResp)
    if err != nil {
       return err
    }
-   token, err := peacock.ExchangeToken(&authResp, &signIn)
+   signIn := &peacock.SignInResponse{}
+   err = maya.CacheRead(signIn)
    if err != nil {
       return err
    }
-   return maya.CacheEncode(token)
+   token, err := peacock.ExchangeToken(authResp, signIn)
+   if err != nil {
+      return err
+   }
+   return maya.CacheWrite(token)
 }
 
 func main() {
    log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
+   err := new(config).do(os.Args[1:])
+   if err != nil {
       log.Print(err)
    }
 }
 
-type client struct {
-   settings maya.FlagBool
-   Widevine maya.FlagString
-   email    maya.FlagString
-   password maya.FlagString
-   token    maya.FlagBool
-   address  maya.FlagString
-   dash_id  maya.FlagString
+type config struct {
+   Address     string
+   ColourSpace string
+   Dash        string
+   Do          string
+   Email       string
+   Password    string
+   PlayReady   string
+   Vcodec      string
 }
 
-func (*client) Cache() string {
-   return "rosso/examples/peacock/client"
-}
-
-func (c *client) do() error {
-   flags := maya.FlagSet{
-      {Name: "settings", Value: &c.settings},
-      {Name: "widevine-folder", Value: &c.Widevine},
-      {Name: "email", Value: &c.email, Needs: []string{"password"}},
-      {Name: "password", Value: &c.password, Needs: []string{"email"}},
-      {Name: "token", Value: &c.token},
-      {Name: "address", Value: &c.address},
-      {Name: "dash-id", Value: &c.dash_id},
+func (c *config) do(args []string) error {
+   if len(args) == 0 {
+      log.Print("peacock write")
+      log.Print("peacock read")
+      return nil
    }
-   if err := flags.Parse(os.Args[1:]); err != nil {
-      return err
+   if args[0] == "write" {
+      return maya.ConfigWrite("peacock.txt", configs)
    }
-   if c.settings {
-      return maya.CachePrint(c)
-   }
-   if c.Widevine != "" {
-      return maya.CacheEncode(c)
-   }
-   if c.email != "" {
-      if c.password != "" {
-         return c.do_email_password()
-      }
-   }
-   if c.token {
-      return do_token()
-   }
-   if c.address != "" {
-      return c.do_address()
-   }
-   if c.dash_id != "" {
-      return c.do_dash_id()
-   }
-   return flags.Usage(os.Stderr, "peacock")
-}
-
-func (c *client) do_address() error {
-   var token peacock.TokenResponse
-   err := maya.CacheDecode(&token)
+   err := maya.ConfigRead("peacock.txt", c)
    if err != nil {
       return err
    }
-   contentID := path.Base(string(c.address))
-   playout, err := peacock.PlayoutVod(&token, contentID, "WIDEVINE")
+   switch c.Do {
+   case "email password":
+      return c.do_email_password()
+   case "token":
+      return do_token()
+   case "address":
+      return c.do_address()
+   case "dash":
+      return c.do_dash()
+   }
+   return nil
+}
+
+func (c *config) do_address() error {
+   token := &peacock.TokenResponse{}
+   err := maya.CacheRead(token)
+   if err != nil {
+      return err
+   }
+   playout, err := peacock.PlayoutVod(
+      token, path.Base(c.Address), c.Vcodec, "PLAYREADY", c.ColourSpace,
+   )
    if err != nil {
       return err
    }
@@ -97,32 +105,40 @@ func (c *client) do_address() error {
    if err != nil {
       return err
    }
-   if err = manifest.DashList(); err != nil {
+   err = manifest.DashList()
+   if err != nil {
       return err
    }
-   return maya.CacheEncode(&manifest, playout)
+   err = maya.CacheWrite(&manifest)
+   if err != nil {
+      return err
+   }
+   return maya.CacheWrite(playout)
 }
 
-func (c *client) do_dash_id() error {
-   var (
-      manifest maya.Manifest
-      playout  peacock.PlayoutVodResponse
-   )
-   if err := maya.CacheDecode(&manifest, &playout, c); err != nil {
+func (c *config) do_dash() error {
+   var manifest maya.Manifest
+   err := maya.CacheRead(&manifest)
+   if err != nil {
       return err
    }
-   return manifest.DashDownload(string(c.dash_id), &maya.Options{
-      Device:  string(c.Widevine),
-      Drm:     maya.DrmWidevine,
+   var playout peacock.PlayoutVodResponse
+   err = maya.CacheRead(&playout)
+   if err != nil {
+      return err
+   }
+   return manifest.DashDownload(c.Dash, &maya.Options{
+      Drm:     maya.DrmPlayReady,
       License: playout.AcquireLicense,
+      Device:  c.PlayReady,
    })
 }
 
-func (c *client) do_email_password() error {
+func (c *config) do_email_password() error {
    signIn, cookie, err := peacock.SignIn(&peacock.SignInParams{
-      UserIdentifier: string(c.email),
-      Password:       string(c.password),
       RememberMe:     true,
+      UserIdentifier: c.Email,
+      Password:       c.Password,
    })
    if err != nil {
       return err
@@ -131,5 +147,9 @@ func (c *client) do_email_password() error {
    if err != nil {
       return err
    }
-   return maya.CacheEncode(authResp, signIn)
+   err = maya.CacheWrite(authResp)
+   if err != nil {
+      return err
+   }
+   return maya.CacheWrite(signIn)
 }

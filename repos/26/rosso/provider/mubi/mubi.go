@@ -160,8 +160,10 @@ type Session struct {
    } `json:"user"`
 }
 
-func (s *Session) FetchSecureUrl(id int) (*SecureUrl, error) {
-   req, err := http.NewRequest("GET", fmt.Sprintf("https://api.mubi.com/v3/films/%v/viewing/secure_url", id), nil)
+func (s *Session) FetchSecureUrl(id int64) (*SecureUrl, error) {
+   req, err := http.NewRequest(
+      "GET", fmt.Sprintf("https://api.mubi.com/v3/films/%v/viewing/secure_url", id), nil,
+   )
    if err != nil {
       return nil, err
    }
@@ -186,8 +188,10 @@ func (s *Session) FetchSecureUrl(id int) (*SecureUrl, error) {
 
 // to get the MPD you have to call this or view video on the website. request
 // is hard geo blocked only the first time
-func (s *Session) FetchViewing(id int) error {
-   req, err := http.NewRequest("POST", fmt.Sprintf("https://api.mubi.com/v3/films/%v/viewing", id), nil)
+func (s *Session) FetchViewing(id int64) error {
+   req, err := http.NewRequest(
+      "POST", fmt.Sprintf("https://api.mubi.com/v3/films/%v/viewing", id), nil,
+   )
    if err != nil {
       return err
    }

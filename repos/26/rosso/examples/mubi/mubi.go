@@ -9,18 +9,30 @@ import (
    "path"
 )
 
+var configs = []config{
+   {Address: "!"},
+   {Dash: "!"},
+   {Do: "address"},
+   {Do: "dash"},
+   {Do: "link code"},
+   {Do: "mubi"},
+   {Do: "session"},
+   {Mubi: 1},
+   {Widevine: "!"},
+}
+
 func do_link_code() error {
    link_code, err := mubi.FetchLinkCode()
    if err != nil {
       return err
    }
    fmt.Println(link_code)
-   return maya.CacheEncode(link_code)
+   return maya.CacheWrite(link_code)
 }
 
 func do_session() error {
    var link_code mubi.LinkCode
-   err := maya.CacheDecode(&link_code)
+   err := maya.CacheRead(&link_code)
    if err != nil {
       return err
    }
@@ -28,75 +40,55 @@ func do_session() error {
    if err != nil {
       return err
    }
-   return maya.CacheEncode(session)
+   return maya.CacheWrite(session)
 }
 
 func main() {
    log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
+   err := new(config).do(os.Args[1:])
+   if err != nil {
       log.Print(err)
    }
 }
 
-type client struct {
-   settings  maya.FlagBool
-   Widevine  maya.FlagString
-   link_code maya.FlagBool
-   session   maya.FlagBool
-   address   maya.FlagString
-   season    maya.FlagInt
-   mubi_id   maya.FlagInt
-   dash_id   maya.FlagString
+type config struct {
+   Address  string
+   Dash     string
+   Do       string
+   Mubi     int64
+   Widevine string
 }
 
-func (*client) Cache() string {
-   return "rosso/examples/mubi/client"
-}
-
-func (c *client) do() error {
-   flags := maya.FlagSet{
-      {Name: "settings", Value: &c.settings},
-      {Name: "widevine-folder", Value: &c.Widevine},
-      {Name: "link-code", Value: &c.link_code},
-      {Name: "session", Value: &c.session},
-      {Name: "address", Value: &c.address, Usage: "film or series URL"},
-      {Name: "season", Value: &c.season, Needs: []string{"address"}},
-      {Name: "mubi-id", Value: &c.mubi_id},
-      {Name: "dash-id", Value: &c.dash_id},
+func (c *config) do(args []string) error {
+   if len(args) == 0 {
+      log.Print("mubi write")
+      log.Print("mubi read")
+      return nil
    }
-   if err := flags.Parse(os.Args[1:]); err != nil {
+   if args[0] == "write" {
+      return maya.ConfigWrite("mubi.txt", configs)
+   }
+   err := maya.ConfigRead("mubi.txt", c)
+   if err != nil {
       return err
    }
-   if c.settings {
-      return maya.CachePrint(c)
-   }
-   if c.Widevine != "" {
-      return maya.CacheEncode(c)
-   }
-   if c.link_code {
+   switch c.Do {
+   case "link code":
       return do_link_code()
-   }
-   if c.session {
+   case "session":
       return do_session()
-   }
-   if c.address != "" {
-      if c.season >= 1 {
-         return c.do_address_season()
-      }
+   case "address":
       return c.do_address()
-   }
-   if c.mubi_id >= 1 {
+   case "mubi":
       return c.do_mubi()
+   case "dash":
+      return c.do_dash()
    }
-   if c.dash_id != "" {
-      return c.do_dash_id()
-   }
-   return flags.Usage(os.Stderr, "mubi")
+   return nil
 }
 
-func (c *client) do_address() error {
-   slug := path.Base(string(c.address))
-   film, err := mubi.FetchFilm(slug)
+func (c *config) do_address() error {
+   film, err := mubi.FetchFilm(path.Base(c.Address))
    if err != nil {
       return err
    }
@@ -104,54 +96,42 @@ func (c *client) do_address() error {
    return nil
 }
 
-func (c *client) do_address_season() error {
-   slug := path.Base(string(c.address))
-   episodes, err := mubi.FetchEpisodes(slug, int(c.season))
+func (c *config) do_dash() error {
+   var manifest maya.Manifest
+   err := maya.CacheRead(&manifest)
    if err != nil {
       return err
    }
-   for i, episode := range episodes {
-      if i >= 1 {
-         fmt.Println()
-      }
-      fmt.Println(episode)
-   }
-   return nil
-}
-
-func (c *client) do_dash_id() error {
-   var (
-      manifest maya.Manifest
-      session  mubi.Session
-   )
-   err := maya.CacheDecode(c, &manifest, &session)
+   var session mubi.Session
+   err = maya.CacheRead(&session)
    if err != nil {
       return err
    }
-   return manifest.DashDownload(string(c.dash_id), &maya.Options{
-      Device:  string(c.Widevine),
+   return manifest.DashDownload(c.Dash, &maya.Options{
       Drm:     maya.DrmWidevine,
       License: session.FetchWidevine,
+      Device:  c.Widevine,
    })
 }
 
-func (c *client) do_mubi() error {
+func (c *config) do_mubi() error {
    var session mubi.Session
-   err := maya.CacheDecode(&session)
+   err := maya.CacheRead(&session)
    if err != nil {
       return err
    }
-   err = session.FetchViewing(int(c.mubi_id))
+   err = session.FetchViewing(c.Mubi)
    if err != nil {
       return err
    }
-   secure_url, err := session.FetchSecureUrl(int(c.mubi_id))
+   secure_url, err := session.FetchSecureUrl(c.Mubi)
    if err != nil {
       return err
    }
    manifest := maya.Manifest{Url: secure_url.GetManifest()}
-   if err = manifest.DashList(); err != nil {
+   err = manifest.DashList()
+   if err != nil {
       return err
    }
-   return maya.CacheEncode(&manifest)
+   return maya.CacheWrite(&manifest)
 }

@@ -7,49 +7,53 @@ import (
    "os"
 )
 
+var configs = []config{
+   {Widevine: "!"},
+   {Address: "!"},
+   {Dash: "!"},
+   {Do: "address"},
+   {Do: "dash"},
+}
+
 func main() {
    log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
+   err := new(config).do(os.Args[1:])
+   if err != nil {
       log.Print(err)
    }
 }
 
-type client struct {
-   settings maya.FlagBool
-   Widevine maya.FlagString
-   address  maya.FlagString
-   dash_id  maya.FlagString
+type config struct {
+   Widevine string
+   Address  string
+   Dash     string
+   Do       string
 }
 
-func (*client) Cache() string {
-   return "rosso/examples/plex/client"
-}
-
-func (c *client) do() error {
-   flags := maya.FlagSet{
-      {Name: "settings", Value: &c.settings},
-      {Name: "widevine-folder", Value: &c.Widevine},
-      {Name: "address", Value: &c.address},
-      {Name: "dash-id", Value: &c.dash_id},
+func (c *config) do(args []string) error {
+   if len(args) == 0 {
+      log.Print("plex write")
+      log.Print("plex read")
+      return nil
    }
-   if err := flags.Parse(os.Args[1:]); err != nil {
+   if args[0] == "write" {
+      return maya.ConfigWrite("plex.txt", configs)
+   }
+   err := maya.ConfigRead("plex.txt", c)
+   if err != nil {
       return err
    }
-   switch {
-   case bool(c.settings):
-      return maya.CachePrint(c)
-   case c.Widevine != "":
-      return maya.CacheEncode(c)
-   case c.address != "":
+   switch c.Do {
+   case "address":
       return c.do_address()
-   case c.dash_id != "":
-      return c.do_dash_id()
+   case "dash":
+      return c.do_dash()
    }
-   return flags.Usage(os.Stderr, "plex")
+   return nil
 }
 
-func (c *client) do_address() error {
-   path, err := plex.ParsePath(string(c.address))
+func (c *config) do_address() error {
+   path, err := plex.ParsePath(c.Address)
    if err != nil {
       return err
    }
@@ -70,28 +74,42 @@ func (c *client) do_address() error {
       return err
    }
    manifest := maya.Manifest{Url: media.GetManifest(user)}
-   if err = manifest.DashList(); err != nil {
-      return err
-   }
-   return maya.CacheEncode(&manifest, media, user)
-}
-
-func (c *client) do_dash_id() error {
-   var (
-      manifest maya.Manifest
-      media    plex.Media
-      user     plex.User
-   )
-   err := maya.CacheDecode(&manifest, &media, &user)
+   err = manifest.DashList()
    if err != nil {
       return err
    }
-   license := func(body []byte) ([]byte, error) {
-      return plex.AcquireWidevineLicense(&media, &user, body)
+   err = maya.CacheWrite(&manifest)
+   if err != nil {
+      return err
    }
-   return manifest.DashDownload(string(c.dash_id), &maya.Options{
-      Device:  string(c.Widevine),
-      Drm:     maya.DrmWidevine,
-      License: license,
+   err = maya.CacheWrite(media)
+   if err != nil {
+      return err
+   }
+   return maya.CacheWrite(user)
+}
+
+func (c *config) do_dash() error {
+   var manifest maya.Manifest
+   err := maya.CacheRead(&manifest)
+   if err != nil {
+      return err
+   }
+   media := &plex.Media{}
+   err = maya.CacheRead(media)
+   if err != nil {
+      return err
+   }
+   user := &plex.User{}
+   err = maya.CacheRead(user)
+   if err != nil {
+      return err
+   }
+   return manifest.DashDownload(c.Dash, &maya.Options{
+      Drm:    maya.DrmWidevine,
+      Device: c.Widevine,
+      License: func(body []byte) ([]byte, error) {
+         return plex.AcquireWidevineLicense(media, user, body)
+      },
    })
 }

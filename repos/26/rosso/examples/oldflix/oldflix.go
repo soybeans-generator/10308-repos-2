@@ -7,51 +7,63 @@ import (
    "os"
 )
 
+var configs = []config{
+   {Username: "!"},
+   {Password: "!"},
+   {Browse: "!"},
+   {Hls: 1},
+   {Do: "username password"},
+   {Do: "browse"},
+   {Do: "hls"},
+}
+
 func main() {
    log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
+   err := new(config).do(os.Args[1:])
+   if err != nil {
       log.Print(err)
    }
 }
 
-type client struct {
-   username maya.FlagString
-   password maya.FlagString
-   browse   maya.FlagString
-   hls_id   maya.FlagInt
+type config struct {
+   Username string
+   Password string
+   Browse   string
+   Hls      int64
+   Do       string
 }
 
-func (c *client) do() error {
-   flags := maya.FlagSet{
-      {Name: "username", Value: &c.username, Needs: []string{"password"}},
-      {Name: "password", Value: &c.password, Needs: []string{"username"}},
-      {Name: "browse-id", Value: &c.browse},
-      {Name: "hls-id", Value: &c.hls_id},
+func (c *config) do(args []string) error {
+   if len(args) == 0 {
+      log.Print("oldflix write")
+      log.Print("oldflix read")
+      return nil
    }
-   if err := flags.Parse(os.Args[1:]); err != nil {
-      return err
+   if args[0] == "write" {
+      return maya.ConfigWrite("oldflix.txt", configs)
    }
-   if c.username != "" {
-      if c.password != "" {
-         return c.do_username_password()
-      }
-   }
-   if c.browse != "" {
-      return c.do_browse()
-   }
-   if c.hls_id >= 1 {
-      return c.do_hls_id()
-   }
-   return flags.Usage(os.Stderr, "oldflix")
-}
-
-func (c *client) do_browse() error {
-   var login oldflix.Login
-   err := maya.CacheDecode(&login)
+   err := maya.ConfigRead("oldflix.txt", c)
    if err != nil {
       return err
    }
-   browse, err := login.FetchBrowse(string(c.browse))
+   switch c.Do {
+   case "username password":
+      return c.do_username_password()
+   case "browse":
+      return c.do_browse()
+   case "hls":
+      return c.do_hls()
+   }
+   return nil
+}
+
+func (c *config) do_browse() error {
+   var login oldflix.Login
+   err := maya.CacheRead(&login)
+   if err != nil {
+      return err
+   }
+   browse, err := login.FetchBrowse(c.Browse)
    if err != nil {
       return err
    }
@@ -64,25 +76,26 @@ func (c *client) do_browse() error {
       return err
    }
    manifest := maya.Manifest{Url: watch.Playlist[0].File}
-   if err = manifest.HlsList(); err != nil {
+   err = manifest.HlsList()
+   if err != nil {
       return err
    }
-   return maya.CacheEncode(&manifest)
+   return maya.CacheWrite(&manifest)
 }
 
-func (c *client) do_hls_id() error {
+func (c *config) do_hls() error {
    var manifest maya.Manifest
-   err := maya.CacheDecode(&manifest)
+   err := maya.CacheRead(&manifest)
    if err != nil {
       return err
    }
-   return manifest.HlsDownload(int(c.hls_id), nil)
+   return manifest.HlsDownload(c.Hls, nil)
 }
 
-func (c *client) do_username_password() error {
-   login, err := oldflix.FetchLogin(string(c.username), string(c.password))
+func (c *config) do_username_password() error {
+   login, err := oldflix.FetchLogin(c.Username, c.Password)
    if err != nil {
       return err
    }
-   return maya.CacheEncode(login)
+   return maya.CacheWrite(login)
 }

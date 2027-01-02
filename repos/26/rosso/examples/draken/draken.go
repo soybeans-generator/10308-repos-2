@@ -8,66 +8,65 @@ import (
    "path"
 )
 
+var configs = []config{
+   {Address: "!"},
+   {Dash: "!"},
+   {Email: "!"},
+   {Password: "!"},
+   {Widevine: "L3 MIRC Electronics Ltd. ONIDA - Android TV"},
+   {Do: "email password"},
+   {Do: "address"},
+   {Do: "dash"},
+}
+
 func main() {
    log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
+   err := new(config).do(os.Args[1:])
+   if err != nil {
       log.Print(err)
    }
 }
 
-type client struct {
-   settings maya.FlagBool
-   Widevine maya.FlagString
-   email    maya.FlagString
-   password maya.FlagString
-   address  maya.FlagString
-   dash_id  maya.FlagString
+type config struct {
+   Address  string
+   Dash     string
+   Email    string
+   Password string
+   Widevine string
+   Do       string
 }
 
-func (*client) Cache() string {
-   return "rosso/examples/draken/client"
-}
-
-func (c *client) do() error {
-   flags := maya.FlagSet{
-      {Name: "settings", Value: &c.settings},
-      {Name: "widevine-folder", Value: &c.Widevine},
-      {Name: "email", Value: &c.email, Needs: []string{"password"}},
-      {Name: "password", Value: &c.password, Needs: []string{"email"}},
-      {Name: "address", Value: &c.address},
-      {Name: "dash-id", Value: &c.dash_id},
+func (c *config) do(args []string) error {
+   if len(args) == 0 {
+      log.Print("draken write")
+      log.Print("draken read")
+      return nil
    }
-   if err := flags.Parse(os.Args[1:]); err != nil {
+   if args[0] == "write" {
+      return maya.ConfigWrite("draken.txt", configs)
+   }
+   err := maya.ConfigRead("draken.txt", c)
+   if err != nil {
       return err
    }
-   if c.settings {
-      return maya.CachePrint(c)
-   }
-   if c.Widevine != "" {
-      return maya.CacheEncode(c)
-   }
-   if c.email != "" {
-      if c.password != "" {
-         return c.do_email_password()
-      }
-   }
-   if c.address != "" {
+   switch c.Do {
+   case "email password":
+      return c.do_email_password()
+   case "address":
       return c.do_address()
+   case "dash":
+      return c.do_dash()
    }
-   if c.dash_id != "" {
-      return c.do_dash_id()
-   }
-   return flags.Usage(os.Stderr, "draken")
+   return nil
 }
 
-func (c *client) do_address() error {
+func (c *config) do_address() error {
    var login draken.Login
-   if err := maya.CacheDecode(&login); err != nil {
+   err := maya.CacheRead(&login)
+   if err != nil {
       return err
    }
-   playable_id, err := draken.FetchPlayableId(
-      path.Base(string(c.address)),
-   )
+   playable_id, err := draken.FetchPlayableId(path.Base(c.Address))
    if err != nil {
       return err
    }
@@ -80,35 +79,45 @@ func (c *client) do_address() error {
       return err
    }
    manifest := maya.Manifest{Url: playback.Playlist}
-   if err = manifest.DashList(); err != nil {
-      return err
-   }
-   return maya.CacheEncode(&manifest, playback)
-}
-
-func (c *client) do_dash_id() error {
-   var (
-      login    draken.Login
-      manifest maya.Manifest
-      playback draken.Playback
-   )
-   if err := maya.CacheDecode(c, &login, &manifest, &playback); err != nil {
-      return err
-   }
-   license := func(data []byte) ([]byte, error) {
-      return playback.FetchWidevine(login.Token, data)
-   }
-   return manifest.DashDownload(string(c.dash_id), &maya.Options{
-      Device:  string(c.Widevine),
-      Drm:     maya.DrmWidevine,
-      License: license,
-   })
-}
-
-func (c *client) do_email_password() error {
-   login, err := draken.FetchLogin(string(c.email), string(c.password))
+   err = manifest.DashList()
    if err != nil {
       return err
    }
-   return maya.CacheEncode(login)
+   err = maya.CacheWrite(&manifest)
+   if err != nil {
+      return err
+   }
+   return maya.CacheWrite(playback)
+}
+func (c *config) do_dash() error {
+   var login draken.Login
+   err := maya.CacheRead(&login)
+   if err != nil {
+      return err
+   }
+   var manifest maya.Manifest
+   err = maya.CacheRead(&manifest)
+   if err != nil {
+      return err
+   }
+   var playback draken.Playback
+   err = maya.CacheRead(&playback)
+   if err != nil {
+      return err
+   }
+   return manifest.DashDownload(c.Dash, &maya.Options{
+      Drm: maya.DrmWidevine,
+      License: func(data []byte) ([]byte, error) {
+         return playback.FetchWidevine(login.Token, data)
+      },
+      Device: c.Widevine,
+   })
+}
+
+func (c *config) do_email_password() error {
+   login, err := draken.FetchLogin(c.Email, c.Password)
+   if err != nil {
+      return err
+   }
+   return maya.CacheWrite(login)
 }

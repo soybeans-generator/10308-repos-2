@@ -7,134 +7,128 @@ import (
    "os"
 )
 
+var configs = []config{
+   {App: "!"},
+   {PlayReady: "!"},
+   {Username: "!"},
+   {Password: "!"},
+   {ContentId: "!"},
+   {Dash: "!"},
+   {Cookie: true},
+   {Do: "username password"},
+   {Do: "content id"},
+   {Do: "dash"},
+}
+
 func main() {
    log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
+   err := new(config).do(os.Args[1:])
+   if err != nil {
       log.Print(err)
    }
 }
 
-type client struct {
-   settings  maya.FlagBool
-   App       maya.FlagString
-   PlayReady maya.FlagString
-   username  maya.FlagString
-   password  maya.FlagString
-   ContentId maya.FlagString
-   dash_id   maya.FlagString
-   cookie    maya.FlagBool
+type config struct {
+   App       string
+   PlayReady string
+   Username  string
+   Password  string
+   ContentId string
+   Dash      string
+   Cookie    bool
+   Do        string
 }
 
-func (*client) Cache() string {
-   return "rosso/examples/paramount/client"
-}
-
-func (c *client) do() error {
-   flags := maya.FlagSet{
-      {Name: "settings", Value: &c.settings},
-      {Name: "app", Value: &c.App, Usage: paramount.AppIds()},
-      {Name: "playReady-folder", Value: &c.PlayReady},
-      {Name: "username", Value: &c.username, Needs: []string{"password"}},
-      {Name: "password", Value: &c.password, Needs: []string{"username"}},
-      {Name: "content-id", Value: &c.ContentId},
-      {Name: "dash-id", Value: &c.dash_id},
-      {Name: "use-cookie", Value: &c.cookie, Needs: []string{"content-id", "dash-id"}},
+func (c *config) do(args []string) error {
+   if len(args) == 0 {
+      log.Print("paramount write")
+      log.Print("paramount read")
+      return nil
    }
-   if err := flags.Parse(os.Args[1:]); err != nil {
-      return err
+   if args[0] == "write" {
+      return maya.ConfigWrite("paramount.txt", configs)
    }
-   if c.settings {
-      return maya.CachePrint(c)
-   }
-   if c.App != "" {
-      return maya.CacheEncode(c)
-   }
-   if c.PlayReady != "" {
-      return maya.CacheEncode(c)
-   }
-   if c.username != "" {
-      if c.password != "" {
-         return c.do_username_password()
-      }
-   }
-   if c.ContentId != "" {
-      return c.do_content_id()
-   }
-   if c.dash_id != "" {
-      return c.do_dash_id()
-   }
-   return flags.Usage(os.Stderr, "paramount")
-}
-
-func (c *client) do_content_id() error {
-   err := maya.CacheDecode(c)
+   err := maya.ConfigRead("paramount.txt", c)
    if err != nil {
       return err
    }
-   app, err := paramount.GetApp(string(c.App))
+   switch c.Do {
+   case "username password":
+      return c.do_username_password()
+   case "content id":
+      return c.do_content_id()
+   case "dash":
+      return c.do_dash()
+   }
+   return nil
+}
+
+func (c *config) do_content_id() error {
+   app, err := paramount.GetApp(c.App)
    if err != nil {
       return err
    }
    var cbs_com *paramount.Cookie
-   if c.cookie {
+   if c.Cookie {
       cbs_com = &paramount.Cookie{}
-      err = maya.CacheDecode(cbs_com)
+      err = maya.CacheRead(cbs_com)
       if err != nil {
          return err
       }
    }
-   session, err := app.FetchStreamingUrl(string(c.ContentId), cbs_com)
+   session, err := app.FetchStreamingUrl(c.ContentId, cbs_com)
    if err != nil {
       return err
    }
    manifest := maya.Manifest{Url: session.StreamingUrl}
-   if err = manifest.DashList(); err != nil {
+   err = manifest.DashList()
+   if err != nil {
       return err
    }
-   return maya.CacheEncode(&manifest)
+   return maya.CacheWrite(&manifest)
 }
 
-func (c *client) do_dash_id() error {
+func (c *config) do_dash() error {
    // 1. manifest
    var manifest maya.Manifest
-   err := maya.CacheDecode(&manifest)
+   err := maya.CacheRead(&manifest)
    if err != nil {
       return err
    }
    // 2. app
-   app, err := paramount.GetApp(string(c.App))
+   app, err := paramount.GetApp(c.App)
    if err != nil {
       return err
    }
    // 3. cookie
    var cbs_com *paramount.Cookie
-   if c.cookie {
+   if c.Cookie {
       cbs_com = &paramount.Cookie{}
-      err = maya.CacheDecode(cbs_com)
+      err = maya.CacheRead(cbs_com)
       if err != nil {
          return err
       }
    }
    // 4. session
-   session, err := app.FetchPlayReady(string(c.ContentId), cbs_com)
+   session, err := app.FetchPlayReady(c.ContentId, cbs_com)
    if err != nil {
       return err
    }
-   return manifest.DashDownload(string(c.dash_id), &maya.Options{
-      Device:  string(c.PlayReady),
+   return manifest.DashDownload(c.Dash, &maya.Options{
       Drm:     maya.DrmPlayReady,
       License: session.Fetch,
+      Device:  c.PlayReady,
    })
 }
 
-func (c *client) do_username_password() error {
-   app, err := paramount.GetApp(string(c.App))
+func (c *config) do_username_password() error {
+   app, err := paramount.GetApp(c.App)
    if err != nil {
       return err
    }
-   cbs_com, err := app.FetchCbsCom(string(c.username), string(c.password))
+   cbs_com, err := app.FetchCbsCom(c.Username, c.Password)
    if err != nil {
       return err
    }
-   return maya.CacheEncode(cbs_com)
+   return maya.CacheWrite(cbs_com)
 }

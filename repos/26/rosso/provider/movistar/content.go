@@ -7,7 +7,6 @@ import (
    "fmt"
    "io"
    "net/http"
-   "strconv"
 )
 
 // CdnToken refreshes the x-tcdn-token the manifest host requires. One request.
@@ -52,8 +51,8 @@ func ContentToken(l *LoginResult, t *Track) (string, error) {
 
    payload, err := json.Marshal(map[string]any{
       "casId":      t.CasID,
-      "contentId":  strconv.Itoa(t.ContentID),
       "streamType": t.StreamType,
+      "contentId":  fmt.Sprint(t.ContentId),
    })
    if err != nil {
       return "", err
@@ -119,7 +118,7 @@ func License(auth string, challenge []byte) ([]byte, error) {
 // Track is the ficha's result: the manifest URL and the ids the licence call
 // needs. Everything here comes from one response.
 type Track struct {
-   ContentID  int    `xml:"contentId"`
+   ContentId  int64  `xml:"contentId"`
    CasID      string `xml:"casId"`
    StreamType string `xml:"streamType"`
    Manifest   string `xml:"manifest"`
@@ -129,7 +128,7 @@ type Track struct {
 // ids the licence needs. One request, unsigned: the phone client sends this
 // without an Authorization header, and the server answers. The 383-style HTML
 // ficha is not needed: this is the object the web page embeds as datos_ficha.
-func Details(id int) (*Track, error) {
+func Details(id int64) (*Track, error) {
    rawURL := fmt.Sprintf("https://soteroc-pf.cdn.sve.video.telefonicaservices.com/service/contents/phone.android/contents/%d/details", id)
    req, err := http.NewRequest(http.MethodGet, rawURL, nil)
    if err != nil {
@@ -151,7 +150,7 @@ func Details(id int) (*Track, error) {
       return nil, errors.New("no VodItems: not playable or not entitled")
    }
    vi := result.VodItems[0]
-   t := &Track{ContentID: id, CasID: vi.CasId, StreamType: vi.StreamType}
+   t := &Track{ContentId: id, CasID: vi.CasId, StreamType: vi.StreamType}
    if t.Manifest = vi.UrlVideo; t.Manifest == "" {
       t.Manifest = vi.UrlsVideo.Dash
    }

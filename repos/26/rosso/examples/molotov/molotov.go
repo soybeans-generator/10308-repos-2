@@ -7,119 +7,123 @@ import (
    "os"
 )
 
+var configs = []config{
+   {Widevine: "!"},
+   {Username: "!"},
+   {Password: "!"},
+   {Code: "!"},
+   {Asset: "!"},
+   {Dash: "!"},
+   {Do: "username password"},
+   {Do: "code"},
+   {Do: "asset"},
+   {Do: "dash"},
+}
+
 func main() {
    log.SetFlags(log.Ltime)
-   if err := new(client).do(); err != nil {
+   err := new(config).do(os.Args[1:])
+   if err != nil {
       log.Print(err)
    }
 }
 
-type client struct {
-   settings maya.FlagBool
-   Widevine maya.FlagString
-   username maya.FlagString
-   password maya.FlagString
-   code     maya.FlagString
-   asset_id maya.FlagString
-   dash_id  maya.FlagString
+type config struct {
+   Widevine string
+   Username string
+   Password string
+   Code     string
+   Asset    string
+   Dash     string
+   Do       string
 }
 
-func (*client) Cache() string {
-   return "rosso/examples/molotov/client"
-}
-
-func (c *client) do() error {
-   flags := maya.FlagSet{
-      {Name: "settings", Value: &c.settings},
-      {Name: "widevine-folder", Value: &c.Widevine},
-      {Name: "username", Value: &c.username, Needs: []string{"password"}},
-      {Name: "password", Value: &c.password, Needs: []string{"username"}},
-      {Name: "code", Value: &c.code},
-      {Name: "asset-id", Value: &c.asset_id},
-      {Name: "dash-id", Value: &c.dash_id},
+func (c *config) do(args []string) error {
+   if len(args) == 0 {
+      log.Print("molotov write")
+      log.Print("molotov read")
+      return nil
    }
-   if err := flags.Parse(os.Args[1:]); err != nil {
-      return err
+   if args[0] == "write" {
+      return maya.ConfigWrite("molotov.txt", configs)
    }
-   if c.settings {
-      return maya.CachePrint(c)
-   }
-   if c.Widevine != "" {
-      return maya.CacheEncode(c)
-   }
-   if c.username != "" {
-      if c.password != "" {
-         return c.do_username_password()
-      }
-   }
-   if c.code != "" {
-      return c.do_code()
-   }
-   if c.asset_id != "" {
-      return c.do_asset_id()
-   }
-   if c.dash_id != "" {
-      return c.do_dash_id()
-   }
-   return flags.Usage(os.Stderr, "molotov")
-}
-
-func (c *client) do_asset_id() error {
-   var signin molotov.SigninResponse
-   err := maya.CacheDecode(&signin)
+   err := maya.ConfigRead("molotov.txt", c)
    if err != nil {
       return err
    }
-   asset, err := signin.GetAsset(string(c.asset_id))
+   switch c.Do {
+   case "username password":
+      return c.do_username_password()
+   case "code":
+      return c.do_code()
+   case "asset":
+      return c.do_asset()
+   case "dash":
+      return c.do_dash()
+   }
+   return nil
+}
+
+func (c *config) do_asset() error {
+   var signin molotov.SigninResponse
+   err := maya.CacheRead(&signin)
+   if err != nil {
+      return err
+   }
+   asset, err := signin.GetAsset(c.Asset)
    if err != nil {
       return err
    }
    manifest := maya.Manifest{Url: asset.Stream.URL}
-   if err = manifest.DashList(); err != nil {
+   err = manifest.DashList()
+   if err != nil {
       return err
    }
-   return maya.CacheEncode(asset, &manifest)
+   err = maya.CacheWrite(asset)
+   if err != nil {
+      return err
+   }
+   return maya.CacheWrite(&manifest)
 }
 
-func (c *client) do_code() error {
+func (c *config) do_code() error {
    var signin molotov.SigninResponse
-   err := maya.CacheDecode(&signin)
+   err := maya.CacheRead(&signin)
    if err != nil {
       return err
    }
-   signin2, err := signin.VerifyMFA(string(c.code))
+   signin2, err := signin.VerifyMFA(c.Code)
    if err != nil {
       return err
    }
-   return maya.CacheEncode(signin2)
+   return maya.CacheWrite(signin2)
 }
 
-func (c *client) do_dash_id() error {
-   var (
-      asset    molotov.AssetResponse
-      manifest maya.Manifest
-   )
-   err := maya.CacheDecode(&asset, c, &manifest)
+func (c *config) do_dash() error {
+   var asset molotov.AssetResponse
+   err := maya.CacheRead(&asset)
    if err != nil {
       return err
    }
-   return manifest.DashDownload(string(c.dash_id), &maya.Options{
-      Device:  string(c.Widevine),
+   var manifest maya.Manifest
+   err = maya.CacheRead(&manifest)
+   if err != nil {
+      return err
+   }
+   return manifest.DashDownload(c.Dash, &maya.Options{
       Drm:     maya.DrmWidevine,
       License: asset.GetLicense,
+      Device:  c.Widevine,
    })
 }
 
-func (c *client) do_username_password() error {
-   signin, err := molotov.Signin(string(c.username), string(c.password))
+func (c *config) do_username_password() error {
+   signin, err := molotov.Signin(c.Username, c.Password)
    if err != nil {
-      return err
-   }
-   if err := maya.CacheEncode(signin); err != nil {
       return err
    }
    if signin.Token != "" {
       log.Printf("MFA required (%v): run with -code <emailed code>", signin.Type)
    }
-   return nil
+   return maya.CacheWrite(signin)
 }

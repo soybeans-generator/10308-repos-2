@@ -8,105 +8,112 @@ import (
    "os"
 )
 
-func main() {
-   log.SetFlags(log.Ltime)
-   err := new(client).do()
-   if err != nil {
-      log.Print(err)
-   }
+var configs = []config{
+   {ColorSpace: "hdr10"},
+   {Dash: "!"},
+   {Do: "activation"},
+   {Do: "dash"},
+   {Do: "program"},
+   {Do: "token"},
+   {PlayReady: "!"},
+   {Program: 1},
+   {Quality: "high"},
+   {Quality: "ultra"},
 }
 
-type client struct {
-   settings   maya.FlagBool
-   PlayReady  maya.FlagString
-   activation maya.FlagBool
-   token      maya.FlagBool
-   program_id maya.FlagInt
-   uhd        maya.FlagBool
-   hdr        maya.FlagBool
-   dash_id    maya.FlagString
-}
-
-func (*client) Cache() string {
-   return "rosso/examples/stan/client"
-}
-
-func (c *client) do() error {
-   flags := maya.FlagSet{
-      {Name: "settings", Value: &c.settings},
-      {Name: "playReady-folder", Value: &c.PlayReady},
-      {Name: "activation", Value: &c.activation},
-      {Name: "token", Value: &c.token},
-      {Name: "program-id", Value: &c.program_id},
-      {Name: "uhd", Value: &c.uhd, Needs: []string{"program-id"}},
-      {Name: "hdr", Value: &c.hdr, Needs: []string{"program-id"}},
-      {Name: "dash-id", Value: &c.dash_id},
-   }
-   if err := flags.Parse(os.Args[1:]); err != nil {
-      return err
-   }
-   switch {
-   case bool(c.settings):
-      return maya.CachePrint(c)
-   case c.PlayReady != "":
-      return maya.CacheEncode(c)
-   case bool(c.activation):
-      return c.do_activation()
-   case bool(c.token):
-      return c.do_token()
-   case c.program_id >= 1:
-      return c.do_program_id()
-   case c.dash_id != "":
-      return c.do_dash_id()
-   }
-   return flags.Usage(os.Stderr, "stan")
-}
-
-func (c *client) do_activation() error {
+func do_activation() error {
    code, err := stan.FetchActivationCode()
    if err != nil {
       return err
    }
    fmt.Println(code)
-   return maya.CacheEncode(code)
+   return maya.CacheWrite(code)
 }
 
-func (c *client) do_dash_id() error {
-   var (
-      manifest maya.Manifest
-      media    stan.Media
-   )
-   err := maya.CacheDecode(&manifest, &media)
+func do_token() error {
+   var code stan.ActivationCode
+   err := maya.CacheRead(&code)
    if err != nil {
       return err
    }
-   return manifest.DashDownload(string(c.dash_id), &maya.Options{
-      Device:  string(c.PlayReady),
+   token, err := code.FetchToken()
+   if err != nil {
+      return err
+   }
+   return maya.CacheWrite(token)
+}
+
+func main() {
+   log.SetFlags(log.Ltime)
+   err := new(config).do(os.Args[1:])
+   if err != nil {
+      log.Print(err)
+   }
+}
+
+type config struct {
+   Dash       string
+   Do         string
+   PlayReady  string
+   Program    int64
+   Quality    string
+   ColorSpace string
+}
+
+func (c *config) do(args []string) error {
+   if len(args) == 0 {
+      log.Print("stan write")
+      log.Print("stan read")
+      return nil
+   }
+   if args[0] == "write" {
+      return maya.ConfigWrite("stan.txt", configs)
+   }
+   err := maya.ConfigRead("stan.txt", c)
+   if err != nil {
+      return err
+   }
+   switch c.Do {
+   case "activation":
+      return do_activation()
+   case "token":
+      return do_token()
+   case "program":
+      return c.do_program()
+   case "dash":
+      return c.do_dash()
+   }
+   return nil
+}
+func (c *config) do_dash() error {
+   var manifest maya.Manifest
+   err := maya.CacheRead(&manifest)
+   if err != nil {
+      return err
+   }
+   var media stan.Media
+   err = maya.CacheRead(&media)
+   if err != nil {
+      return err
+   }
+   return manifest.DashDownload(c.Dash, &maya.Options{
       Drm:     maya.DrmPlayReady,
       License: media.LicensePlayReady,
+      Device:  c.PlayReady,
    })
 }
 
-func (c *client) do_program_id() error {
+func (c *config) do_program() error {
    var token stan.WebToken
-   err := maya.CacheDecode(&token)
+   err := maya.CacheRead(&token)
    if err != nil {
       return err
    }
-
-   var quality stan.Quality
-   switch {
-   case bool(c.uhd):
-      quality = stan.QualityUhd
-   case bool(c.hdr):
-      quality = stan.QualityUhdHdr
-   }
-
-   session, err := token.FetchSession(quality)
+   session, err := token.FetchSession(c.Quality, c.ColorSpace)
    if err != nil {
       return err
    }
-   media, err := session.FetchMedia(int(c.program_id), quality.String(), "playready")
+   media, err := session.FetchMedia(c.Program, c.Quality, "playready")
    if err != nil {
       return err
    }
@@ -115,21 +122,13 @@ func (c *client) do_program_id() error {
    if err != nil {
       return err
    }
-   if err = manifest.DashList(); err != nil {
-      return err
-   }
-   return maya.CacheEncode(&manifest, media)
-}
-
-func (c *client) do_token() error {
-   var code stan.ActivationCode
-   err := maya.CacheDecode(&code)
+   err = manifest.DashList()
    if err != nil {
       return err
    }
-   token, err := code.FetchToken()
+   err = maya.CacheWrite(&manifest)
    if err != nil {
       return err
    }
-   return maya.CacheEncode(token)
+   return maya.CacheWrite(media)
 }

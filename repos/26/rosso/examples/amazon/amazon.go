@@ -154,7 +154,7 @@ func (c *config) do_playback() error {
       ActorToken:                 actor_token,
       BitrateAdaptation:          c.BitrateAdaptation,
       DRMType:                    "PlayReady",
-      DeviceTypeID:               c.DeviceTypeId,
+      DeviceTypeId:               c.DeviceTypeId,
       DynamicRangeFormat:         c.DynamicRange,
       MaxVideoResolution:         "2160p",
       PlaybackExperienceMetadata: metadata,

@@ -63,11 +63,12 @@ type PlayoutVodResponse struct {
 
 // PlayoutVod requests a VOD playout URL from POST /video/playouts/vod using the
 // embedded mTLS certificate. token supplies the userToken; providerVariantID
-// identifies the asset to play. The video codec capability is always sent as
-// H264 and the colour space as SDR. protection selects the DRM system
-// ("WIDEVINE" or "PLAYREADY").
+// identifies the asset to play. vcodec selects the requested video codec
+// (e.g. "H264" or "H265"). protection selects the DRM system ("WIDEVINE" or
+// "PLAYREADY"). colourSpace selects the requested transfer range ("SDR",
+// "HDR10" or "DolbyVision")
 func PlayoutVod(
-   token *TokenResponse, providerVariantID, protection string,
+   token *TokenResponse, providerVariantID, vcodec, protection, colourSpace string,
 ) (*PlayoutVodResponse, error) {
    if token == nil {
       return nil, fmt.Errorf("playout vod: nil token")
@@ -89,11 +90,11 @@ func PlayoutVod(
                Container:  "ISOBMFF",
                Protection: protection,
                Transport:  "DASH",
-               Vcodec:     "H264",
+               Vcodec:     vcodec,
             },
          },
          MaxVideoFormat:        "UHD",
-         SupportedColourSpaces: []string{"SDR"},
+         SupportedColourSpaces: []string{colourSpace},
       },
       ProviderVariantID:            providerVariantID,
       PersonaParentalControlRating: "9",
@@ -121,14 +122,15 @@ func PlayoutVod(
    }
    defer resp.Body.Close()
 
-   var result PlayoutVodResponse
-   if err = json.UnmarshalRead(resp.Body, &result); err != nil {
-      return nil, fmt.Errorf("playout vod: decode: %w", err)
+   var out PlayoutVodResponse
+   err = json.UnmarshalRead(resp.Body, &out)
+   if err != nil {
+      return nil, err
    }
-   if result.ErrorCode != "" {
-      return nil, &result
+   if out.ErrorCode != "" {
+      return nil, &out
    }
-   return &result, nil
+   return &out, nil
 }
 
 // Error implements the error interface.
